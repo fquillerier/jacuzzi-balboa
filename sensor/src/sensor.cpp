@@ -32,7 +32,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.1.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -108,10 +108,19 @@ SoftwareSerial tub;
 
 #include "constants.h"
 
-WiFiClient clients[1];
+#include "mqttclient.h"
+
+// MQTT connection: plain (port 1883, local broker) or encrypted with TLS (port 8883,
+// online broker such as HiveMQ Cloud). The choice is made at start-up from the port.
+WiFiClient mqttPlain;
+#ifdef ESP32
+WiFiClientSecure mqttTls;
+#endif
+SwitchClient mqttNet;
+bool mqttTlsOn = false;
 
 HADevice device(mac, sizeof(mac));
-HAMqtt mqtt(clients[0], device, 30);
+HAMqtt mqtt(mqttNet, device, 30);
 HASensorNumber temp("temp", HANumber::PrecisionP1);
 HASensorNumber targetTemp("targetTemp", HANumber::PrecisionP1);
 HASensorNumber timeToTemp("timeToTemp");
@@ -776,6 +785,8 @@ void setup() {
     webserver.on("/api/wifireset", HTTP_POST, handleApiWifiReset);
     webserver.on("/api/config", HTTP_GET, handleApiConfigGet);
     webserver.on("/api/config", HTTP_POST, handleApiConfigPost);
+    webserver.on("/api/mqtt", HTTP_GET, handleApiMqttGet);
+    webserver.on("/api/mqtt", HTTP_POST, handleApiMqttPost);
     webserver.on("/api/history", handleApiHistory);
     webserver.on("/api/log", handleApiLog);
     webserver.on("/api/time", HTTP_POST, handleApiTime);
@@ -910,13 +921,28 @@ void setup() {
     if (mqttEnabled) {
         uint16_t port = atoi(mqttPort);
         if (port == 0) port = 1883;
-        Serial.printf("MQTT enabled, broker %s:%u\n", mqttHost, port);
+#ifdef ESP32
+        mqttTlsOn = (port == MQTT_TLS_PORT);
+        if (mqttTlsOn) {
+            // Encrypted link, server certificate not checked (same as the online update)
+            mqttTls.setInsecure();
+            mqttTls.setHandshakeTimeout(15);
+            mqttNet.use(&mqttTls);
+        } else {
+            mqttNet.use(&mqttPlain);
+        }
+#else
+        mqttNet.use(&mqttPlain);
+#endif
+        Serial.printf("MQTT enabled, broker %s:%u%s\n", mqttHost, port, mqttTlsOn ? " (TLS)" : "");
+        logAdd('S', String("MQTT : serveur ") + mqttHost + ":" + String(port) + (mqttTlsOn ? " (connexion chiffrée)" : ""));
         if (strlen(mqttUser) > 0) {
             mqtt.begin(mqttHost, port, mqttUser, mqttPass);
         } else {
             mqtt.begin(mqttHost, port);
         }
-        xTaskCreatePinnedToCore(MQTTUpdate, "MQTTUpdate", 10000, NULL, 1, &MQTTUpdateTask, 1);
+        // TLS handshake needs a bigger stack
+        xTaskCreatePinnedToCore(MQTTUpdate, "MQTTUpdate", mqttTlsOn ? 16384 : 10000, NULL, 1, &MQTTUpdateTask, 1);
     } else {
         Serial.println("MQTT disabled (no broker configured)");
     }

@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 2.1.0
+- Home Assistant hébergé en ligne : connexion MQTT **chiffrée (TLS)** quand le port est 8883, pour utiliser un serveur MQTT en ligne (HiveMQ Cloud…). Le port 1883 reste une connexion simple, pour un serveur sur le réseau local. Le certificat du serveur n'est pas vérifié (même choix que la mise à jour en ligne).
+- Réglages → Home Assistant (MQTT) : serveur, port, utilisateur et mot de passe modifiables depuis la page (le module redémarre), sans repasser par « Changer de réseau Wi-Fi ». Le mot de passe enregistré n'est jamais renvoyé par le module.
+- État MQTT détaillé : Désactivé, Connecté ou Non connecté, avec la mention « chiffré ». Champs `mqttOk` et `mqttTls` dans /api/status, nouvelle route `/api/mqtt`.
+
 ## 2.0.0
 - Nouvelle présentation de la page en cinq onglets (Spa, Programmes, Historique, Réglages, Dépannage) à la place des menus repliables : barre d'onglets en bas sur téléphone, en haut sur ordinateur ; une adresse par onglet (`#programmes`, `#historique`, `#reglages`, `#journal`, `#espion`).
 - Onglet Spa : température et consigne dans la même carte, prochain changement programmé cliquable (ouvre Programmes), équipements en tuiles.

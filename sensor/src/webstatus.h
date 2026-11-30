@@ -47,6 +47,8 @@ String getStatusJSON() {
   j += ", \"queue\": " + String(sendBuffer.itemCount());
   j += ", \"panel\": " + String(panelDetected ? "true" : "false");
   j += ", \"mqtt\": " + String(mqttEnabled ? "true" : "false");
+  j += ", \"mqttOk\": " + String(mqttEnabled && mqtt.isConnected() ? "true" : "false");
+  j += ", \"mqttTls\": " + String(mqttTlsOn ? "true" : "false");
   j += ", \"uptime\": " + String(lastUptime);
   j += ", \"msg\": \"" + jsonEscape(panelMsg) + "\"";
   // true while the display text was seen in the last 60 s (Balboa alternates error codes with the temperature)
@@ -333,6 +335,36 @@ void handleApiConfigPost() {
   prefs.putString("uiTitle", title);
   prefs.putString("uiCfg", cfg);
   sendApiResult(true, "saved");
+}
+
+// GET /api/mqtt -> broker settings (the password itself is never sent back)
+void handleApiMqttGet() {
+  String j = "{\"host\": \"" + jsonEscape(String(mqttHost)) + "\", \"port\": \"" + jsonEscape(String(mqttPort)) +
+             "\", \"user\": \"" + jsonEscape(String(mqttUser)) + "\", \"passSet\": " + String(strlen(mqttPass) > 0 ? "true" : "false") + "}";
+  webserver.send(200, "application/json", j);
+}
+
+// POST /api/mqtt  (form fields: host, port, user, pass, keep=1 to keep the saved password)
+// Saves the settings and restarts the module. Empty host = MQTT off.
+void handleApiMqttPost() {
+  String host = webserver.arg("host"); host.trim();
+  String port = webserver.arg("port"); port.trim();
+  String user = webserver.arg("user"); user.trim();
+  String pass = webserver.arg("pass");
+  bool keep = webserver.arg("keep") == "1";
+  long p = port.length() ? port.toInt() : 1883;
+  if (host.length() >= sizeof(mqttHost) || user.length() >= sizeof(mqttUser) || pass.length() >= sizeof(mqttPass)) {
+    sendApiResult(false, "trop long"); return;
+  }
+  if (host.indexOf(' ') >= 0 || host.indexOf("://") >= 0) { sendApiResult(false, "serveur : nom seul, sans http:// ni espace"); return; }
+  if (p < 1 || p > 65535) { sendApiResult(false, "port invalide"); return; }
+  prefs.putString("mqttHost", host);
+  prefs.putString("mqttPort", String(p));
+  prefs.putString("mqttUser", user);
+  if (!keep) prefs.putString("mqttPass", pass);
+  sendApiResult(true, "saved");
+  delay(500);
+  restartWith(host.length() ? "réglages MQTT modifiés depuis la page" : "MQTT désactivé depuis la page");
 }
 
 // ---------------------------------------------------------------------------

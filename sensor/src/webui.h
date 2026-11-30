@@ -115,7 +115,7 @@ h1{font-size:22px;font-weight:700;margin:0}
 .ch-txt{fill:var(--muted);font-size:10px}
 .fld{display:block;font-size:14px;margin:4px 0 12px}
 .fld input{display:block;width:100%;margin-top:6px}
-input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+input[type=text],input[type=number],input[type=password]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
 .frow{display:flex;align-items:center;gap:10px;padding:6px 0}
 .frow input[type=text]{flex:1;min-width:0}
 .frow input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
@@ -306,7 +306,6 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       <div class="kv"><span>Adresse MAC</span><span id="nmac" style="font-family:ui-monospace,monospace">-</span></div>
       <p class="small">Pour une adresse IP fixe : dans votre box, réservez une adresse (« bail statique ») pour l'appareil <b>Jacuzzi-Spa-Balboa</b>, identifiable aussi par son adresse MAC.</p>
       <div class="kv"><span>Allumé depuis</span><span id="uptime">-</span></div>
-      <div class="kv"><span>Home Assistant (MQTT)</span><span id="mqtt">-</span></div>
       <div class="kv"><span>Commandes en attente</span><span id="queue">0</span></div>
       <div class="kv"><span>Dernier redémarrage</span><span id="boot">-</span></div>
       <div class="kv"><span>Redémarrages</span><span id="boots">-</span></div>
@@ -320,6 +319,17 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       <button class="btn" id="restart">Redémarrer le module</button>
       <button class="btn danger" id="wifiReset">Changer de réseau Wi-Fi</button>
       <p class="small">« Changer de réseau Wi-Fi » efface le réseau enregistré. Le module ouvre alors le point d'accès « Jacuzzi-Setup » : connectez-y votre téléphone pour choisir le nouveau réseau.</p>
+    </section>
+    <div class="grp">Home Assistant (MQTT)</div>
+    <section class="card">
+      <div class="kv"><span>État</span><span id="mqtt">-</span></div>
+      <p class="small" style="margin:4px 0 6px">Facultatif. Le spa envoie ses données à un serveur MQTT et apparaît tout seul dans Home Assistant. Serveur sur votre réseau : port <b>1883</b>. Serveur en ligne (HiveMQ Cloud…) : port <b>8883</b>, la connexion est alors chiffrée.</p>
+      <label class="fld">Serveur (vide = désactivé)<input type="text" id="mqHost" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex. xxxx.s1.eu.hivemq.cloud"></label>
+      <label class="fld">Port<input type="number" id="mqPort" min="1" max="65535" placeholder="1883"></label>
+      <label class="fld">Utilisateur<input type="text" id="mqUser" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="fld">Mot de passe<input type="password" id="mqPass" maxlength="64" autocomplete="new-password"></label>
+      <button class="btn primary" id="mqSave">Enregistrer et redémarrer</button>
+      <p class="small">Le module redémarre pour appliquer les réglages (environ 10 secondes).</p>
     </section>
   </div>
 
@@ -441,7 +451,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     $('fw').textContent = S.fw || '-';
     if(S.ip!==undefined){ $('nip').textContent=S.ip; $('nmac').textContent=S.mac; $('nhost').textContent=S.host; }
     $('uptime').textContent = fmtUptime(S.uptime);
-    $('mqtt').textContent = S.mqtt ? 'Actif' : 'Désactivé';
+    $('mqtt').textContent = !S.mqtt ? 'Désactivé' : (S.mqttOk ? ('Connecté' + (S.mqttTls ? ' (chiffré)' : '')) : ('Non connecté' + (S.mqttTls ? ' (chiffré)' : '')));
     var q=parseInt(S.queue||0,10); $('queue').textContent=q;
     $('boot').textContent = S.boot || '-';
     $('boots').textContent = S.boots || '-';
@@ -548,6 +558,27 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   $('wifiReset').onclick=function(){
     if(!confirm('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
     fetch('/api/wifireset',{method:'POST'}).then(function(){ toast('Redémarrage. Connectez-vous à « Jacuzzi-Setup ».'); });
+  };
+
+  // ---- MQTT settings ----
+  var MQ={passSet:false};
+  function mqLoad(){
+    fetch('/api/mqtt').then(function(r){ return r.json(); }).then(function(r){
+      $('mqHost').value=r.host||''; $('mqPort').value=r.port||'1883'; $('mqUser').value=r.user||'';
+      MQ.passSet=!!r.passSet; $('mqPass').value=''; $('mqPass').placeholder=MQ.passSet?'inchangé':'';
+    }).catch(function(){});
+  }
+  mqLoad();
+  $('mqSave').onclick=function(){
+    var host=$('mqHost').value.trim(), port=$('mqPort').value.trim()||'1883', pass=$('mqPass').value;
+    if(host && /\s|:\/\//.test(host)){ toast('Serveur : le nom seul, sans http:// ni espace'); return; }
+    if(!confirm(host?'Enregistrer et redémarrer le module ?':'Désactiver MQTT et redémarrer le module ?')) return;
+    var keep=(pass==='' && MQ.passSet && host)?'1':'0';
+    var body='host='+encodeURIComponent(host)+'&port='+encodeURIComponent(port)+'&user='+encodeURIComponent($('mqUser').value.trim())+'&pass='+encodeURIComponent(pass)+'&keep='+keep;
+    fetch('/api/mqtt',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+      .then(function(r){ return r.json(); })
+      .then(function(r){ toast(r.ok?'Enregistré. Redémarrage…':('Refusé : '+r.msg)); })
+      .catch(function(){ toast('Échec de l\'enregistrement'); });
   };
 
   function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }

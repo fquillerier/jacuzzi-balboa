@@ -332,6 +332,18 @@ Limite : en dehors de notre tour, le module ne sait pas à quel port une trame e
 
 **Manuelle :** **Réglages → Mise à jour manuelle (fichier)** (ou `http://jacuzzi.local:8080/update`), puis envoyez `jacuzzi-update.bin`.
 
+## Home Assistant (MQTT)
+
+Le module publie l'état du spa en MQTT et **apparaît tout seul** dans Home Assistant (découverte automatique) : température, consigne, mode, pompes, éclairage… Réglages dans **Réglages → Home Assistant (MQTT)** (le module redémarre pour les appliquer).
+
+- **Home Assistant chez vous**, avec un serveur MQTT sur le réseau local (module Mosquitto…) : port **1883**.
+- **Home Assistant en ligne** (hébergé chez Render, Oracle…) : il ne peut pas joindre le module, qui est sur votre réseau local. Le module et Home Assistant se connectent alors tous les deux à un **serveur MQTT en ligne** (par exemple HiveMQ Cloud, offre gratuite) sur le port **8883** : la connexion est **chiffrée (TLS)**.
+  1. Créez le serveur MQTT en ligne et un identifiant (utilisateur et mot de passe) pour le module.
+  2. Dans la page du spa : serveur (par exemple `xxxx.s1.eu.hivemq.cloud`, sans `https://`), port 8883, utilisateur, mot de passe, puis **Enregistrer et redémarrer**. L'état doit passer à « Connecté (chiffré) ».
+  3. Dans Home Assistant : ajoutez l'intégration **MQTT** avec le même serveur, le port 8883 et l'option TLS. Le spa apparaît dans les appareils.
+
+Le certificat du serveur MQTT n'est pas vérifié : la connexion est chiffrée, mais le module ne contrôle pas l'identité du serveur.
+
 ## Sécurité
 
 Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le port 8080, telnet sur le port 23). N'importe quel appareil de votre réseau local peut donc le piloter ou y installer un autre firmware.
@@ -339,6 +351,7 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 - N'ouvrez **jamais** de port vers le module sur votre box.
 - Pour un accès hors de chez vous, passez par le **VPN de votre box** (WireGuard…).
 - Idéalement, placez le module sur un réseau invité ou dédié aux objets connectés.
+- Avec un serveur MQTT **en ligne**, toute personne qui a l'identifiant MQTT du module peut piloter le spa : utilisez un mot de passe long et propre au module.
 
 ## API (pour les intégrations)
 
@@ -350,6 +363,7 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
 | `GET /api/config` / `POST /api/config` | Réglages de la page (nom, fonctions affichées) |
 | `GET /api/history` | Température des dernières 24 h |
+| `GET /api/mqtt` / `POST /api/mqtt` | Réglages MQTT (le mot de passe n'est jamais renvoyé ; l'envoi redémarre le module) |
 | `POST /api/wifireset` | Efface le réseau Wi-Fi et redémarre en mode configuration |
 | WebSocket port 81 | État en temps réel |
 
