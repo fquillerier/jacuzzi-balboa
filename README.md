@@ -159,9 +159,9 @@ Branchement : circuit **6** du spa → entrée **+** du module, circuit **1** (o
 | 4 | orange | RS485 B | module B− |
 | 5 | jaune | masse | abaisseur IN− |
 | 6 | **vert** | **+9 V** (pas une masse) | abaisseur IN+ |
-| 7, 8 | bleu, violet | inutilisés | isolés |
+| 7, 8 | bleu, violet | inutilisés, mais **≈ 4,35 V** tous les deux (probablement reliés entre eux sur la carte) | isolés **chacun sous sa gaine** ; ne pas s'en servir comme alimentation |
 
-Contrôle avant soudure (prise sur J70, spa sous tension, référence fil noir) : marron ≈ 4,2 V, rouge ≈ 4,2 V, orange ≈ 0,8 V, jaune 0 V, vert ≈ 9 V, bleu et violet 0 V.
+Contrôle avant soudure (prise sur J70, spa sous tension, référence fil noir), valeurs relevées sur ce spa : marron 4,8 V, rouge 3,8 V, orange 1,1 V, jaune 0 V, vert 9,56 V, bleu 4,35 V, violet 4,35 V.
 
 ![Montage final alimenté par le spa](docs/cablage-spa.png)
 
