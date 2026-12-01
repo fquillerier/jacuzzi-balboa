@@ -13,24 +13,24 @@
 <rect x="70" y="445" width="13" height="13" rx="2" fill="#374151"/>
 <rect x="89" y="445" width="13" height="13" rx="2" fill="#374151"/>
 <text x="20" y="410" text-anchor="start" font-size="13" fill="#475569">Prise Micro-Fit 8 pts</text>
-<text x="20" y="560" text-anchor="start" font-size="13" fill="#475569">câble (fils de couleur</text>
-<text x="20" y="577" text-anchor="start" font-size="13" fill="#475569">non significative)</text>
+<text x="20" y="560" text-anchor="start" font-size="13" fill="#475569">couleurs de VOTRE câble</text>
+<text x="20" y="577" text-anchor="start" font-size="13" fill="#475569">(code des résistances)</text>
 <path d="M140,505 C 190,505 190,100 240,100 H 470" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="92" text-anchor="start" font-size="13.5" fill="#111" font-weight="bold">Circuit 1 · masse (GND)</text>
+<text x="196" y="92" text-anchor="start" font-size="13" fill="#111" font-weight="bold">Circuit 1 · NOIR · masse (GND)</text>
 <path d="M140,505 C 190,505 190,540 240,540 H 470" fill="none" stroke="#d97706" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="532" text-anchor="start" font-size="13.5" fill="#111" font-weight="bold">Circuit 2 · sélection ≈ 5 V</text>
+<text x="196" y="532" text-anchor="start" font-size="13" fill="#111" font-weight="bold">Circuit 2 · MARRON · sélection ≈ 5 V</text>
 <path d="M140,505 C 190,505 190,700 240,700 H 470" fill="none" stroke="#16a34a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="692" text-anchor="start" font-size="13.5" fill="#111" font-weight="bold">Circuit 3 · RS485 A (≈ 4,2 V)</text>
+<text x="196" y="692" text-anchor="start" font-size="13" fill="#111" font-weight="bold">Circuit 3 · ROUGE · RS485 A (≈ 4,2 V)</text>
 <path d="M140,505 C 190,505 190,760 240,760 H 470" fill="none" stroke="#2563eb" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="752" text-anchor="start" font-size="13.5" fill="#111" font-weight="bold">Circuit 4 · RS485 B (≈ 0,8 V)</text>
+<text x="196" y="752" text-anchor="start" font-size="13" fill="#111" font-weight="bold">Circuit 4 · ORANGE · RS485 B (≈ 0,8 V)</text>
 <path d="M140,505 C 190,505 190,860 240,860 H 470" fill="none" stroke="#dc2626" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="852" text-anchor="start" font-size="13.5" fill="#111" font-weight="bold">Circuit 6 · ≈ 9 V → abaisseur IN+</text>
+<text x="196" y="852" text-anchor="start" font-size="13" fill="#111" font-weight="bold">Circuit 6 · VERT · ≈ 9 V → IN+</text>
 <path d="M140,505 C 190,505 190,900 240,900 H 470" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="892" text-anchor="start" font-size="13.5" fill="#111" font-weight="bold">Circuit 5 · masse → abaisseur IN−</text>
+<text x="196" y="892" text-anchor="start" font-size="13" fill="#111" font-weight="bold">Circuit 5 · JAUNE · masse → IN−</text>
 <path d="M140,505 C 190,505 190,940 240,940 H 470" fill="none" stroke="#9ca3af" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="932" text-anchor="start" font-size="13.5" fill="#6b7280">Circuit 7 : isoler</text>
+<text x="196" y="932" text-anchor="start" font-size="13" fill="#6b7280">Circuit 7 · BLEU : isoler</text>
 <path d="M140,505 C 190,505 190,980 240,980 H 470" fill="none" stroke="#9ca3af" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="250" y="972" text-anchor="start" font-size="13.5" fill="#6b7280">Circuit 8 : isoler</text>
+<text x="196" y="972" text-anchor="start" font-size="13" fill="#6b7280">Circuit 8 · VIOLET : isoler</text>
 <rect x="470" y="933" width="22" height="14" rx="3" fill="#fde68a" stroke="#a16207"/>
 <rect x="470" y="973" width="22" height="14" rx="3" fill="#fde68a" stroke="#a16207"/>
 <text x="250" y="1004" text-anchor="start" font-size="12" fill="#a16207">7 et 8 : isolés (gaine thermo)</text>

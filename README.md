@@ -149,6 +149,20 @@ Branchement : circuit **6** du spa → entrée **+** du module, circuit **1** (o
 
 #### Montage final alimenté par le spa (sans prise de courant à proximité)
 
+**Couleurs du câble Micro-Fit utilisé** (relevées au multimètre ; elles suivent le code des résistances) :
+
+| Circuit | Couleur | Rôle | Raccordement |
+|---|---|---|---|
+| 1 | noir | masse | ESP32 GND (colonne droite, 6ᵉ) |
+| 2 | marron | sélection ≈ 5 V | R1 4,7 kΩ → GPIO18 ; R2 2 × 4,7 kΩ vers la masse |
+| 3 | **rouge** | RS485 **A** (données, pas une alimentation) | module A+ |
+| 4 | orange | RS485 B | module B− |
+| 5 | jaune | masse | abaisseur IN− |
+| 6 | **vert** | **+9 V** (pas une masse) | abaisseur IN+ |
+| 7, 8 | bleu, violet | inutilisés | isolés |
+
+Contrôle avant soudure (prise sur J70, spa sous tension, référence fil noir) : marron ≈ 4,2 V, rouge ≈ 4,2 V, orange ≈ 0,8 V, jaune 0 V, vert ≈ 9 V, bleu et violet 0 V.
+
 ![Montage final alimenté par le spa](docs/cablage-spa.png)
 
 Mise en service, dans cet ordre :
