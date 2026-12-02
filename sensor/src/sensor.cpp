@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.3"
+#define FW_VERSION "4.0.4"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -205,7 +205,7 @@ Bath bath = {0, 0, 0, 0, 0};
 bool bathOn = false;
 extern float vSleepT;                // veille.h
 bool spaFilt = false;                // filter cycle running: bit 3 of the mode nibble (byte 8), e.g. 0xC = Sleep + filter
-bool spaO3 = false;                  // ozonator on (O3 on the display): byte 12, bit 1 (seen 02/12/2026, to confirm)
+bool spaO3 = false;                  // ozonator on (O3 on the display): byte 12, bit 1 (bit 0 = mode menu open); to confirm
 char faFull[5] = "";                  // last display showing 4 digits (clock or filter value, e.g. "2300")
 unsigned long faFullAt = 0;
 char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)
@@ -1349,15 +1349,17 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             haRaw[0] = "0123456789abcdef"[b[8] & 0x0F];
             glHex(b, 9, 22, haRaw + 1);
 
-            switch (s.modeNib) {
-                case 0x4: setState("Sleep"); setModeIdx(MODE_IDX_SLP); break;
-                case 0x9: setState("Circulation"); setModeIdx(MODE_IDX_STD); break;  // TODO: confirm
-                case 0x1: setState("Standard"); setModeIdx(MODE_IDX_STD); break;
-                case 0x2: setState("Economy"); setModeIdx(MODE_IDX_ECO); break;
-                case 0xa: setState("Cleaning"); break;  // can't tell the actual mode here
-                case 0xc: setState("Circulation in sleep"); setModeIdx(MODE_IDX_SLP); break;
-                case 0x3:
-                case 0xb: setState("Std in Eco"); setModeIdx(MODE_IDX_STD); break;  // Was in eco, Standard for 1 hour only
+            // Mode nibble (byte 8): low 3 bits = mode (1 Standard, 2 Economy, 3 Standard for 1 h from Economy, 4 Sleep),
+            // bit 3 = filter cycle running (spaFilt). Seen on 02/12/2026 during a filter cycle: 6c Sleep, 69 Standard,
+            // 6a Economy, where 3.x read 9 as "Circulation" and a as "Cleaning" with no mode, so a successful change to
+            // Economy was read as Standard. While the mode menu is open the nibble shows the mode being chosen: the
+            // current mode (modeIdx) is then left as it is.
+            bool modeMenu = s.menu == MENU_MODE;
+            switch (s.modeNib & 0x07) {
+                case 0x4: setState("Sleep"); if (!modeMenu) setModeIdx(MODE_IDX_SLP); break;
+                case 0x1: setState("Standard"); if (!modeMenu) setModeIdx(MODE_IDX_STD); break;
+                case 0x2: setState("Economy"); if (!modeMenu) setModeIdx(MODE_IDX_ECO); break;
+                case 0x3: setState("Std in Eco"); if (!modeMenu) setModeIdx(MODE_IDX_STD); break;  // Standard for 1 hour only
                 default: state = "Unknown " + String(s.modeNib, HEX); break;
             }
             if (s.menu == MENU_MODE) {

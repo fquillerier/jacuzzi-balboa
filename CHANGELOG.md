@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.4
+- **Correction : changement de mode pendant la filtration.** Le journal avec trames du 2 décembre (23:49) montre que le spa passait bien en Économie, mais que le module lisait mal le résultat : pendant une filtration, le code du mode a un bit de plus (6c Veille, 69 Standard, 6a Économie). L'ancien décodage lisait « 6a » comme « Cleaning » sans mode, gardait « Standard », puis refaisait un essai qui ramenait le spa en Veille. Le mode est maintenant lu correctement, filtration ou non, et il n'est plus pris en compte pendant que le menu Mode est ouvert.
+
 ## 4.0.3
 - **Changement de mode plus fiable** : le module attend que le spa soit sorti de son menu et que le mode soit stable 3 s (jusqu'à 20 s) avant de vérifier, et ne refait qu'un seul essai. Le 2 décembre, pendant une filtration, des essais trop rapprochés faisaient osciller le spa entre Standard et Veille.
 - **Prêt pour…** : quand il est trop tard pour l'heure voulue, l'heure réaliste est affichée (« Trop tard pour 19:00 … prêt vers 23:15 ») et le bouton devient « Activer quand même ».
