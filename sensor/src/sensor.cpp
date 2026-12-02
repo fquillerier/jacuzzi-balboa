@@ -1045,7 +1045,6 @@ void setup() {
     const char* collect[] = {"If-None-Match"};
     webserver.collectHeaders(collect, 1);
     webserver.on("/", handleRoot);
-    webserver.on("/raw", handleRawStatus);
     webserver.on("/send", handleSend);
     webserver.on("/api/status", handleApiStatus);
     webserver.on("/api/mem", HTTP_GET, handleApiMem);

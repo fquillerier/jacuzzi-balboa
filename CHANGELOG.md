@@ -2,6 +2,16 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.2
+- **Bain gardé dans le module** : programmé avec « Prêt pour… », il est visible et annulable depuis **tous les téléphones**. Un bain programmé avec la 4.0.1 est repris automatiquement.
+- **À la mise en route**, le module passe en Standard **et règle la consigne choisie** (vérifiée sur l'écran du spa). **À la remise en veille**, il règle la consigne de la veille hors-gel (la plus basse), puis passe en Veille.
+- **Annuler pendant la chauffe ou après l'heure du bain** remet le spa en Veille tout de suite (après confirmation). Avant la mise en route, l'annulation supprime simplement le bain.
+- Si l'heure de mise en route calculée est déjà passée, le bain démarre tout de suite au lieu d'être refusé.
+- **Accueil** : pastilles **Filtration** et **O3** quand le spa filtre et que l'ozonateur tourne (relevé sur la trame d'état du 2 décembre : bit 3 du mode et octet 12, bit 1 ; à confirmer à la fin d'un cycle).
+- **Mise à jour** refaite : une carte qui dit où en est le module (à jour, nouvelle version avec ses nouveautés, installation étape par étape, échec), **recherche automatique à l'ouverture** (au plus toutes les 10 min) ; en cas de manque de mémoire, **Redémarrer et installer** reprend l'installation tout seul. Retour à une autre version et fichier .bin dans des sections repliées.
+- **État du module** (nouvelle page) : version, durée de marche, redémarrages, mémoire en jauge, redémarrage. La file d'attente n'apparaît que si des commandes sont bloquées.
+- « Changer de réseau Wi-Fi » passe dans Réseau. L'ancienne page `/raw` est supprimée.
+
 ## 4.0.1
 - **Prêt pour…** : le bain programmé ne dépend plus de la Semaine type. Il fonctionne même quand elle est désactivée, et l'activer ne la rallume plus.
 - **Remise en veille automatique** après le bain : 3, 6, 12, 24 ou **48 h** (par défaut) après l'heure prévue, le module repasse le spa en Veille.
