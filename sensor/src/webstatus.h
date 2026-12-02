@@ -469,6 +469,7 @@ void handleIcon512() { sendIcon(ICON_512_PNG, sizeof(ICON_512_PNG)); }
 // aligned on the Internet clock and saved in flash at each point (48 writes of 1 KB a day: the NVS spreads
 // them over its pages, far below the wear limit), so it survives a restart.
 // ---------------------------------------------------------------------------
+String histExtra();
 #define H7_N 336
 #define H7_SLOT_S 1800UL
 
