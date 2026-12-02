@@ -38,7 +38,7 @@ bool bathRun(bool start) {
     VStep st[2] = {{2, 0, MODE_IDX_STD, false}, {1, bath.goal, 0, false}};
     vStart("Bain programmé : mise en route", st, 2);
   } else {
-    VStep st[2] = {{1, vSleepT, 0, false}, {2, 0, MODE_IDX_SLP, false}};
+    VStep st[2] = {{2, 0, MODE_IDX_SLP, false}, {1, vSleepT, 0, false}};
     vStart("Bain programmé : remise en veille", st, 2);
   }
   return true;

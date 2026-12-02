@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.6
+- **Changement de mode plus rapide** : le module vérifie le mode dès que le spa est sorti de son menu et l'affiche depuis 1,5 s (2 s au plus tôt, 10 s au plus tard, au lieu de 5 à 20 s).
+- **Passage en Veille** : le mode change d'abord, la consigne de la veille hors-gel est réglée ensuite (avant, il fallait attendre la baisse de la consigne, une quinzaine d'appuis, avant de voir le spa passer en Veille). Même ordre pour la remise en veille après un bain.
+- **Retour sur la page** (onglet, raccourci de l'écran d'accueil, téléphone déverrouillé) : l'état du spa est redemandé tout de suite, une connexion figée est rouverte, et après 5 min d'absence la page se recharge entièrement.
+- **Bouton Actualiser** (↻) en haut de la page, utile dans le raccourci de l'écran d'accueil qui n'a pas de bouton du navigateur.
+
 ## 4.0.5
 - **Retour visuel orange sur les boutons** : chaque appui fait un éclair orange. Un mode choisi reste orange (avec « Passage en … en cours… » sous le titre) jusqu'à ce que le spa l'affiche, 40 s au plus. Une pompe ou la lumière reste orange (« Envoi… ») jusqu'au changement, 15 s au plus. La consigne en cours d'envoi est aussi en orange.
 

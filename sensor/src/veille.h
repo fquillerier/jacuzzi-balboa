@@ -2,15 +2,16 @@
 //
 // In Sleep mode the spa only heats during its filter cycles, up to the set point minus 11 °C (ML700 guide).
 // With the lowest set point (26 °C) the water is kept around 15 °C. The rule:
-//   going to Sleep   : set point -> vSleepT (26 °C), then mode Sleep
+//   going to Sleep   : mode Sleep, then set point -> vSleepT (26 °C)   (set point first before 4.0.6)
 //   leaving Sleep    : mode Standard / Économie, then set point -> vWakeT (34 °C)
 // vWakeT is updated with the current set point each time the module goes to Sleep.
 // The same rule can follow mode changes made on the spa keypad (after the new mode has been stable 60 s).
 // Every step is checked (set point read back, mode read back) and retried up to 3 times.
 
 #define V_SETTLE_MS 5000UL          // the set-point display goes back to the water temperature after 3 s
-#define V_MODE_STABLE_MS 3000UL     // a mode is checked once the spa has left its menu and shown the same mode this long
-#define V_MODE_WAIT_MS 20000UL      // ... or after this long (seen 02/12/2026: during a filter cycle the spa is slower)
+#define V_MODE_SETTLE_MS 2000UL     // a mode is checked at the earliest this long after the last key,
+#define V_MODE_STABLE_MS 1500UL     // once the spa has left its menu and shown the same mode this long,
+#define V_MODE_WAIT_MS 10000UL      // or at the latest after this long
 #define V_MODE_TRIES 2              // a wrong mode is retried once only: extra key presses while the spa is still
                                     // applying the previous ones made it swing between Standard and Sleep
 #define V_WAIT_MS 60000UL           // give up a step that cannot start for this long (queue busy…)
@@ -108,7 +109,7 @@ String requestModeV(int m, const char* who) {
   if (!sendBuffer.isEmpty()) return "busy";
   if (m == MODE_IDX_SLP) {
     if (cur != MODE_IDX_SLP) {
-      VStep st[2] = {{1, vSleepT, 0, true}, {2, 0, MODE_IDX_SLP, false}};
+      VStep st[2] = {{2, 0, MODE_IDX_SLP, false}, {1, vSleepT, 0, true}};   // 4.0.6: mode first, set point after
       vStart(who, st, 2);
       return "ok";
     }
@@ -227,7 +228,7 @@ void veilleTick() {
         static int obsM = -1;
         static unsigned long obsAt = 0;
         if (modeIdx != obsM || faMenu != MENU_IDLE) { obsM = faMenu == MENU_IDLE ? modeIdx : -1; obsAt = millis(); }
-        bool settled = obsM >= 0 && millis() - obsAt >= V_MODE_STABLE_MS && millis() - vAt >= V_SETTLE_MS;
+        bool settled = obsM >= 0 && millis() - obsAt >= V_MODE_STABLE_MS && millis() - vAt >= V_MODE_SETTLE_MS;
         if (!settled && millis() - vAt < V_MODE_WAIT_MS) return;
         obsM = -1;
       } else if (millis() - vAt < V_SETTLE_MS) {
