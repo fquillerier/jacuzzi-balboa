@@ -2,6 +2,14 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.6.0
+Nouvelle présentation, d'après la maquette validée le 2 décembre 2026.
+- **Onglet Spa**, de haut en bas : eau et consigne côte à côte, météo, modes de chauffe, équipements, historique (en bas). La température de l'eau est **colorée selon l'écart à la consigne** : bleu (plus de 5 °C en dessous), orange (de 5 à 1 °C en dessous), vert (±1 °C), jaune (de 1 à 2 °C au-dessus), rouge (plus de 2 °C au-dessus, ou 40 °C et plus quelle que soit la consigne), gris (pas encore lue), avec une phrase et l'échelle.
+- Bouton **Inverser l'affichage du spa** sous les équipements (code 0D).
+- **Programmes → Chauffe** : Mise en route en premier, puis Veille hors-gel, puis les changements de mode.
+- **Réglages → Page → Affichage** : format de l'heure **24 h ou 12 h** (AM/PM) pour toute la page (en-tête, courbes, listes d'heures, programmation), et langue. Gardés sur chaque téléphone ; le module garde l'heure en 24 h.
+- **Dépannage → Touches → Codes du clavier** : les 15 codes (01 à 0F) avec test, écho, et ce que fait chacun parmi les 12 touches du ML900 (résultats du 02/12 pré-remplis) ; combinaison retenue avec les doubles ; bouton **Appliquer ces codes à l'application** ; résumé à copier.
+
 ## 3.5.0
 Résultats des tests des codes du clavier ML700 (2 décembre 2026) intégrés à la page.
 - Nouvelle touche **Inverser l'affichage** (code 0D du ML700, écho 09) dans Dépannage → Touches, testable et modifiable comme les autres ; `/api/cmd?a=invert`.
