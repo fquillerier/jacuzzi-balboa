@@ -18,11 +18,12 @@ const KeyDef KEY_DEFS[K_COUNT] = {
   {"jet3",  "Jets 3 (pompe 3)",    DEF_COMMAND_JET3},
   {"aux",   "Blower / Aux",        DEF_COMMAND_AUX},
   {"time",  "Time (heure)",        DEF_COMMAND_TIME},
+  {"invert", "Inverser l'affichage", DEF_COMMAND_INVERT},
 };
 
 String keyCode[K_COUNT] = {
   DEF_COMMAND_UP, DEF_COMMAND_DOWN, DEF_COMMAND_CHANGE_MODE, DEF_COMMAND_LIGHT,
-  DEF_COMMAND_JET1, DEF_COMMAND_JET2, DEF_COMMAND_JET3, DEF_COMMAND_AUX, DEF_COMMAND_TIME,
+  DEF_COMMAND_JET1, DEF_COMMAND_JET2, DEF_COMMAND_JET3, DEF_COMMAND_AUX, DEF_COMMAND_TIME, DEF_COMMAND_INVERT,
 };
 
 int keyIndex(const String& id) {

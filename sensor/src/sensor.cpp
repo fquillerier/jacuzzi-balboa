@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.4.4"
+#define FW_VERSION "3.5.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -303,6 +303,7 @@ String cmdName(const String& hex) {
     if (COMMAND_JET3.length() && h == COMMAND_JET3) return "Pompe 3";
     if (h == COMMAND_EMPTY) return "Vide";
     if (h == COMMAND_LIGHT) return "Éclairage";
+    if (h == COMMAND_INVERT) return "Inverser l'affichage";
     return "code inconnu";
 }
 

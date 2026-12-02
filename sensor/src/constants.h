@@ -11,7 +11,8 @@
 #define DEF_COMMAND_LIGHT       "fb0603450e0009f6f6"
 #define COMMAND_EMPTY           "fb0603450e0000ff74"
 
-enum KeyId { K_UP, K_DOWN, K_MODE, K_LIGHT, K_JET1, K_JET2, K_JET3, K_AUX, K_TIME, K_COUNT };
+#define DEF_COMMAND_INVERT      "fb0664d406000df28a" // ML700 code 0D: turns the display upside down (tested 2026-12-02, echo 09)
+enum KeyId { K_UP, K_DOWN, K_MODE, K_LIGHT, K_JET1, K_JET2, K_JET3, K_AUX, K_TIME, K_INVERT, K_COUNT };
 extern String keyCode[K_COUNT];
 #define COMMAND_UP          keyCode[K_UP]
 #define COMMAND_DOWN        keyCode[K_DOWN]
@@ -22,6 +23,7 @@ extern String keyCode[K_COUNT];
 #define COMMAND_JET2        keyCode[K_JET2]
 #define COMMAND_JET3        keyCode[K_JET3]
 #define COMMAND_LIGHT       keyCode[K_LIGHT]
+#define COMMAND_INVERT      keyCode[K_INVERT]
 
 // Std;Eco;Sleep
 #define MODE_IDX_STD 0

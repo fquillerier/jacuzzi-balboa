@@ -82,6 +82,10 @@ h1{font-size:22px;font-weight:700;margin:0}
 .big .stale,#temp.stale{color:var(--muted)}
 .kt{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
 .kt .kc{font:600 15px ui-monospace,monospace}
+.kalt{font-size:12px;color:var(--muted);margin-top:8px}
+.kalt-i{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.kalt-i code{font:12px ui-monospace,monospace}
+.kt .kn2{grid-column:2/4;font-size:12px;color:var(--text)}
 .kt .kh{font:11px ui-monospace,monospace;color:var(--muted);word-break:break-all}
 .kt .kr{grid-column:2/4;font-size:13px;color:var(--muted)}
 .kt .kr.ok{color:var(--ok)}
@@ -1020,6 +1024,21 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
   var KEYS=[];
   function hasJet3(){ if(S.jet3!==undefined) return !!S.jet3; var k=KEYS.filter(function(x){ return x.id==='jet3'; })[0]; return !!(k&&k.code); }
   function loadKeys(){ api('/api/keys').then(function(r){ if(r && r.keys){ KEYS=r.keys; renderKeys(); applyCfg(); } }); }
+  // Codes found on this spa (GL8000 + ML700, tests of 2026-12-02), offered as alternatives ("doubles")
+  var KEY_ALT={
+    light:[{h:'fb0664d406000bf4e6', t:'code 0B du ML700 · testé : allume / éteint la lumière (écho 12)'},{h:'fb0603450e0009f6f6', t:'ancien code par défaut (clavier GL2000)'}],
+    jet3:[{h:'fb0664d406000af5f4', t:'code 0A du ML700 · pompe 3 (écho 0d)'},{h:'fb0664d4060008f7d0', t:'code 08 · même écho 0d que Jets 3 : doublon probable'},{h:'fb0603450e000af5c0', t:'code 0A, en-tête GL2000 : pompe 3'}],
+    aux:[{h:'fb0664d406000af5f4', t:'code 0A : commande en réalité la pompe 3'}],
+    invert:[{h:'fb0664d406000df28a', t:'code 0D du ML700 · testé : retourne l\'affichage (écho 09)'}],
+    time:[{h:'fb0664d4060003fc76', t:'code 03 du ML700 · affiche l\'heure (écho 05)'}],
+    up:[{h:'fb0664d4060001fe52', t:'code 01 du ML700 · Warm (écho 01)'},{h:'fb0603450e0001fe66', t:'en-tête GL2000'}],
+    down:[{h:'fb0603450e0002fd50', t:'en-tête GL2000 · Cool'}],
+    mode:[{h:'fb0664d4060004fb08', t:'code 04 du ML700 · Mode/Prog (écho 08)'},{h:'fb0603450e0004fb3c', t:'en-tête GL2000'}],
+    jet2:[{h:'fb0664d4060007f83e', t:'code 07 du ML700 · Jets 2 (écho 0c)'},{h:'fb060343060007f8b0', t:'ancien code par défaut'}]
+  };
+  var KEY_NOTE={
+    aux:'Le blower de ce spa n\'est pas commandable par le bus : il est branché directement sur la carte (aucun code testé ne donne son écho 10). L\'ancien code « Blower / Aux » démarre la pompe 3.'
+  };
   function renderKeys(){
     var box=$('keyRows'); box.textContent='';
     KEYS.forEach(function(k){
@@ -1038,6 +1057,21 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
       var test=document.createElement('button'); test.className='btn sm'; test.textContent='Tester';
       test.onclick=function(){ var h=inp.value.trim().toLowerCase(); if(!/^fb06[0-9a-f]{14}$/.test(h)){ toast('Aucun code à tester'); return; } sendHex(h); };
       row.appendChild(n); row.appendChild(inp); row.appendChild(d); row.appendChild(save); row.appendChild(test);
+      // other codes known for this function (doubles), from the tests on this spa
+      var alts=(KEY_ALT[k.id]||[]).filter(function(a){ return a.h!==k.code; });
+      if(KEY_NOTE[k.id]){ var nt=document.createElement('div'); nt.className='kd'; nt.style.color='var(--warn)'; nt.textContent=KEY_NOTE[k.id]; row.appendChild(nt); }
+      if(alts.length){
+        var al=document.createElement('div'); al.className='kalt'; al.textContent='Autres codes connus :';
+        alts.forEach(function(a){
+          var li=document.createElement('div'); li.className='kalt-i';
+          var c=document.createElement('code'); c.textContent=a.h; var t=document.createElement('span'); t.textContent=' '+a.t+' ';
+          var u=document.createElement('button'); u.className='btn sm'; u.style.margin='0'; u.textContent='Utiliser';
+          u.onclick=function(){ if(!confirm('Utiliser '+a.h+' pour « '+k.name+' » ?')) return; post('/api/keys?id='+k.id+'&h='+a.h).then(function(r){ toast(r.ok?'Code enregistré':'Code refusé'); loadKeys(); }); };
+          var tb=document.createElement('button'); tb.className='btn sm'; tb.style.margin='0 0 0 4px'; tb.textContent='Tester'; tb.onclick=function(){ sendHex(a.h); };
+          li.appendChild(c); li.appendChild(t); li.appendChild(u); li.appendChild(tb); al.appendChild(li);
+        });
+        row.appendChild(al);
+      }
       box.appendChild(row);
     });
   }
@@ -1053,7 +1087,8 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     jet2:['La pompe 2 démarre.','La pompe 2 doit démarrer ou s\'arrêter.'],
     jet3:['La pompe 3 démarre. Si votre clavier n\'a pas de touche Jets 3, utilisez « Passer ».','La pompe 3 doit démarrer ou s\'arrêter.'],
     aux:['Le blower démarre. S\'il a un bouton à part, hors du clavier (bouton à air), aucun code n\'arrivera : « Passer ».','Le blower doit démarrer ou s\'arrêter.'],
-    time:['L\'écran affiche l\'heure du spa.','L\'écran doit afficher l\'heure.']
+    time:['L\'écran affiche l\'heure du spa.','L\'écran doit afficher l\'heure.'],
+    invert:['L\'affichage se retourne (pas de touche dédiée sur le ML700 : utilisez « Passer »).','L\'affichage doit se retourner ; renvoyez le code pour le remettre à l\'endroit.']
   };
   function lnEl(tag,txt,cls){ var e=document.createElement(tag); if(txt!==undefined) e.textContent=txt; if(cls) e.className=cls; return e; }
   function lnBtn(txt,fn,cls){ var b=lnEl('button',txt,'btn sm'+(cls?' '+cls:'')); b.onclick=fn; return b; }
@@ -1757,6 +1792,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
   try{ TK.res=JSON.parse(localStorage.getItem('tkRes')||'{}'); }catch(e){}
   function tkSave(){ try{ localStorage.setItem('tkRes',JSON.stringify(TK.res)); }catch(e){} }
   var TK_SEEN=['— ce que j\'ai vu —','rien','menu ouvert','blower','lumière','pompe','autre'];
+  var TK_KNOWN={'05':'Relevé du 02/12 : affiche la température (écho 03), à confirmer quand l\'écran montre ----','08':'Relevé du 02/12 : même écho 0d que Jets 3, doublon probable de la pompe 3','0b':'Relevé du 02/12 : lumière (écho 12) → proposé pour Éclairage','0c':'Relevé du 02/12 : accepté (écho 13), aucun effet visible','0d':'Relevé du 02/12 : inverse l\'affichage (écho 09) → touche « Inverser l\'affichage »','0e':'Relevé du 02/12 : ignoré par le spa (aucun écho)','0f':'Relevé du 02/12 : accepté (écho 1a), aucun effet visible'};
   function tkRender(){
     var box=$('tkRows'); box.textContent='';
     TK.codes.forEach(function(c){
@@ -1793,7 +1829,9 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
           },300);
         });
       };
-      row.appendChild(kc); row.appendChild(kh); row.appendChild(b); row.appendChild(kr); box.appendChild(row);
+      row.appendChild(kc); row.appendChild(kh); row.appendChild(b); row.appendChild(kr);
+      if(TK_KNOWN[c[0]]){ var kn=document.createElement('div'); kn.className='kn2'; kn.textContent=TK_KNOWN[c[0]]; row.appendChild(kn); }
+      box.appendChild(row);
     });
   }
   $('tkSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return;

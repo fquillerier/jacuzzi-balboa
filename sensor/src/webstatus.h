@@ -231,6 +231,7 @@ void handleApiCmd() {
   else if (a == "aux") code = &COMMAND_AUX;
   else if (a == "mode") code = &COMMAND_CHANGE_MODE;
   else if (a == "time") code = &COMMAND_TIME;
+  else if (a == "invert") code = &COMMAND_INVERT;
   if (!code) {
     sendApiResult(false, "unknown action");
     return;

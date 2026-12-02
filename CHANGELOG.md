@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.5.0
+Résultats des tests des codes du clavier ML700 (2 décembre 2026) intégrés à la page.
+- Nouvelle touche **Inverser l'affichage** (code 0D du ML700, écho 09) dans Dépannage → Touches, testable et modifiable comme les autres ; `/api/cmd?a=invert`.
+- **Doubles codes** : sous chaque touche, les autres codes connus pour la même fonction, avec Utiliser / Tester. Éclairage : code 0B du ML700 (testé : allume la lumière). Jets 3 : code 0A du ML700, et 08 (même écho, doublon probable). Mode, Jets 2, Time, Warm : codes du ML700.
+- Blower / Aux : avertissement : le blower de ce spa est branché directement sur la carte et ne se commande pas par le bus (aucun code testé ne donne son écho 10) ; l'ancien code commande la pompe 3.
+- Codes non affectés : le relevé du 02/12 s'affiche sous chaque code (05 affiche la température, à confirmer ; 0B lumière ; 0D inverse l'affichage ; 0C et 0F sans effet ; 0E ignoré).
+
 ## 3.4.4
 - Dernière température connue reprise au démarrage dans **les trois historiques** (courbe 24 h, courbe 7 jours, fichier des températures), le plus récent gagnant. Avant, seul le fichier était lu : tant qu'il était vide (spa en Veille affichant `----`), la page restait à `--`. Le journal note la valeur reprise.
 
