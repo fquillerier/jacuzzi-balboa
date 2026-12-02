@@ -374,6 +374,9 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | Adresse | Rôle |
 |---|---|
 | `GET /api/status` | État en JSON |
+| `GET /api/info` | Informations fixes : version, adresse IP et MAC, nom réseau, redémarrages, MQTT (sorties de `/api/status` en 3.0.0) |
+| `GET /api/mem` | Mémoire libre (actuelle, minimum depuis le démarrage, plus grand bloc) |
+| `GET /api/init` | Ce que la page charge à l'ouverture, en une requête (info, config, keys, sched, veille) |
 | `GET /api/cmd?a=up\|down\|light\|jet1\|jet2\|aux\|mode\|time` | Un appui de touche |
 | `GET /api/target?t=37.5` | Réglage de la consigne (26–40 °C, pas de 0,5) |
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
