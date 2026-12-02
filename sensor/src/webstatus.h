@@ -557,20 +557,71 @@ uint8_t histHeat[HIST_N];   // 1 when the heater was on
 uint16_t histCount = 0;
 uint16_t histHead = 0;      // next slot to write
 unsigned long histLast = 0;
+uint32_t histLastEpoch = 0;    // Internet time of the newest sample (0: unknown)
+bool histPending = false;      // history reloaded from flash: fill the time spent off before adding samples
+
+// The 24 h history is also kept in flash: saved every half hour and before a planned restart (update,
+// restart button), reloaded at start-up. The time spent off becomes a gap in the curve.
+void hist24Save() {
+  if (!histCount || !histLastEpoch) return;
+  Preferences p;
+  if (!p.begin("hist24", false)) return;
+  p.putBytes("t", histTemp, sizeof(histTemp));
+  p.putBytes("h", histHeat, sizeof(histHeat));
+  p.putUShort("n", histCount);
+  p.putUShort("hd", histHead);
+  p.putUInt("at", histLastEpoch);
+  p.end();
+}
+
+void hist24Load() {
+  Preferences p;
+  if (!p.begin("hist24", true)) return;
+  if (p.getBytesLength("t") == sizeof(histTemp) && p.getBytesLength("h") == sizeof(histHeat)) {
+    p.getBytes("t", histTemp, sizeof(histTemp));
+    p.getBytes("h", histHeat, sizeof(histHeat));
+    histCount = min<uint16_t>(p.getUShort("n", 0), HIST_N);
+    histHead = p.getUShort("hd", 0) % HIST_N;
+    histLastEpoch = p.getUInt("at", 0);
+    histPending = histCount && histLastEpoch;
+    if (!histPending) histCount = 0;
+  }
+  p.end();
+}
+
+void histPush(int16_t t, uint8_t h) {
+  histTemp[histHead] = t;
+  histHeat[histHead] = h;
+  histHead = (histHead + 1) % HIST_N;
+  if (histCount < HIST_N) histCount++;
+}
 
 void historyTick() {
   unsigned long now = millis();
-  if (histCount == 0) {
+  if (histPending) {
+    uint32_t e = nowEpoch();
+    if (!e || tubTemp <= 0) return;   // wait for the Internet time and a first reading
+    histPending = false;
+    if (e < histLastEpoch || e - histLastEpoch >= HIST_N * (HIST_INTERVAL_MS / 1000)) {
+      histCount = 0;                   // too old (or clock gone back): start again
+    } else {
+      uint32_t gaps = (e - histLastEpoch) / (HIST_INTERVAL_MS / 1000);
+      for (uint32_t g = 1; g < gaps; g++) histPush(HIST_GAP, 0);
+    }
+  } else if (histCount == 0) {
     if (tubTemp <= 0) return;  // start with the first real reading
   } else if (now - histLast < HIST_INTERVAL_MS) {
     return;
   }
   histLast = now;
-  histTemp[histHead] = tubTemp > 0 ? (int16_t)lround(tubTemp * 10) : HIST_GAP;
-  histHeat[histHead] = heaterState ? 1 : 0;
-  histHead = (histHead + 1) % HIST_N;
-  if (histCount < HIST_N) histCount++;
+  histLastEpoch = nowEpoch();
+  histPush(tubTemp > 0 ? (int16_t)lround(tubTemp * 10) : HIST_GAP, heaterState ? 1 : 0);
   hist7Add(tubTemp, heaterVal == 1);
+  static uint32_t savedSlot = 0;
+  if (histLastEpoch && histLastEpoch / 1800 != savedSlot) {   // every half hour
+    savedSlot = histLastEpoch / 1800;
+    hist24Save();
+  }
 }
 
 // GET /api/history -> {"interval": 300, "age": <s since newest>, "t": [oldest..newest], "h": "0101.."}
@@ -591,6 +642,7 @@ void handleApiHistory() {
     h += histHeat[k] ? '1' : '0';
   }
   unsigned long age = histCount ? (millis() - histLast) / 1000 : 0;
+  if (histCount && histLastEpoch && nowEpoch() >= histLastEpoch) age = nowEpoch() - histLastEpoch;
   String j = "{\"interval\": " + String(HIST_INTERVAL_MS / 1000) + ", \"age\": " + String(age) +
              ", \"t\": [" + t + "], \"h\": \"" + h + "\"" + histExtra() + "}";
   webserver.send(200, "application/json", j);

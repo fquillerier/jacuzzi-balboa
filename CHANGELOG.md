@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.2.1
+- **Au démarrage** (1 min 30 après, dès que le spa est au repos) : relevé automatique de l'**heure du spa** et des **cycles de filtration** (touche Time puis Mode/Prog, aucune valeur modifiée). L'heure du spa s'affiche donc en haut sans action, même avant la première mise à l'heure ; elle affiche `--:--` tant qu'elle n'est pas lue.
+- Cycles de filtration lus **gardés en mémoire** : connus dès le redémarrage (page Programmes et bande jaune de la courbe). Avant, après un redémarrage, les champs étaient vides et le téléphone pouvait y afficher 12:00.
+- Courbe **24 h** gardée en mémoire flash (sauvegarde chaque demi-heure et avant un redémarrage prévu : mise à jour, bouton Redémarrer) : après un redémarrage, elle reprend avec un trou pour le temps d'arrêt. La courbe 7 jours l'était déjà.
+- Dépannage : signal de sélection expliqué (fil marron, circuit 2 du connecteur J70 : il indique au module quand il peut parler sur le bus).
+
 ## 3.2.0
 - Page réorganisée en **4 onglets** avec sous-onglets : Spa ; Programmes (Chauffe · Spa) ; Réglages (Page · Réseau · Module) ; Dépannage (Journal · Espion · Touches). L'onglet Historique disparaît : la courbe passe sur l'accueil et le code d'erreur s'y affiche en bandeau. Les anciennes adresses (`#historique`, `#journal`, `#espion`) restent valables.
 - Courbe de température **24 h ou 7 jours**, heures au format 24 h : bande jaune = cycles de filtration (horaires lus sur le spa, corrigés du décalage de son horloge), barre orange = chauffe, pointillés = consigne actuelle. Historique 7 jours : un point par demi-heure, **gardé après un redémarrage** (route `/api/history7`).

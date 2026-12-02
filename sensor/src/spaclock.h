@@ -103,7 +103,17 @@ void clockSave() {
 void clockLoad() {
   clockAuto = prefs.getBool("clkauto", true);
   clockOk = prefs.getBool("clkok", false);
+  // filter cycles of the last read-out, "HHMM,HHMM,HHMM,HHMM", until the read-out after start-up
+  String f = prefs.getString("fvals", "");
+  if (f.length() == 19) {
+    for (int i = 0; i < 4; i++) {
+      memcpy(fvals[i + 1], f.c_str() + i * 5, 4);
+      fvals[i + 1][4] = 0;
+    }
+    fvalsAt = prefs.getUInt("fvalsAt", 0);
+  }
 }
+
 
 // local time from the Internet clock; false if not known
 bool ckLocal(uint32_t epoch, struct tm& lt) {
@@ -118,6 +128,16 @@ int ckWrapDiff(int d) {
   if (d > 720) d -= 1440;
   if (d < -720) d += 1440;
   return d;
+}
+
+// spa clock seen on the display (after Time): remember it, with its offset from the real time
+void ckNoteSpaTime() {
+  int h = ckFullH(), m = ckFullM();
+  if (h < 0 || h > 23 || m < 0 || m > 59) return;
+  ckSpaMin = h * 60 + m;
+  ckSpaAt = nowEpoch();
+  struct tm lt;
+  if (ckLocal(ckSpaAt, lt)) ckSpaDiff = ckWrapDiff(ckSpaMin - (lt.tm_hour * 60 + lt.tm_min));
 }
 
 // spa clock minus real time, in minutes; from the status frames when they carry the clock, else from the last
@@ -393,6 +413,14 @@ String ckFv(int i) {   // "HH:MM" from fvals[i] ("HHMM"), or ""
 
 void ckReadDone(const String& how) {
   ckFrDone = true;
+  bool all = true;
+  for (int i = 1; i <= 4; i++) all = all && strlen(fvals[i]) == 4;
+  if (all) {   // kept for the chart and the page after a restart
+    char b[20];
+    snprintf(b, sizeof(b), "%s,%s,%s,%s", fvals[1], fvals[2], fvals[3], fvals[4]);
+    prefs.putString("fvals", b);
+    prefs.putUInt("fvalsAt", fvalsAt);
+  }
   String got = "F1 " + ckFv(1) + "–" + ckFv(2) + ", F2 " + ckFv(3) + "–" + ckFv(4);
   if (ck.verify) {
     ck.verify = false;
@@ -410,8 +438,9 @@ void ckReadDone(const String& how) {
 
 void ckStepFilterRead() {
   switch (ck.step) {
-    case 1:          // after Time
+    case 1:          // after Time: the display shows the spa clock
       ckRecord('T');
+      ckNoteSpaTime();
       ck.step = 2;
       ck.modes = 1;
       ckPress(COMMAND_CHANGE_MODE, 'M', false);
@@ -536,7 +565,30 @@ bool ckSafeForAuto() {
   return !(pump2Lvl > 0 || pump1Lvl == 2 || lightState) && ckIdle();
 }
 
+// After start-up: read the spa clock and the filter cycles (Time, then Mode/Prog only: nothing is changed),
+// once the bus has been seen idle for a while; up to 5 tries, 2 min apart.
+bool ckBootReadDone = false;
+uint8_t ckBootReadTries = 0;
+unsigned long ckBootReadAt = 0;
+
+bool ckBootRead() {
+  if (ckBootReadDone || ckBootReadTries >= 5) return false;
+  if (millis() < 90000UL || millis() - ckBootReadAt < 120000UL) return false;
+  if (!ckSafeForAuto()) return false;
+  ckBootReadAt = millis();
+  ckBootReadTries++;
+  String why;
+  ck.verify = false;
+  if (ckStartFilterRead(why)) {
+    ckBootReadDone = true;
+    logAdd('S', "Démarrage : relevé de l'heure du spa et des cycles de filtration");
+    return true;
+  }
+  return false;
+}
+
 void ckAutoCheck() {
+  if (ckBootRead()) return;
   if (!clockAuto || !clockOk) return;
   if (millis() - ckAutoAt < CK_AUTO_EVERY_MS) return;
   ckAutoAt = millis();

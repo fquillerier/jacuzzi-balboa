@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.2.0"
+#define FW_VERSION "3.2.1"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -342,7 +342,9 @@ int queueClear() {
     return n;
 }
 
+void hist24Save();
 void restartWith(const String& why) {
+    hist24Save();   // keep the 24 h curve
     prefs.putString("rstWhy", why);
     logAdd('S', "Redémarrage : " + why);
     logSaveFlash();
@@ -924,6 +926,7 @@ void setup() {
     schedLoad();  // heating mode schedule
     clockLoad();  // spa clock setting
     hist7Load();  // 7-day temperature history
+    hist24Load(); // 24 h temperature history
     veilleLoad(); // set-point rule for the sleep mode
     logAdd('S', "Démarrage n°" + String(bootCount) + ", cause : " + bootReason + ", firmware " FW_VERSION);
     prefs.getString("mqttHost", "").toCharArray(mqttHost, sizeof(mqttHost));
