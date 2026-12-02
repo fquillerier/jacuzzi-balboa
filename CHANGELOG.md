@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.4.2
+- Recherche de mise à jour : la page demande aussi à GitHub sa « dernière version », en plus de la liste des versions. La liste peut garder du retard sur une nouvelle version (la 3.4.1 n'y apparaissait pas), qui restait alors invisible. Contient les corrections de la 3.4.1.
+
 ## 3.4.1
 - Mise à jour en ligne plus fiable : l'espion du bus est arrêté avant le téléchargement (il occupe environ 54 Ko, et la connexion chiffrée à GitHub en demande environ 45 Ko d'un seul bloc) ; jusqu'à 3 essais de connexion ; en cas d'échec, message clair avec la mémoire libre au lieu de « GitHub a répondu -1 » (ce code négatif venait du module, pas de GitHub).
 

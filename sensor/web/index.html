@@ -635,8 +635,12 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   var REL_KEY='relCache', REL_TTL=6*3600*1000;
   function getReleases(fresh){
     if(!fresh){ try{ var c=JSON.parse(localStorage.getItem(REL_KEY)||'null'); if(c && c.list && Date.now()-c.t<REL_TTL) return Promise.resolve(c.list); }catch(e){} }
-    return fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }).then(function(list){
-      var rel=(list||[]).map(relFrom).filter(function(x){ return x; });
+    // GitHub's list of releases can lag behind a new release by a long while: the "latest" release is asked too
+    var latest=fetch(REPO_API.replace(/\?.*$/,'/latest'),{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; });
+    return Promise.all([fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }), latest]).then(function(two){
+      var list=two[0]||[], lt=two[1];
+      if(lt && lt.tag_name && !list.some(function(x){ return x.tag_name===lt.tag_name; })) list=[lt].concat(list);
+      var rel=list.map(relFrom).filter(function(x){ return x; });
       try{ localStorage.setItem(REL_KEY, JSON.stringify({t:Date.now(), list:rel})); }catch(e){}
       return rel;
     });
