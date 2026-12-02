@@ -565,6 +565,8 @@ bool ckSafeForAuto() {
   return !(pump2Lvl > 0 || pump1Lvl == 2 || lightState) && ckIdle();
 }
 
+bool ckBootReadDone = false;
+
 // Set point unknown (after a restart, or the spa never opened its menu): one Warm press only opens the
 // set-temperature menu, which shows the set point without changing it (a second press would change it).
 // So: never while anything else is queued or running, only on the idle display, at most once a minute.
@@ -581,7 +583,6 @@ void targetPeekTick() {
 
 // After start-up: read the spa clock and the filter cycles (Time, then Mode/Prog only: nothing is changed),
 // once the bus has been seen idle for a while; up to 5 tries, 2 min apart.
-bool ckBootReadDone = false;
 uint8_t ckBootReadTries = 0;
 unsigned long ckBootReadAt = 0;
 
