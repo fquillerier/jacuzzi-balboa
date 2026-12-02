@@ -22,6 +22,8 @@ volatile int otaPct = -1;        // -1 idle, 0..100 while downloading
 char otaState[96] = "";          // "", "download", "error: ...", "done" (char array: written by the update task, read by the page)
 String otaUrl, otaSha, otaVer;
 TaskHandle_t otaTask = NULL;
+bool spySetMode(uint8_t m);   // spy.h
+extern uint8_t spyMode;
 
 // "1.10.2" > "1.9.0"
 int versionCmp(const String& a, const String& b) {
@@ -60,9 +62,25 @@ void otaRun(void* arg) {
       otaFail("impossible d'ouvrir l'adresse");
       break;
     }
-    int code = http.GET();
+    // The secure connection needs about 45 KB in one block: up to 3 tries, and a clear message when the
+    // memory is the problem (a negative code is the module's own error, not an answer from GitHub)
+    int code = -1;
+    for (int t = 0; t < 3; t++) {
+      code = http.GET();
+      if (code == 200) break;
+      if (code > 0) break;              // a real HTTP answer: no point in retrying
+      http.end();
+      vTaskDelay(pdMS_TO_TICKS(2000));
+      if (!http.begin(client, otaUrl)) break;
+    }
     if (code != 200) {
-      otaFail("GitHub a répondu " + String(code));
+      if (code < 0) {
+        logAdd('E', "Mise à jour en ligne : " + http.errorToString(code) + " (code " + String(code) + ")");
+        otaFail("connexion impossible (mémoire " + String(ESP.getFreeHeap() / 1024) + " Ko, bloc " +
+                String(ESP.getMaxAllocHeap() / 1024) + " Ko) : redémarrez le module puis réessayez");
+      } else {
+        otaFail("GitHub a répondu " + String(code));
+      }
       break;
     }
     int len = http.getSize();
@@ -184,6 +202,7 @@ void handleApiOta() {
     sendApiResult(false, "busy");
     return;
   }
+  if (spyMode) spySetMode(0);   // the bus spy holds about 54 KB: the secure download needs it
   otaUrl = url;
   otaSha = sha;
   otaVer = ver;

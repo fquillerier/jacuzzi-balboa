@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.4.1
+- Mise à jour en ligne plus fiable : l'espion du bus est arrêté avant le téléchargement (il occupe environ 54 Ko, et la connexion chiffrée à GitHub en demande environ 45 Ko d'un seul bloc) ; jusqu'à 3 essais de connexion ; en cas d'échec, message clair avec la mémoire libre au lieu de « GitHub a répondu -1 » (ce code négatif venait du module, pas de GitHub).
+
 ## 3.4.0
 - **Température de l'eau toujours affichée** : quand le spa ne l'affiche pas (en Veille ou Économie il la mesure pendant la filtration, et après un redémarrage du module), la page montre la **dernière température lue, en gris, avec son heure**. Après un redémarrage, elle est reprise dans le fichier des températures. Champs `tempLast` et `tempAt` dans /api/status.
 - **Consigne lue automatiquement** à l'ouverture ou au rechargement de la page, et une fois 3 min après le démarrage : un seul appui sur Warm, qui affiche la consigne sans la modifier. Seulement si la consigne est inconnue, l'écran du spa au repos (pas de menu, pas de Standby), aucune autre commande en cours, et au plus une fois par minute (deux téléphones ne peuvent pas provoquer un second appui).
