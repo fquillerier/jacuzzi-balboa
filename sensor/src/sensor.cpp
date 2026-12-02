@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.4.3"
+#define FW_VERSION "3.4.4"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -935,6 +935,7 @@ void setup() {
     hist7Load();  // 7-day temperature history
     hist24Load(); // 24 h temperature history
     hfBegin();    // temperature log file (circular)
+    tempSeedFromHistory();
     veilleLoad(); // set-point rule for the sleep mode
     logAdd('S', "Démarrage n°" + String(bootCount) + ", cause : " + bootReason + ", firmware " FW_VERSION);
     prefs.getString("mqttHost", "").toCharArray(mqttHost, sizeof(mqttHost));

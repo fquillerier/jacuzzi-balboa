@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.4.4
+- Dernière température connue reprise au démarrage dans **les trois historiques** (courbe 24 h, courbe 7 jours, fichier des températures), le plus récent gagnant. Avant, seul le fichier était lu : tant qu'il était vide (spa en Veille affichant `----`), la page restait à `--`. Le journal note la valeur reprise.
+
 ## 3.4.3
 - **Toutes les heures en 24 h**, quelle que soit la langue du téléphone : les champs d'heure du navigateur suivent la langue de l'appareil (AM/PM en anglais) et ne peuvent pas être forcés. Ils sont remplacés par des listes 00:00 → 23:55 : cycles de filtration (pas de 5 min), horaires hebdomadaires et dates de la programmation, carte Mise en route (jour + heure par pas de 15 min).
 

@@ -95,7 +95,7 @@ void hfBegin() {
     HfRec r;
     if (f2) {
       f2.seek(HF_HDR + (size_t)((hfHead + HF_CAP - 1) % HF_CAP) * sizeof(HfRec));
-      if (f2.read((uint8_t*)&r, sizeof(r)) == sizeof(r) && r.c != INT16_MIN && tubTempLast < 0) {
+      if (f2.read((uint8_t*)&r, sizeof(r)) == sizeof(r) && r.c != INT16_MIN && r.t > tubTempAt) {
         tubTempLast = r.c / 10.0;
         tubTempAt = r.t;
       }
@@ -103,6 +103,33 @@ void hfBegin() {
     }
   }
   if (hfOk) logAdd('S', "Fichier des températures : " + String(hfCount) + " relevés, un toutes les " + String(hfIv) + " min");
+}
+
+// Last temperature known before the restart, from the newest of the three stores (24 h curve, 7-day curve,
+// log file): shown dated by the page until the spa shows the temperature again (e.g. "----" in Sleep).
+void tempSeedFromHistory() {
+  if (histCount && histLastEpoch) {            // 24 h curve, one point every 5 min, newest first
+    for (uint16_t back = 0; back < histCount; back++) {
+      uint16_t k = (histHead + HIST_N - 1 - back) % HIST_N;
+      if (histTemp[k] == HIST_GAP) continue;
+      uint32_t at = histLastEpoch - back * (HIST_INTERVAL_MS / 1000);
+      if (at > tubTempAt) { tubTempLast = histTemp[k] / 10.0; tubTempAt = at; }
+      break;
+    }
+  }
+  if (h7Slot) {                                // 7-day curve, one point per half hour
+    for (int i = H7_N - 1; i >= 0; i--) {
+      if (h7Temp[i] == INT16_MIN) continue;
+      uint32_t at = (h7Slot - (H7_N - 1 - i)) * H7_SLOT_S + H7_SLOT_S - 60;
+      if (at > tubTempAt) { tubTempLast = h7Temp[i] / 10.0; tubTempAt = at; }
+      break;
+    }
+  }
+  if (tubTempLast > 0) {
+    char b[8];
+    snprintf(b, sizeof(b), "%.1f", tubTempLast);
+    logAdd('S', String("Dernière température connue : ") + b + " °C (affichée jusqu'à la prochaine mesure du spa)");
+  }
 }
 
 void hfFlush() {
