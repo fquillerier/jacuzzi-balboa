@@ -19,7 +19,7 @@ struct SchedO {
   uint8_t mode;
 };
 
-bool schedOn = true;
+bool schedOn = false;  // weekly schedule ("Semaine type"), off by default since 4.0.1
 SchedW schedW[SCHED_W];
 uint8_t schedWN = 0;
 SchedO schedO[SCHED_O];
@@ -115,6 +115,15 @@ void schedLoad() {
   if (s.length() && !schedParse(schedArg(s, "en"), schedArg(s, "w"), schedArg(s, "o"))) {
     logAdd('E', "Programmation enregistrée illisible, ignorée");
   }
+  // 4.0.1: the weekly schedule is switched off once (the baths of "Prêt pour…" no longer depend on it)
+  if (!prefs.getBool("sched401", false)) {
+    prefs.putBool("sched401", true);
+    if (schedOn) {
+      schedOn = false;
+      schedSave();
+      logAdd('S', "Semaine type désactivée (4.0.1) ; les bains programmés restent actifs");
+    }
+  }
 }
 
 void schedFire(int mode, const String& why) {
@@ -127,7 +136,7 @@ void schedFire(int mode, const String& why) {
 uint32_t schedNext(uint32_t now, int* modeOut) {
   uint32_t best = 0;
   int bestMode = -1;
-  for (int i = 0; schedOn && i < schedON; i++) {
+  for (int i = 0; i < schedON; i++) {  // one-time entries run even with the weekly schedule off
     if (schedO[i].at > now && (!best || schedO[i].at < best)) {
       best = schedO[i].at;
       bestMode = schedO[i].mode;
@@ -166,7 +175,7 @@ void schedTick() {
   if (millis() - schedTickAt < 5000) return;
   schedTickAt = millis();
   uint32_t now = nowEpoch();
-  if (now && schedOn) {
+  if (now) {
     time_t t = now;
     struct tm lt;
     localtime_r(&t, &lt);
@@ -175,7 +184,7 @@ void schedTick() {
       bool first = schedLastKey < 0;    // just booted / clock just set: do not replay this minute twice
       schedLastKey = key;
       int dow = (lt.tm_wday + 6) % 7;
-      for (int i = 0; !first && i < schedWN; i++) {
+      for (int i = 0; schedOn && !first && i < schedWN; i++) {
         if (schedW[i].on && (schedW[i].days & (1 << dow)) && schedW[i].hh == lt.tm_hour && schedW[i].mm == lt.tm_min) {
           schedFire(schedW[i].mode, "hebdomadaire");
         }

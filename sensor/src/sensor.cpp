@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.0"
+#define FW_VERSION "4.0.1"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -177,6 +177,7 @@ volatile uint32_t pin5Edges = 0;      // panel-select pulses, counted by the int
 TaskHandle_t rxFlushTask = NULL;      // woken by the pin 5 interrupt, clears the RX buffer
 uint32_t pin5Rate = 0;                // pulses per second, measured every 5 s
 bool sniffOn = false;                 // log button codes sent by the physical panel
+bool logFrames = false;               // log the spa status frames (R lines); off by default since 4.0.1
 String bootReason = "";
 uint32_t bootCount = 0;
 // Current mode (0 Standard, 1 Economy, 2 Sleep, -1 not known yet). Kept here because the Home Assistant
@@ -932,6 +933,7 @@ void setup() {
     logBegin(bootCount, rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT);
     keysLoad();   // button codes changed from the page
     schedLoad();  // heating mode schedule
+    logFrames = prefs.getBool("logfr", false);
     clockLoad();  // spa clock setting
     hist7Load();  // 7-day temperature history
     hist24Load(); // 24 h temperature history
@@ -1059,6 +1061,7 @@ void setup() {
     webserver.on("/api/log/clear", HTTP_POST, handleApiLogClear);
     webserver.on("/api/log/note", HTTP_POST, handleApiLogNote);
     webserver.on("/api/log/sniff", HTTP_POST, handleApiSniff);
+    webserver.on("/api/log/frames", HTTP_POST, handleApiLogFrames);
     webserver.on("/api/learn", HTTP_GET, handleApiLearn);
     webserver.on("/api/queue/clear", HTTP_POST, handleApiQueueClear);
     webserver.on("/api/restart", HTTP_POST, handleApiRestart);
@@ -1363,7 +1366,7 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
 
         // Log status changes, but not the clock ticking every minute (bytes 2-13 and 16-22)
         if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0 || memcmp(prev + 16, b + 16, 7) != 0) {
-            logAdd('R', "'" + String(clean) + "' " + state + " | " + faHexStr(2, 23));
+            if (logFrames) logAdd('R', "'" + String(clean) + "' " + state + " | " + faHexStr(2, 23));
         }
     } else {
         // the display shows text instead of the temperature (error codes, messages)
@@ -1372,7 +1375,7 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             setState("Standby");
         }
         if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0) {
-            logAdd('R', "Affichage '" + String(clean) + "' | " + faHexStr(2, 23));
+            if (logFrames) logAdd('R', "Affichage '" + String(clean) + "' | " + faHexStr(2, 23));
             glHex(b, 2, 14, haRaw2);
         }
     }

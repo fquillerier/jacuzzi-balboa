@@ -112,6 +112,7 @@ size_t statusJson(char* out, size_t cap) {
   j.str("ota", otaState);
   j.num("otaPct", otaPct);
   j.boolean("sniff", sniffOn);
+  j.boolean("lfr", logFrames);
   j.num("spy", spyMode);
   j.boolean("jet3", COMMAND_JET3.length() > 0);
   j.raw("}}");
@@ -358,6 +359,14 @@ void handleApiSniff() {
   sniffOn = webserver.arg("on") == "1";
   logAdd('S', sniffOn ? "Capture des touches du clavier : activée" : "Capture des touches du clavier : arrêtée");
   sendApiResult(true, sniffOn ? "on" : "off");
+}
+
+// POST /api/log/frames?on=1 - also log the spa status frames (R lines); kept across restarts
+void handleApiLogFrames() {
+  logFrames = webserver.arg("on") == "1";
+  prefs.putBool("logfr", logFrames);
+  logAdd('S', logFrames ? "Trames du spa dans le journal : activées" : "Trames du spa dans le journal : arrêtées");
+  sendApiResult(true, logFrames ? "on" : "off");
 }
 
 // POST /api/sendhex?h=fb0603450e0006f9xx - send one raw 9-byte button frame (testing codes seen from the panel)

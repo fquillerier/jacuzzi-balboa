@@ -2,6 +2,14 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.1
+- **Prêt pour…** : le bain programmé ne dépend plus de la Semaine type. Il fonctionne même quand elle est désactivée, et l'activer ne la rallume plus.
+- **Remise en veille automatique** après le bain : 3, 6, 12, 24 ou **48 h** (par défaut) après l'heure prévue, le module repasse le spa en Veille.
+- **Accueil** : quand un bain est prévu, les boutons deviennent **Modifier** et **Annuler** ; le sous-titre suit les étapes (mise en route, mise en route faite, remise en veille).
+- **Réglage du spa** (ancien « Mode de chauffe ») : l'état du spa juste sous le titre, Standard / Économie / Veille les uns sous les autres à gauche, la consigne à droite avec **Inverser l'affichage** en dessous.
+- **Semaine type désactivée par défaut**, et désactivée une fois à l'installation de cette version (vous pouvez la réactiver dans Plus → Semaine type).
+- **Journal** : les trames du spa (lignes R) ne sont plus enregistrées par défaut. Case **« Enregistrer les trames du spa »** dans Dépannage → Journal, gardée après un redémarrage. Les lignes utiles (système, commandes, erreurs) restent plus longtemps et la copie du journal en flash est beaucoup moins fréquente. Pour analyser les trames, utilisez l'espion du bus.
+
 ## 4.0.0
 Nouvelle interface, d'après la maquette C validée le 2 décembre 2026. Toutes les fonctions de la 3.8 sont gardées.
 - **Trois onglets** : **Accueil**, **Historique**, **Plus**. Plus ouvre des pages avec un bouton retour : Prêt pour…, Semaine type, Absence (veille hors-gel), Filtration, Horloge du spa, Touches du clavier, Réseau, Mise à jour, Application, Dépannage. Les anciennes adresses (`#programmes`, `#reglages`…) mènent à la bonne page.
