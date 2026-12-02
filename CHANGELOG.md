@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.4.3
+- **Toutes les heures en 24 h**, quelle que soit la langue du téléphone : les champs d'heure du navigateur suivent la langue de l'appareil (AM/PM en anglais) et ne peuvent pas être forcés. Ils sont remplacés par des listes 00:00 → 23:55 : cycles de filtration (pas de 5 min), horaires hebdomadaires et dates de la programmation, carte Mise en route (jour + heure par pas de 15 min).
+
 ## 3.4.2
 - Recherche de mise à jour : la page demande aussi à GitHub sa « dernière version », en plus de la liste des versions. La liste peut garder du retard sur une nouvelle version (la 3.4.1 n'y apparaissait pas), qui restait alors invisible. Contient les corrections de la 3.4.1.
 

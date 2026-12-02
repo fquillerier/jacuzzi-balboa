@@ -191,6 +191,10 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
 .lang button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:11px;font-weight:600;padding:3px 7px;cursor:pointer;min-height:26px}
 .lang button.sel{background:var(--accent-bg);color:var(--accent)}
 .ch-filt{fill:var(--warn-bg)}
+select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);min-height:44px;width:100%;font-variant-numeric:tabular-nums}
+.dtrow{display:flex;gap:6px}
+.dtrow .tsel:first-child{flex:1.4;min-width:0}.dtrow .tsel:last-child{flex:1;min-width:0}
+.sline select.tsel{width:auto;font-size:16px;min-height:40px;padding:6px 8px}
 .seg.mini.n3g{grid-template-columns:repeat(3,auto)}
 .ivbox{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .ivrow{display:flex;justify-content:space-between;align-items:center;font-size:14px}
@@ -262,7 +266,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     <div class="label">Mise en route</div>
     <p class="small" style="margin:0 0 8px">Quand passer le spa en Standard pour qu'il soit chaud à votre arrivée, d'après la montée et la baisse de température mesurées sur votre spa.</p>
     <div class="fgrid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
-      <label>Je veux en profiter le<input type="datetime-local" id="suAt" step="900"></label>
+      <label>Je veux en profiter le<span class="dtrow"><select class="tsel" id="suDay"></select><select class="tsel" id="suTime"></select></span></label>
       <label>À la température<input type="number" id="suT" min="26" max="40" step="0.5" style="font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);min-height:44px"></label>
     </div>
     <div class="suRes" id="suRes"></div>
@@ -334,10 +338,10 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     <section class="card">
       <div class="label">Cycles de filtration du spa</div>
       <div class="fgrid">
-        <label>F1 début<input type="time" id="f1s" step="300"></label>
-        <label>F1 fin<input type="time" id="f1e" step="300"></label>
-        <label>F2 début<input type="time" id="f2s" step="300"></label>
-        <label>F2 fin<input type="time" id="f2e" step="300"></label>
+        <label>F1 début<select class="tsel" id="f1s"></select></label>
+        <label>F1 fin<select class="tsel" id="f1e"></select></label>
+        <label>F2 début<select class="tsel" id="f2s"></select></label>
+        <label>F2 fin<select class="tsel" id="f2e"></select></label>
       </div>
       <div class="sub" id="fvInfo"></div>
       <div class="btnrow">
@@ -1143,6 +1147,30 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   // ---- heating mode schedule (runs on the module) ----
   var SC={en:1,w:[],o:[]}, DAYS=['L','M','M','J','V','S','D'], DAYS_LONG=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
   function p2(n){ return (n<10?'0':'')+n; }
+  // 24-hour time and day pickers: the browser's own time fields follow the phone language (AM/PM in English)
+  function timeSel(step, sel){
+    var e=sel||document.createElement('select'); e.className='tsel'; e.textContent='';
+    for(var m=0;m<1440;m+=step){ var o=document.createElement('option'); o.value=o.textContent=p2(Math.floor(m/60))+':'+p2(m%60); e.appendChild(o); }
+    return e;
+  }
+  function setTime(e,v){
+    if(!v){ if(!e.querySelector('option[value=""]')){ var z=document.createElement('option'); z.value=''; z.textContent='--:--'; e.insertBefore(z,e.firstChild); } e.value=''; return; }
+    if(![].some.call(e.options,function(o){ return o.value===v; })){ var o=document.createElement('option'); o.value=o.textContent=v; e.appendChild(o); }
+    e.value=v;
+  }
+  var DAYN=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'], MONN=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+  function daySel(n, sel){
+    var e=sel||document.createElement('select'); e.className='tsel'; e.textContent='';
+    var d=new Date(); d.setHours(12,0,0,0);
+    for(var i=0;i<n;i++){ var o=document.createElement('option'), x=new Date(d.getTime()+i*86400000);
+      o.value=x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate());
+      o.textContent=(i===0?'aujourd\'hui':i===1?'demain':DAYN[x.getDay()]+' '+x.getDate()+' '+MONN[x.getMonth()]); e.appendChild(o); }
+    return e;
+  }
+  function setDay(e,v){ if(![].some.call(e.options,function(o){ return o.value===v; })){ var o=document.createElement('option'); o.value=v; var p=v.split('-'); o.textContent=+p[2]+' '+MONN[+p[1]-1]+' '+p[0]; e.appendChild(o); } e.value=v; }
+  function dayTime(dayV,timeV){ var a=dayV.split('-'), b=timeV.split(':'); return Math.floor(new Date(+a[0],+a[1]-1,+a[2],+b[0],+b[1]).getTime()/1000); }
+  ['f1s','f1e','f2s','f2e'].forEach(function(k){ timeSel(5,$(k)); setTime($(k),''); });
+  daySel(30,$('suDay')); timeSel(15,$('suTime'));
   function modeSelect(v){ var s=document.createElement('select'); MODE_NAMES.forEach(function(n,i){ var o=document.createElement('option'); o.value=i; o.textContent=n; if(i===v) o.selected=true; s.appendChild(o); }); return s; }
   function delBtn(fn){ var b=document.createElement('button'); b.className='btn sm danger'; b.textContent='Supprimer'; b.onclick=fn; return b; }
   function renderSched(){
@@ -1158,7 +1186,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
         days.appendChild(l);
       });
       var line=document.createElement('div'); line.className='sline';
-      var t=document.createElement('input'); t.type='time'; t.value=p2(w[1])+':'+p2(w[2]); t.onchange=function(){ var a=t.value.split(':'); w[1]=+a[0]||0; w[2]=+a[1]||0; };
+      var t=timeSel(5); setTime(t,p2(w[1])+':'+p2(w[2])); t.onchange=function(){ var a=t.value.split(':'); w[1]=+a[0]||0; w[2]=+a[1]||0; };
       var arrow=document.createElement('span'); arrow.textContent='→';
       var m=modeSelect(w[3]); m.onchange=function(){ w[3]=+m.value; };
       var onl=document.createElement('label'); onl.className='small'; var on=document.createElement('input'); on.type='checkbox'; on.checked=!!w[4]; on.onchange=function(){ w[4]=on.checked?1:0; }; onl.appendChild(on); onl.appendChild(document.createTextNode(' actif'));
@@ -1171,9 +1199,10 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     SC.o.forEach(function(o,idx){
       var row=document.createElement('div'); row.className='srow';
       var line=document.createElement('div'); line.className='sline';
-      var d=new Date(o[0]*1000), dt=document.createElement('input'); dt.type='datetime-local';
-      dt.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());
-      dt.onchange=function(){ var x=new Date(dt.value); if(!isNaN(x)) o[0]=Math.floor(x.getTime()/1000); };
+      var d=new Date(o[0]*1000), dt=document.createElement('span'); dt.className='dtrow';
+      var dd=daySel(60), tt=timeSel(5); setDay(dd,d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime(tt,p2(d.getHours())+':'+p2(d.getMinutes()));
+      dd.onchange=tt.onchange=function(){ o[0]=dayTime(dd.value,tt.value); };
+      dt.appendChild(dd); dt.appendChild(tt);
       var arrow=document.createElement('span'); arrow.textContent='→';
       var m=modeSelect(o[1]); m.onchange=function(){ o[1]=+m.value; };
       line.appendChild(dt); line.appendChild(arrow); line.appendChild(m);
@@ -1260,7 +1289,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       $('ckLast').style.color=(!r.job && r.last && !r.lastOk)?'var(--warm)':'';
       $('ckSync').disabled=!!r.job; $('frRead').disabled=!!r.job; $('fwSend').disabled=!!r.job;
       var fv=r.fv||{}, ids=['f1s','f1e','f2s','f2e'];
-      if(!CK.dirty) ids.forEach(function(k){ if(document.activeElement!==$(k)) $(k).value=fv.f1s?fv[k]:''; });
+      if(!CK.dirty) ids.forEach(function(k){ if(document.activeElement!==$(k)) setTime($(k), fv.f1s?fv[k]:''); });
       $('fvInfo').textContent = fv.f1s ? ('Lu sur le spa '+fmtWhen(fv.at)+' : F1 '+fv.f1s+'–'+fv.f1e+', F2 '+fv.f2s+'–'+fv.f2e+' · filtration '+fDur(fv)) : 'Valeurs du spa pas encore lues : « Relire depuis le spa ».';
 
       var fs=r.fr&&r.fr.steps||[], box=$('frSteps'); box.innerHTML='';
@@ -1277,7 +1306,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   function fMin(v){ if(!v) return null; var p=v.split(':'); return (+p[0])*60+(+p[1]); }
   function fSpan(a,b){ a=fMin(a); b=fMin(b); if(a===null||b===null) return 0; return ((b-a)%1440+1440)%1440; }
   function fDur(v){ var m=fSpan(v.f1s,v.f1e)+fSpan(v.f2s,v.f2e); return Math.floor(m/60)+' h '+p2(m%60)+' par jour'; }
-  ['f1s','f1e','f2s','f2e'].forEach(function(k){ $(k).addEventListener('input',function(){ CK.dirty=true; }); });
+  ['f1s','f1e','f2s','f2e'].forEach(function(k){ $(k).addEventListener('change',function(){ CK.dirty=true; }); });
   $('fwSend').onclick=function(){
     var v={}, bad=false;
     ['f1s','f1e','f2s','f2e'].forEach(function(k){ v[k]=$(k).value; var m=fMin(v[k]); if(m===null||m%5) bad=true; });
@@ -1581,10 +1610,10 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   function suCalc(){
     if(!SU.init){
       SU.init=true; var d=new Date(Date.now()+86400000); d.setHours(18,0,0,0);
-      $('suAt').value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T18:00';
+      setDay($('suDay'),d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime($('suTime'),'18:00');
       $('suT').value=fmtTemp(S.target)!==null&&fmtTemp(S.target)>30?fmtTemp(S.target):(typeof VE==='object'&&VE&&VE.wt?VE.wt:37);
     }
-    var r=rates(), T0=fmtTemp(S.temp), goal=parseFloat($('suT').value), at=$('suAt').value?new Date($('suAt').value).getTime()/1000:0;
+    var r=rates(), T0=fmtTemp(S.temp), goal=parseFloat($('suT').value), at=($('suDay').value&&$('suTime').value)?dayTime($('suDay').value,$('suTime').value):0;
     var heat=r.heat||60/45, cool=r.cool||0, now=Date.now()/1000;
     $('suRate').textContent=(r.heat?'Montée mesurée : '+heat.toFixed(2).replace('.',',')+' °C/h (sur '+r.hN+' chauffe'+(r.hN>1?'s':'')+')':'Montée par défaut : '+heat.toFixed(2).replace('.',',')+' °C/h (pas encore de chauffe mesurée dans l\'historique)')+
       (r.cool!==null?' · baisse sans chauffe : '+cool.toFixed(2).replace('.',',')+' °C/h':'')+'. Marge de 30 min incluse.';
@@ -1600,7 +1629,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     $('suProg').classList.toggle('hide',!SU.prog);
     $('suProg').textContent='Programmer le passage en Standard à '+(SU.prog?hm(ds):'');
   }
-  $('suAt').onchange=suCalc; $('suT').oninput=suCalc;
+  $('suDay').onchange=$('suTime').onchange=suCalc; $('suT').oninput=suCalc;
   $('suProg').onclick=function(){
     if(!SU.prog) return;
     apiFetch('/api/sched').then(function(r){
