@@ -349,6 +349,14 @@ html.dark .frow input[type=checkbox]::after{background:#e8efed}
 .cyc .chead{margin-bottom:6px}
 .cycr{display:flex;align-items:center;gap:8px}.cycr .tsel{flex:1}
 .suRes.late{background:var(--warn-bg);color:var(--warn);border-radius:16px;padding:12px 14px;margin:8px 0 0}
+/* 4.0.5 : retour visuel orange des boutons */
+.tap{box-shadow:0 0 0 2px var(--warm) inset!important;transition:box-shadow 0s}
+button,a.btn,.list a,.slot{transition:box-shadow .5s,background .2s}
+.pend,.seg.mstack button.pend,.tile.pend{background:var(--warm-bg)!important;border-color:var(--warm)!important;color:var(--warm)!important;animation:pendp 1.2s ease-in-out infinite}
+.tile.pend .st{color:var(--warm)!important}
+.tval.pending{color:var(--warm)}
+.stline.pendtx{color:var(--warm)}
+@keyframes pendp{50%{box-shadow:0 0 0 3px var(--warm-bg)}}
 /* sous-pages */
 .phead{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .phead h2{flex:1;margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px;min-width:0}
@@ -893,8 +901,10 @@ html.dark .ch-filt{fill-opacity:.18}
     plusSum(); clockBig();
     if((S.bS||0)!==SU.lastB){ SU.lastB=S.bS||0; suCalc(); }
     var btns=$('modes').querySelectorAll('button');
-    for (var i=0;i<btns.length;i++){ btns[i].classList.toggle('sel', parseInt(btns[i].getAttribute('data-m'),10)===m); }
-    $('state').textContent = S.state ? (STATE_FR[S.state]||S.state) : '';
+    pendClear(); var PM=(typeof PEND==='object' && PEND.mode) ? PEND.mode : null;
+    for (var i=0;i<btns.length;i++){ btns[i].classList.toggle('sel', parseInt(btns[i].getAttribute('data-m'),10)===m); btns[i].classList.toggle('pend', !!PM && parseInt(btns[i].getAttribute('data-m'),10)===PM.m); }
+    $('state').textContent = PM ? 'Passage en '+MODE_NAMES[PM.m]+' en cours…' : (S.state ? (STATE_FR[S.state]||S.state) : '');
+    $('state').classList.toggle('pendtx', !!PM);
 
     $('bFilt').classList.toggle('hide',!S.filt); $('bO3').classList.toggle('hide',!S.o3);
     $('noPanel').classList.toggle('show', S.panel===false);
@@ -917,7 +927,7 @@ html.dark .ch-filt{fill-opacity:.18}
 
   function lvl(l,p){ var n=parseInt(l,10); return isNaN(n) ? (p>0?1:0) : n; }
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
-  function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); el.querySelector('.st').textContent=txt; }
+  function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
   var lastFw=null, INFO={};
   function onInfo(r){
@@ -1101,9 +1111,15 @@ html.dark .ch-filt{fill-opacity:.18}
 
   $('plus').onclick=function(){ step(0.5); };
   $('minus').onclick=function(){ step(-0.5); };
-  ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ cmd(k, featName(k)); }; });
+  // 4.0.5: a pressed command stays orange until the spa shows the result (or for 40 s at most)
+  var PEND={mode:null, tile:{}};
+  function pendClear(){ if(typeof PEND!=='object') return; var now=Date.now();
+    if(PEND.mode && (parseInt(S.mode,10)===PEND.mode.m || now-PEND.mode.t>40000)) PEND.mode=null;
+    Object.keys(PEND.tile).forEach(function(k){ var x=PEND.tile[k]; if($(k).classList.contains('on')!==x.on || now-x.t>15000) delete PEND.tile[k]; }); }
+  setInterval(function(){ if(PEND.mode || Object.keys(PEND.tile).length) render(); },1000);
+  ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), on:$(k).classList.contains('on')}; render(); cmd(k, featName(k)); }; });
   var mb=$('modes').querySelectorAll('button');
-  for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); api('/api/mode?m='+m).then(function(r){ if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
+  for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
   $('otaLink').href='http://'+location.hostname+':8080/update';
   $('wifiReset').onclick=function(){
     if(!confirm('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
@@ -2077,6 +2093,7 @@ html.dark .ch-filt{fill-opacity:.18}
       b.onclick=function(){ setDay($('suDay'),x.v); setTime($('suTime'),p2(x.h)+':00'); suCalc(); suSlots(); };
       box.appendChild(b); });
   }
+  document.addEventListener('pointerdown',function(e){ var b=e.target.closest('button,a.btn,.list a,.slot'); if(!b) return; b.classList.add('tap'); clearTimeout(b._tap); b._tap=setTimeout(function(){ b.classList.remove('tap'); },600); });
   document.addEventListener('click',function(e){ var b=e.target.closest('.stp button'); if(!b) return; var i=$(b.dataset.f), v=parseFloat(i.value);
     if(isNaN(v)) v=parseFloat(i.min)||26; v=Math.max(+i.min||-1e9,Math.min(+i.max||1e9,v+parseFloat(b.dataset.d))); i.value=v.toFixed(1); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); });
   $('suDay').addEventListener('change',function(){ suSlots(); }); $('suTime').addEventListener('change',function(){ suSlots(); });

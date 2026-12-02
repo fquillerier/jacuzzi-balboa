@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.5
+- **Retour visuel orange sur les boutons** : chaque appui fait un éclair orange. Un mode choisi reste orange (avec « Passage en … en cours… » sous le titre) jusqu'à ce que le spa l'affiche, 40 s au plus. Une pompe ou la lumière reste orange (« Envoi… ») jusqu'au changement, 15 s au plus. La consigne en cours d'envoi est aussi en orange.
+
 ## 4.0.4
 - **Correction : changement de mode pendant la filtration.** Le journal avec trames du 2 décembre (23:49) montre que le spa passait bien en Économie, mais que le module lisait mal le résultat : pendant une filtration, le code du mode a un bit de plus (6c Veille, 69 Standard, 6a Économie). L'ancien décodage lisait « 6a » comme « Cleaning » sans mode, gardait « Standard », puis refaisait un essai qui ramenait le spa en Veille. Le mode est maintenant lu correctement, filtration ou non, et il n'est plus pris en compte pendant que le menu Mode est ouvert.
 
