@@ -149,8 +149,9 @@ void clockBegin() {
 
 // Give lines written before the clock was known their real time
 void clockFixLines() {
+  if (clockFixed) return;   // checked first: this runs at every turn of the loop
   uint32_t ep = nowEpoch();
-  if (ep == 0 || clockFixed) return;
+  if (ep == 0) return;
   clockFixed = true;
   uint32_t nowMs = millis();
   for (int i = 0; i < LOG_N; i++) {

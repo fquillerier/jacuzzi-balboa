@@ -230,6 +230,7 @@ void logAdd(char type, const String& msg);
 #include "spaclock.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
+void handleApiInit();
 void notePanelMsg(const char* clean);
 void sendCommand();
 void sniffRead();
@@ -1126,9 +1127,15 @@ void loop() {
             setState("Panel select (pin5) not detected");
         }
 
-        webota.handle();
-
-        telnetLoop();
+        // The manual update page (port 8080) and telnet only wait for a new connection here: checking 20 times
+        // a second is plenty (each check is a call into the network stack, and the loop turns thousands of times
+        // a second). An upload in progress is handled inside webota.handle() itself.
+        static unsigned long lastAccept = 0;
+        if (millis() - lastAccept >= 50) {
+            lastAccept = millis();
+            webota.handle();
+            telnetLoop();
+        }
 
         // The webserver and websocket can block for a while, so while commands wait they only get a short
         // turn once a second instead of never (never made the page unreachable when a command got stuck)
