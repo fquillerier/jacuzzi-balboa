@@ -2,6 +2,15 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.3
+- **Changement de mode plus fiable** : le module attend que le spa soit sorti de son menu et que le mode soit stable 3 s (jusqu'à 20 s) avant de vérifier, et ne refait qu'un seul essai. Le 2 décembre, pendant une filtration, des essais trop rapprochés faisaient osciller le spa entre Standard et Veille.
+- **Prêt pour…** : quand il est trop tard pour l'heure voulue, l'heure réaliste est affichée (« Trop tard pour 19:00 … prêt vers 23:15 ») et le bouton devient « Activer quand même ».
+- **Touches du clavier** déplacées dans **Dépannage** (derrière le code d'accès), pour éviter les modifications involontaires.
+- **Réseau** refait : réseau actuel avec jauge de signal, « Basculer dessus » seulement si un point d'accès plus fort existe, « Changer de réseau Wi-Fi » sur une page à part, adresse MAC et « Oublier ce réseau » dans Avancé.
+- **Home Assistant** (MQTT) : page à part dans Plus → Module.
+- **Semaine type** : un interrupteur ; les horaires n'apparaissent que si elle est activée. **Absence** : interrupteurs et boutons − / +. **Filtration** : état « En cours », durée de chaque cycle et par jour. **Application** : les éléments affichés à l'accueil sont repliés.
+- Cases à cocher remplacées par des interrupteurs dans toute la page.
+
 ## 4.0.2
 - **Bain gardé dans le module** : programmé avec « Prêt pour… », il est visible et annulable depuis **tous les téléphones**. Un bain programmé avec la 4.0.1 est repris automatiquement.
 - **À la mise en route**, le module passe en Standard **et règle la consigne choisie** (vérifiée sur l'écran du spa). **À la remise en veille**, il règle la consigne de la veille hors-gel (la plus basse), puis passe en Veille.

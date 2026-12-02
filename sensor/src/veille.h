@@ -9,6 +9,10 @@
 // Every step is checked (set point read back, mode read back) and retried up to 3 times.
 
 #define V_SETTLE_MS 5000UL          // the set-point display goes back to the water temperature after 3 s
+#define V_MODE_STABLE_MS 3000UL     // a mode is checked once the spa has left its menu and shown the same mode this long
+#define V_MODE_WAIT_MS 20000UL      // ... or after this long (seen 02/12/2026: during a filter cycle the spa is slower)
+#define V_MODE_TRIES 2              // a wrong mode is retried once only: extra key presses while the spa is still
+                                    // applying the previous ones made it swing between Standard and Sleep
 #define V_WAIT_MS 60000UL           // give up a step that cannot start for this long (queue busy…)
 #define V_FOLLOW_STABLE_MS 60000UL  // a mode changed on the keypad must be stable this long
 #define V_FOLLOW_MAX_PER_DAY 6
@@ -219,17 +223,27 @@ void veilleTick() {
       vAt = millis();
       return;
     case 2: {   // check the result
-      if (millis() - vAt < V_SETTLE_MS) return;
+      if (s.kind == 2) {
+        static int obsM = -1;
+        static unsigned long obsAt = 0;
+        if (modeIdx != obsM || faMenu != MENU_IDLE) { obsM = faMenu == MENU_IDLE ? modeIdx : -1; obsAt = millis(); }
+        bool settled = obsM >= 0 && millis() - obsAt >= V_MODE_STABLE_MS && millis() - vAt >= V_SETTLE_MS;
+        if (!settled && millis() - vAt < V_MODE_WAIT_MS) return;
+        obsM = -1;
+      } else if (millis() - vAt < V_SETTLE_MS) {
+        return;
+      }
       bool ok = s.kind == 1 ? (vTargetKnown() && fabs(tubTargetTemp - s.t) < 0.25) : modeIdx == s.m;
       if (ok) {
         vNext();
-      } else if (++vTries < 4) {
+      } else if (++vTries < (s.kind == 2 ? V_MODE_TRIES : 4)) {
         logAdd('E', vWho + " : " + vStepText(s) + " pas encore obtenu (consigne lue " + String(tubTargetTemp, 1) +
                         ", mode " + String(modeIdx) + "), nouvel essai");
         vPhase = 0;
         vAt = millis();
       } else {
-        vEnd(false, vWho + " : " + vStepText(s) + " non obtenu après 4 essais");
+        vEnd(false, vWho + " : " + vStepText(s) + " non obtenu après " + String(s.kind == 2 ? V_MODE_TRIES : 4) +
+                        " essais (mode lu : " + (modeIdx >= 0 && modeIdx <= 2 ? V_MODE[modeIdx] : "inconnu") + ")");
       }
       return;
     }
