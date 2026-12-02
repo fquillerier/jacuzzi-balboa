@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.8.0
+- **Onglet Spa** compacté pour tenir sur un écran de téléphone : mode de chauffe en haut avec l'état en haut à droite, prochain changement sur une ligne ; eau et consigne sans échelle, la **température et la phrase d'état en couleur** (vert à ±1 °C de la consigne, bleu en dessous, rouge au-dessus) ; équipements avec un bouton **Inverser** en haut à droite ; météo.
+- **Mode automatique** condensé : jour, heure, température et bouton Activer / Annuler côte à côte, état en haut à droite, et une phrase de conclusion (« Votre spa commencera la mise en route … pour être prêt … »).
+- État en haut à droite des cartes Veille hors-gel, Changements de mode, Horloge du spa (« À l'heure », « Décalée de … », « Non lue ») et Filtration (durée par jour). Textes d'explication de l'horloge et de la filtration retirés ; les messages d'état sont gardés.
+- **Réglages** : sous-onglets Réseau, Module, Application (ancien « Page », en dernier).
+
 ## 3.7.0
 - **Codes par défaut = ceux du clavier ML700** relevés sur ce spa : Warm 01, Cool 02, Time 03, Mode/Prog 04, Jets 1 06, Jets 2 07, Jets 3 0A, Light 0B, Inverser l'affichage 0D. Le blower, branché directement sur la carte, n'a plus de code par défaut (sa tuile est masquée). Les codes enregistrés depuis la page restent prioritaires.
 - Grille des codes pré-remplie avec tous les tests : 02 Cool, 06 Jets 1 (deux vitesses), 09 allume aussi la lumière (« Fiber » ?), 08 doublon de Jets 3.
