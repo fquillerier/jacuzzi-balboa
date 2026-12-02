@@ -245,16 +245,16 @@ Captures de la page **http://jacuzzi.local** sur un téléphone, **avec des donn
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>Spa</b> : température, consigne, mode de chauffe et prochain changement programmé, pompes, blower, éclairage, température extérieure.<br><img src="docs/ecrans/onglet-1-spa.png" width="300" alt="Onglet Spa"></td>
-<td width="50%" valign="top"><b>Programmes</b> : changements de mode chaque semaine ou à une date, veille hors-gel, horloge du spa, cycles de filtration.<br><img src="docs/ecrans/onglet-2-programmes.png" width="300" alt="Onglet Programmes"></td>
+<td width="50%" valign="top"><b>Spa</b> : température, consigne, <b>courbe 24 h ou 7 jours</b> (bande jaune : filtration, barre orange : chauffe, pointillés : consigne), mode de chauffe, équipements. Un code d'erreur du spa s'affiche en bandeau en haut. En-tête : connexion, <b>heure du spa</b> (orange si elle est décalée) et choix <b>FR / EN</b>.<br><img src="docs/ecrans/onglet-1-spa.png" width="300" alt="Onglet Spa"></td>
+<td width="50%" valign="top"><b>Programmes</b>, deux sous-onglets : <b>Chauffe</b> (changements de mode, veille hors-gel) et <b>Spa</b> (horloge du spa, cycles de filtration).<br><img src="docs/ecrans/onglet-2-programmes.png" width="300" alt="Onglet Programmes"></td>
 </tr>
 <tr>
-<td valign="top"><b>Historique</b> : température sur 24 h avec les plages de chauffe, codes d'erreur du spa.<br><img src="docs/ecrans/onglet-3-historique.png" width="300" alt="Onglet Historique"></td>
-<td valign="top"><b>Réglages</b> : mon spa (nom, ville, fonctions affichées), clavier du spa (apprentissage guidé, codes des touches), réseau et module (IP, MAC, mise à jour, redémarrage). Un point orange sur l'onglet signale une mise à jour disponible.<br><img src="docs/ecrans/onglet-4-reglages.png" width="300" alt="Onglet Réglages"></td>
+<td valign="top"><b>Réglages</b>, trois sous-onglets : <b>Page</b> (nom, ville, fonctions affichées), <b>Réseau</b> (Wi-Fi et force des réseaux, adresse IP et MAC, Home Assistant), <b>Module</b> (version, mise à jour, mémoire, redémarrage).<br><img src="docs/ecrans/onglet-3-reglages.png" width="300" alt="Onglet Réglages"></td>
+<td valign="top"><b>Dépannage</b>, trois sous-onglets : <b>Journal</b>, <b>Espion</b> du bus (bouton <b>Copier les trames</b>, prêtes à coller dans un message) et <b>Touches</b> (apprentissage guidé, codes des touches).<br><img src="docs/ecrans/onglet-4-espion.png" width="300" alt="Espion du bus"></td>
 </tr>
 <tr>
-<td valign="top"><b>Dépannage → Journal</b> : état du signal de sélection, journal, capture des touches, notes, export.<br><img src="docs/ecrans/onglet-5-journal.png" width="300" alt="Journal"></td>
-<td valign="top"><b>Dépannage → Espion du bus</b> : trames en direct ; l'enregistrement continue même si vous changez d'onglet.<br><img src="docs/ecrans/onglet-6-espion.png" width="300" alt="Espion du bus"></td>
+<td valign="top"><b>English</b> : FR / EN en haut de la page traduit les textes fixes (menus, titres, boutons, aides). Les messages du journal restent en français. Le choix est gardé sur chaque téléphone.<br><img src="docs/ecrans/onglet-5-anglais.png" width="300" alt="Page en anglais"></td>
+<td></td>
 </tr>
 </table>
 
@@ -389,7 +389,8 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `GET /api/target?t=37.5` | Réglage de la consigne (26–40 °C, pas de 0,5) |
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
 | `GET /api/config` / `POST /api/config` | Réglages de la page (nom, fonctions affichées) |
-| `GET /api/history` | Température des dernières 24 h |
+| `GET /api/history` | Température des dernières 24 h (un point toutes les 5 min), cycles de filtration lus sur le spa |
+| `GET /api/history7` | Température des 7 derniers jours (un point par demi-heure, gardé après un redémarrage) et part du temps en chauffe |
 | `GET /api/mqtt` / `POST /api/mqtt` | Réglages MQTT (le mot de passe n'est jamais renvoyé ; l'envoi redémarre le module) |
 | `GET /api/wifi` · `POST /api/wifi/scan` · `POST /api/wifi/connect` · `POST /api/wifi/strongest` | Réseau actuel, scan des réseaux et de leur force, changement de réseau (retour à l'ancien en cas d'échec), point d'accès le plus fort |
 | `GET /api/clock` · `POST /api/clock/sync` · `POST /api/clock/fread` | Horloge du spa et cycles de filtration lus, mise à l'heure, relevé |

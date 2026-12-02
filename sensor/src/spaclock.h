@@ -67,9 +67,6 @@ uint8_t ckAutoCount = 0;
 bool ckBootCheckDone = false;
 int ckDoneDay = -1;              // day of the last automatic check by key presses
 
-int ckSpaMin = -1;               // spa time read on the display (minutes of the day) ...
-uint32_t ckSpaAt = 0;            // ... and when (epoch)
-int ckSpaDiff = 9999;            // spa minus real time at that moment
 
 CkStepRec ckFr[CK_FR_MAX];
 uint8_t ckFrN = 0;

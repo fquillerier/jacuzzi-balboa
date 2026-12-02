@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.2.0
+- Page réorganisée en **4 onglets** avec sous-onglets : Spa ; Programmes (Chauffe · Spa) ; Réglages (Page · Réseau · Module) ; Dépannage (Journal · Espion · Touches). L'onglet Historique disparaît : la courbe passe sur l'accueil et le code d'erreur s'y affiche en bandeau. Les anciennes adresses (`#historique`, `#journal`, `#espion`) restent valables.
+- Courbe de température **24 h ou 7 jours**, heures au format 24 h : bande jaune = cycles de filtration (horaires lus sur le spa, corrigés du décalage de son horloge), barre orange = chauffe, pointillés = consigne actuelle. Historique 7 jours : un point par demi-heure, **gardé après un redémarrage** (route `/api/history7`).
+- En-tête : état de la connexion, **heure du spa** (lue sur son écran par la touche Time, puis avancée minute par minute ; en orange si elle s'écarte de l'heure réelle) et choix de langue **FR / EN**. L'anglais traduit les textes fixes de la page ; les messages du journal restent en français.
+- Espion du bus : bouton **Copier les trames** (jusqu'à 2 000 lignes, version et heure du spa en tête), pour les coller dans un message. Heures des trames calculées une fois pour toutes à partir de l'horloge du module : elles ne reculent plus.
+- Champs `spaM`, `spaAt`, `spaD` (heure du spa lue, moment de la lecture, écart) dans /api/status.
+
 ## 3.1.0
 - **Wi-Fi** (Réglages → Réseau et module) : liste des réseaux visibles avec leur force (dBm et barres), réseau actuel, bouton « Rejoindre le point d'accès le plus fort » ; changement de réseau depuis la page avec retour automatique à l'ancien réseau si la connexion échoue en 25 s. Au démarrage, le module choisit le point d'accès au meilleur signal parmi ceux qui portent le même nom (répéteurs, mesh). Routes `/api/wifi`, `/api/wifi/scan`, `/api/wifi/connect`, `/api/wifi/strongest`.
 - **Horloge du spa** : sur ce spa (ML700), les trames ne contiennent pas l'heure ; le module la lit sur l'écran après un appui sur Time, puis la règle au clavier en vérifiant la valeur affichée à chaque appui (heures puis minutes), et relit l'heure pour confirmer. Contrôle automatique 5 min après le démarrage et chaque nuit entre 3 h 05 et 3 h 30 (couvre les changements d'heure été/hiver), seulement si le spa est au repos.

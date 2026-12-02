@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.1.0"
+#define FW_VERSION "3.2.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -199,6 +199,9 @@ char faFull[5] = "";                  // last display showing 4 digits (clock or
 unsigned long faFullAt = 0;
 char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)
 uint32_t fvalsAt = 0;
+int ckSpaMin = -1;                    // spa clock read on its display (minutes of the day, spaclock.h) ...
+uint32_t ckSpaAt = 0;                 // ... and when (epoch)
+int ckSpaDiff = 9999;                 // spa minus real time at that moment, in minutes
 uint8_t pump3Lvl = 0;                 // byte 6 high nibble: bits 0-1 pump 3, bits 2-3 blower (seen 2026-12-02)
 uint8_t blowerLvl = 0;
 
@@ -920,6 +923,7 @@ void setup() {
     keysLoad();   // button codes changed from the page
     schedLoad();  // heating mode schedule
     clockLoad();  // spa clock setting
+    hist7Load();  // 7-day temperature history
     veilleLoad(); // set-point rule for the sleep mode
     logAdd('S', "Démarrage n°" + String(bootCount) + ", cause : " + bootReason + ", firmware " FW_VERSION);
     prefs.getString("mqttHost", "").toCharArray(mqttHost, sizeof(mqttHost));
@@ -1033,6 +1037,7 @@ void setup() {
     webserver.on("/api/mqtt", HTTP_GET, handleApiMqttGet);
     webserver.on("/api/mqtt", HTTP_POST, handleApiMqttPost);
     webserver.on("/api/history", handleApiHistory);
+    webserver.on("/api/history7", HTTP_GET, handleApiHistory7);
     webserver.on("/api/log", handleApiLog);
     webserver.on("/api/time", HTTP_POST, handleApiTime);
     webserver.on("/api/ota", HTTP_POST, handleApiOta);

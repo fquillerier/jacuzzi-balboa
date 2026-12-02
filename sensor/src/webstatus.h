@@ -91,6 +91,9 @@ size_t statusJson(char* out, size_t cap) {
   j.key("mode"); j.fmt("\"%d\"", modeIdx);
   j.str("state", state.c_str());
   j.str("time", timeString.c_str());
+  j.num("spaM", ckSpaMin);        // spa clock read on its display (minutes of the day, -1 unknown)
+  j.num("spaAt", (long)ckSpaAt);  // when it was read (epoch)
+  j.num("spaD", ckSpaDiff == 9999 ? 0 : ckSpaDiff);
   j.num("timeToTemp", timeToTempMin());
   j.num("queue", sendBuffer.itemCount());
   j.boolean("panel", panelDetected);
@@ -462,6 +465,85 @@ void handleIcon192() { sendIcon(ICON_192_PNG, sizeof(ICON_192_PNG)); }
 void handleIcon512() { sendIcon(ICON_512_PNG, sizeof(ICON_512_PNG)); }
 
 // ---------------------------------------------------------------------------
+// 7-day history: one point per half hour (mean of the 5-minute samples, share of time spent heating),
+// aligned on the Internet clock and saved in flash at each point (48 writes of 1 KB a day: the NVS spreads
+// them over its pages, far below the wear limit), so it survives a restart.
+// ---------------------------------------------------------------------------
+#define H7_N 336
+#define H7_SLOT_S 1800UL
+
+int16_t h7Temp[H7_N];        // degrees C x10, HIST_GAP when no reading
+uint8_t h7Heat[H7_N];        // % of the half hour spent heating
+uint32_t h7Slot = 0;         // slot number (epoch / 1800) of the newest point, 0 = none
+uint32_t h7CurSlot = 0;      // slot being accumulated
+int32_t h7Sum = 0;
+uint16_t h7Cnt = 0, h7HeatCnt = 0, h7All = 0;
+
+void hist7Save() {
+  Preferences p;
+  if (!p.begin("hist7", false)) return;
+  p.putBytes("t", h7Temp, sizeof(h7Temp));
+  p.putBytes("h", h7Heat, sizeof(h7Heat));
+  p.putUInt("slot", h7Slot);
+  p.end();
+}
+
+void hist7Load() {
+  for (int i = 0; i < H7_N; i++) { h7Temp[i] = INT16_MIN; h7Heat[i] = 0; }
+  Preferences p;
+  if (!p.begin("hist7", true)) return;
+  if (p.getBytesLength("t") == sizeof(h7Temp) && p.getBytesLength("h") == sizeof(h7Heat)) {
+    p.getBytes("t", h7Temp, sizeof(h7Temp));
+    p.getBytes("h", h7Heat, sizeof(h7Heat));
+    h7Slot = p.getUInt("slot", 0);
+  }
+  p.end();
+}
+
+// close the half hour being accumulated: store it at its place, with gaps for the half hours without data
+void hist7Close() {
+  if (!h7CurSlot || !h7All) return;
+  int16_t t = h7Cnt ? (int16_t)(h7Sum / (int32_t)h7Cnt) : INT16_MIN;
+  uint8_t h = (uint8_t)(100U * h7HeatCnt / h7All);
+  if (h7Slot && h7CurSlot > h7Slot) {
+    uint32_t gap = h7CurSlot - h7Slot;
+    if (gap > H7_N) gap = H7_N;
+    for (uint32_t g = 1; g < gap; g++) {   // shift in empty points
+      memmove(h7Temp, h7Temp + 1, sizeof(int16_t) * (H7_N - 1));
+      memmove(h7Heat, h7Heat + 1, H7_N - 1);
+      h7Temp[H7_N - 1] = INT16_MIN;
+      h7Heat[H7_N - 1] = 0;
+    }
+  } else if (h7Slot && h7CurSlot <= h7Slot) {
+    return;   // clock went back: ignore
+  }
+  memmove(h7Temp, h7Temp + 1, sizeof(int16_t) * (H7_N - 1));
+  memmove(h7Heat, h7Heat + 1, H7_N - 1);
+  h7Temp[H7_N - 1] = t;
+  h7Heat[H7_N - 1] = h;
+  h7Slot = h7CurSlot;
+  hist7Save();
+}
+
+void hist7Add(double temp, bool heating) {
+  uint32_t now = nowEpoch();
+  if (!now) return;   // needs the Internet time
+  uint32_t slot = now / H7_SLOT_S;
+  if (slot != h7CurSlot) {
+    hist7Close();
+    h7CurSlot = slot;
+    h7Sum = 0;
+    h7Cnt = h7HeatCnt = h7All = 0;
+  }
+  h7All++;
+  if (heating) h7HeatCnt++;
+  if (temp > 0) {
+    h7Sum += (int32_t)lround(temp * 10);
+    h7Cnt++;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Water temperature history: one sample every 5 minutes, last 24 hours, in RAM
 // (lost on restart - writing it to flash every 5 minutes would wear the flash).
 // ---------------------------------------------------------------------------
@@ -487,6 +569,7 @@ void historyTick() {
   histHeat[histHead] = heaterState ? 1 : 0;
   histHead = (histHead + 1) % HIST_N;
   if (histCount < HIST_N) histCount++;
+  hist7Add(tubTemp, heaterVal == 1);
 }
 
 // GET /api/history -> {"interval": 300, "age": <s since newest>, "t": [oldest..newest], "h": "0101.."}
@@ -508,8 +591,39 @@ void handleApiHistory() {
   }
   unsigned long age = histCount ? (millis() - histLast) / 1000 : 0;
   String j = "{\"interval\": " + String(HIST_INTERVAL_MS / 1000) + ", \"age\": " + String(age) +
-             ", \"t\": [" + t + "], \"h\": \"" + h + "\"}";
+             ", \"t\": [" + t + "], \"h\": \"" + h + "\"" + histExtra() + "}";
   webserver.send(200, "application/json", j);
+}
+
+// filtration cycles read on the spa, and spa clock offset, to draw them on the chart
+String histExtra() {
+  String f = String(fvals[1]) + "," + fvals[2] + "," + fvals[3] + "," + fvals[4];
+  return ", \"now\": " + String(nowEpoch()) + ", \"fv\": \"" + f + "\", \"diff\": " + String(ckSpaDiff == 9999 ? 0 : ckSpaDiff);
+}
+
+// GET /api/history7 -> {"interval": 1800, "end": <epoch of the newest point>, "t": [...], "h": [% heating...]}
+void handleApiHistory7() {
+  webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  webserver.send(200, "application/json", "{\"interval\": 1800, \"end\": " + String(h7Slot * H7_SLOT_S) + histExtra() + ", \"t\": [");
+  String b;
+  b.reserve(1200);
+  int first = 0;
+  while (first < H7_N && h7Temp[first] == INT16_MIN) first++;
+  for (int i = first; i < H7_N; i++) {
+    if (i > first) b += ',';
+    if (h7Temp[i] == INT16_MIN) b += "null";
+    else b += String(h7Temp[i] / 10.0, 1);
+    if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+  }
+  b += "], \"h\": [";
+  for (int i = first; i < H7_N; i++) {
+    if (i > first) b += ',';
+    b += String(h7Heat[i]);
+    if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+  }
+  b += "]}";
+  webserver.sendContent(b);
+  webserver.sendContent("");
 }
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {
