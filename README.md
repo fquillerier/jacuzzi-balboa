@@ -390,6 +390,8 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
 | `GET /api/config` / `POST /api/config` | Réglages de la page (nom, fonctions affichées) |
 | `GET /api/history` | Température des dernières 24 h (un point toutes les 5 min), cycles de filtration lus sur le spa |
+| `GET /api/hist?h=48&max=600` | Relevés du fichier des températures sur les h dernières heures (heure, température, chauffe, mode, consigne) |
+| `GET /api/hist/cfg` · `POST /api/hist/cfg?iv=5` | Intervalle des relevés (1 à 30 min), taille du fichier ; `clear=1` l'efface |
 | `GET /api/history7` | Température des 7 derniers jours (un point par demi-heure, gardé après un redémarrage) et part du temps en chauffe |
 | `GET /api/mqtt` / `POST /api/mqtt` | Réglages MQTT (le mot de passe n'est jamais renvoyé ; l'envoi redémarre le module) |
 | `GET /api/wifi` · `POST /api/wifi/scan` · `POST /api/wifi/connect` · `POST /api/wifi/strongest` | Réseau actuel, scan des réseaux et de leur force, changement de réseau (retour à l'ancien en cas d'échec), point d'accès le plus fort |

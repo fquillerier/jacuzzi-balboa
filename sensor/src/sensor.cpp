@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.2.1"
+#define FW_VERSION "3.3.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -236,6 +236,7 @@ void logAdd(char type, const String& msg);
 #include "keys.h"
 #include "veille.h"
 #include "wifiscan.h"
+#include "histfile.h"
 #include "modesched.h"
 #include "spaclock.h"
 
@@ -343,8 +344,10 @@ int queueClear() {
 }
 
 void hist24Save();
+void hfFlush();
 void restartWith(const String& why) {
     hist24Save();   // keep the 24 h curve
+    hfFlush();      // and the temperature log file
     prefs.putString("rstWhy", why);
     logAdd('S', "Redémarrage : " + why);
     logSaveFlash();
@@ -927,6 +930,7 @@ void setup() {
     clockLoad();  // spa clock setting
     hist7Load();  // 7-day temperature history
     hist24Load(); // 24 h temperature history
+    hfBegin();    // temperature log file (circular)
     veilleLoad(); // set-point rule for the sleep mode
     logAdd('S', "Démarrage n°" + String(bootCount) + ", cause : " + bootReason + ", firmware " FW_VERSION);
     prefs.getString("mqttHost", "").toCharArray(mqttHost, sizeof(mqttHost));
@@ -1041,6 +1045,8 @@ void setup() {
     webserver.on("/api/mqtt", HTTP_POST, handleApiMqttPost);
     webserver.on("/api/history", handleApiHistory);
     webserver.on("/api/history7", HTTP_GET, handleApiHistory7);
+    webserver.on("/api/hist", HTTP_GET, handleApiHist);
+    webserver.on("/api/hist/cfg", handleApiHistCfg);
     webserver.on("/api/log", handleApiLog);
     webserver.on("/api/time", HTTP_POST, handleApiTime);
     webserver.on("/api/ota", HTTP_POST, handleApiOta);
@@ -1194,6 +1200,7 @@ void loop() {
     clockTick();
     veilleTick();
     wifiTick();
+    hfTick();
     watchdogTick();
     logTick();
 

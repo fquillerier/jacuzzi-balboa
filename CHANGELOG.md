@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.3.0
+- **Fichier des températures** dans la mémoire flash du module : fichier circulaire de taille fixe (4 096 relevés, 32 Ko ; le plus ancien est remplacé), gardé après un redémarrage. Chaque relevé note l'heure, la température de l'eau, la chauffe, le mode et la consigne.
+- **Curseur « Relevé toutes les 1 à 30 min »** sous la courbe : à 1 min le fichier garde environ 68 h, à 5 min 14 jours, à 30 min 85 jours. Changer l'intervalle garde les relevés déjà faits.
+- Courbe **24 h, 48 h ou 7 jours**, lue dans ce fichier ; la consigne est tracée telle qu'elle était à chaque instant.
+- Nouvelle carte **Mise en route** (onglet Spa) : on indique quand on veut profiter du spa et à quelle température ; la page calcule l'heure de passage en Standard d'après la **montée mesurée** (chauffes d'au moins 40 min) et la **baisse sans chauffe** de votre spa, avec 30 min de marge, et peut **programmer** ce passage en un appui.
+- Écritures groupées toutes les 30 min et avant un redémarrage prévu (environ 48 petites écritures par jour) : une coupure de courant fait perdre au plus les 30 dernières minutes. Routes `/api/hist?h=48` et `/api/hist/cfg?iv=5`.
+
 ## 3.2.1
 - **Au démarrage** (1 min 30 après, dès que le spa est au repos) : relevé automatique de l'**heure du spa** et des **cycles de filtration** (touche Time puis Mode/Prog, aucune valeur modifiée). L'heure du spa s'affiche donc en haut sans action, même avant la première mise à l'heure ; elle affiche `--:--` tant qu'elle n'est pas lue.
 - Cycles de filtration lus **gardés en mémoire** : connus dès le redémarrage (page Programmes et bande jaune de la courbe). Avant, après un redémarrage, les champs étaient vides et le téléphone pouvait y afficher 12:00.
