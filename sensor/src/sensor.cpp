@@ -1009,6 +1009,7 @@ void setup() {
     webserver.on("/raw", handleRawStatus);
     webserver.on("/send", handleSend);
     webserver.on("/api/status", handleApiStatus);
+    webserver.on("/api/mem", HTTP_GET, handleApiMem);
     webserver.on("/api/cmd", handleApiCmd);
     webserver.on("/api/target", handleApiTarget);
     webserver.on("/api/mode", handleApiMode);

@@ -455,7 +455,6 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     var q=parseInt(S.queue||0,10); $('queue').textContent=q;
     $('boot').textContent = S.boot || '-';
     $('boots').textContent = S.boots || '-';
-    $('heap').textContent = S.heap ? Math.round(S.heap/1024)+' Ko (minimum '+Math.round((S.heapMin||0)/1024)+' Ko, plus grand bloc '+Math.round((S.heapBlock||0)/1024)+' Ko)' : '-';
     if (document.activeElement!==$('sniff')) $('sniff').checked = !!S.sniff;
     var busy=q>0;
     ['jet1','jet2','jet3','aux','light'].forEach(function(id){ $(id).classList.toggle('busy', busy); });
@@ -1303,7 +1302,11 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   var TABS=['spa','programmes','historique','reglages','depannage'], curTab='spa', dSub='journal';
   try{ dSub=localStorage.getItem('dSub')||'journal'; }catch(e){}
   function setOpen(el,on){ if(!!el.open!==on){ el.open=on; el.dispatchEvent(new Event('toggle')); } }
+  // memory figures: only while the Réglages tab is shown (they are not in the live status)
+  var memTimer=null;
+  function loadMem(){ api('/api/mem').then(function(r){ if(r && r.heap) $('heap').textContent=Math.round(r.heap/1024)+' Ko (minimum '+Math.round((r.heapMin||0)/1024)+' Ko, plus grand bloc '+Math.round((r.heapBlock||0)/1024)+' Ko)'; }); }
   function syncPanels(){
+    if(curTab==='reglages'){ if(!memTimer){ loadMem(); memTimer=setInterval(loadMem,30000); } } else if(memTimer){ clearInterval(memTimer); memTimer=null; }
     setOpen($('schedBox'), curTab==='programmes');
     setOpen($('logBox'), curTab==='depannage' && dSub==='journal');
     setOpen($('spyBox'), (curTab==='depannage' && dSub==='espion') || SP.mode>0);   // a running spy keeps recording

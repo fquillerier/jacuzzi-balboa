@@ -28,7 +28,7 @@ Mise à jour en ligne
 Maintenance
 - Décodage des trames dans `glframe.h`, testé sur les captures du dépôt (`pio test -e native`, lancé aussi par la compilation sur GitHub).
 - Versions des bibliothèques et de la plateforme figées (commits exacts) : une nouvelle compilation ne change plus de bibliothèque toute seule.
-- Mémoire libre affichée dans Réglages et informations (actuelle, minimum depuis le démarrage, plus grand bloc), et notée dans le journal toutes les 6 heures, pour repérer une fuite ou une fragmentation sur plusieurs jours.
+- Mémoire libre affichée dans Réglages et informations (actuelle, minimum depuis le démarrage, plus grand bloc ; route `/api/mem`, hors du statut en direct), et notée dans le journal toutes les 6 heures, pour repérer une fuite ou une fragmentation sur plusieurs jours.
 - Code mort retiré : branches ESP8266 et RSC3 (qui ne compilaient plus), messages AE ignorés, bibliothèque ArduinoQueue.
 
 ## 2.1.0
