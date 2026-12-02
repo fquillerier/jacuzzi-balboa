@@ -49,14 +49,7 @@ uint8_t spyRxLen = 0;
 uint8_t spyRxWant = 0;
 uint32_t spyEdgesSeen = 0;
 
-uint8_t spyFrameLen(uint8_t first) {
-  switch (first) {
-    case 0xFA: return 23;
-    case 0xAE: return 16;
-    case 0xFB: return 9;
-    default: return 0;
-  }
-}
+uint8_t spyFrameLen(uint8_t first) { return glFrameLen(first); }
 
 // how many leading bytes identify the "kind" of a frame (simple mode compares frames of the same kind)
 uint8_t spyKindLen(const uint8_t* d, uint8_t len) {
@@ -138,7 +131,7 @@ void spyRead() {
     }
     if (spyRxLen == spyRxWant) {
       spyRecord(spyRx, spyRxLen, 0);
-      if (sniffOn && spyRx[0] == 0xFB && spyRx[1] == 0x06) notePanelButton(spyRx, "bus");
+      if (sniffOn && spyRx[0] == 0xFB) notePanelButton(spyRx, "bus");
       spyRxLen = 0;
     }
   }

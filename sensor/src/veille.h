@@ -97,7 +97,7 @@ String requestModeV(int m, const char* who) {
   if (!panelDetected) return "nopanel";
   if (m < 0 || m > 2) return "bad mode";
   if (otaTask || kbProc || seqProc) return "busy";
-  if (faMenu == "5a") return "standby";   // the first key would only leave the Standby
+  if (faMenu == MENU_STANDBY) return "standby";   // the first key would only leave the Standby
   if (!vOn) return requestMode(m, who);
   int cur = modeIdx;
   if (cur < 0) return "mode unknown";
@@ -153,7 +153,7 @@ void vFollowCheck() {
   int prev = vAppliedMode;
   vAppliedMode = m;                // whatever happens, react once per change
   if (!vOn || !vFollow || !vTargetKnown()) return;
-  if (!panelDetected || kbProc || otaTask || !sendBuffer.isEmpty() || faMenu != "00") return;
+  if (!panelDetected || kbProc || otaTask || !sendBuffer.isEmpty() || faMenu != MENU_IDLE) return;
   uint32_t now = nowEpoch();
   if (now) {
     time_t t = now;
@@ -237,11 +237,15 @@ void veilleTick() {
 }
 
 // GET /api/veille
-void handleApiVeilleGet() {
+String veilleJson() {
   String j = "{\"on\":" + String(vOn ? 1 : 0) + ",\"st\":" + String(vSleepT, 1) + ",\"wt\":" + String(vWakeT, 1) +
              ",\"follow\":" + String(vFollow ? 1 : 0) + ",\"job\":" + String(seqProc ? 1 : 0) + ",\"last\":\"" +
              jsonEscape(vLast) + "\",\"lastAt\":" + String(vLastAt) + ",\"lastOk\":" + String(vLastOk ? 1 : 0) + "}";
-  webserver.send(200, "application/json", j);
+  return j;
+}
+
+void handleApiVeilleGet() {
+  webserver.send(200, "application/json", veilleJson());
 }
 
 // POST /api/veille?on=1&st=26&wt=34&follow=1

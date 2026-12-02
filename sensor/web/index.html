@@ -306,8 +306,11 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       <div class="kv"><span>Commandes en attente</span><span id="queue">0</span></div>
       <div class="kv"><span>Dernier redémarrage</span><span id="boot">-</span></div>
       <div class="kv"><span>Redémarrages</span><span id="boots">-</span></div>
+      <div class="kv"><span>Mémoire libre</span><span id="heap">-</span></div>
       <div class="kv"><span>Mise à jour en ligne</span><span id="updTxt">-</span></div>
+      <div id="updPick" class="hide" style="margin-top:8px"><label class="small" for="updSel">Version à installer</label><br><select id="updSel" style="width:100%;margin-top:4px"></select></div>
       <div id="updNotes" class="small hide" style="white-space:pre-wrap;margin-top:8px;padding:10px;background:var(--bg);border-radius:10px"></div>
+      <div id="updWarn" class="small hide" style="margin-top:8px;padding:10px;background:var(--warn-bg);color:var(--warn);border-radius:10px"></div>
       <button class="btn" id="updCheck">Rechercher une mise à jour</button>
       <button class="btn primary hide" id="updInstall">Installer</button>
       <a class="btn" id="otaLink" href="#">Mise à jour manuelle (fichier)</a>
@@ -404,8 +407,17 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
 
   function toast(t){ var el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(function(){el.classList.remove('show');},2200); }
 
-  function api(path){
+  function apiFetch(path){
     return fetch(path,{cache:'no-store'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false,msg:'offline'}; });
+  }
+  // At start-up, /api/init returns in one request what five requests used to load (the module serves one request
+  // per turn of its loop). The first call of each of these paths takes its part; later calls ask the module again.
+  var INIT_PARTS={'/api/info':'info','/api/config':'config','/api/keys':'keys','/api/sched':'sched','/api/veille':'veille'}, INIT_USED={};
+  var INIT=apiFetch('/api/init');
+  function api(path){
+    var k=INIT_PARTS[path];
+    if(k && !INIT_USED[k]){ INIT_USED[k]=1; return INIT.then(function(r){ return (r && r[k]) ? r[k] : apiFetch(path); }); }
+    return apiFetch(path);
   }
 
   function fmtTemp(v){ var n=parseFloat(v); return (isNaN(n)||n<0)?null:n; }
@@ -461,38 +473,84 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); el.querySelector('.st').textContent=txt; }
 
-  var lastFw=null;
+  var lastFw=null, INFO={};
+  function onInfo(r){
+    if(!r || !r.fw) return;
+    INFO=r; for(var k in r) S[k]=r[k];
+    render();
+    if(r.fw!==lastFw){ lastFw=r.fw; checkUpdate(false); }  // first time, and again after an update
+  }
+  function loadInfo(){ api('/api/info').then(onInfo); }
   function onStatus(d){
+    for(var k in INFO) if(d[k]===undefined) d[k]=INFO[k];
     var j3=hasJet3();
     S=d; lastMsg=Date.now(); setConn(true); render(); renderErr(); renderOta();
     if(hasJet3()!==j3) applyCfg();
-    if(d.fw && d.fw!==lastFw){ lastFw=d.fw; checkUpdate(false); }  // first status, and again after an update
   }
 
   // ---- online update from the GitHub releases ----
-  var UPD=null, REPO_API='https://api.github.com/repos/fquillerier/jacuzzi-balboa/releases/latest';
+  // Every published version is listed: the newest is chosen by default when it is newer than the installed one,
+  // but any other can be picked (going back to an older version, or reinstalling the same one).
+  var UPD=null, REL=[], REPO_API='https://api.github.com/repos/fquillerier/jacuzzi-balboa/releases?per_page=40';
+  var OTA_MIN='1.7.0';  // older versions have no online update (no way back without the manual update or USB)
   function cmpVer(a,b){ a=String(a).split('.'); b=String(b).split('.'); for(var i=0;i<4;i++){ var x=parseInt(a[i]||0,10), y=parseInt(b[i]||0,10); if(x!==y) return x<y?-1:1; } return 0; }
+  function relFrom(d){
+    var ver=String(d.tag_name||'').replace(/^v/,'');
+    var a=(d.assets||[]).filter(function(x){ return x.name==='jacuzzi-update.bin'; })[0];
+    var m=String(d.body||'').match(/sha256:\s*([0-9a-f]{64})/i);
+    var sha=(a && a.digest && a.digest.indexOf('sha256:')===0) ? a.digest.slice(7) : (m?m[1]:'');
+    if(d.draft || d.prerelease || !/^\d+(\.\d+)*$/.test(ver) || !a || !sha || cmpVer(ver,OTA_MIN)<0) return null;
+    return {ver:ver, url:a.browser_download_url, sha:sha.toLowerCase(), date:String(d.published_at||'').slice(0,10),
+            notes:String(d.body||'').replace(/^.*sha256:.*$/gim,'').replace(/\r/g,'').trim()};
+  }
   function showUpd(txt,notes,canInstall){
     $('updTxt').textContent=txt;
     $('updNotes').textContent=notes||''; $('updNotes').classList.toggle('hide',!notes);
     $('updInstall').classList.toggle('hide',!canInstall);
-    $('updDot').classList.toggle('hide',!canInstall);
+  }
+  function pickUpd(){
+    var r=REL[$('updSel').selectedIndex]; UPD=r||null;
+    if(!r){ showUpd('-','',false); return; }
+    var c=cmpVer(r.ver,S.fw||'0'), w=$('updWarn');
+    $('updInstall').textContent= c>0 ? 'Installer la version '+r.ver : (c===0 ? 'Réinstaller la version '+r.ver : 'Revenir à la version '+r.ver);
+    w.textContent= c<0 ? 'Version plus ancienne que celle installée ('+(S.fw||'-')+') : les fonctions ajoutées depuis ne seront plus disponibles. Les réglages (Wi-Fi, programmes, codes des touches…) sont gardés. Pour revenir ensuite à la dernière version, utilisez de nouveau ce bouton.' : '';
+    w.classList.toggle('hide',c>=0);
+    showUpd(c>0?'Nouvelle version disponible : '+REL[0].ver:'Version installée : '+(S.fw||'-'), r.notes, true);
+  }
+  // The list is kept 6 h on the phone (about 65 KB from GitHub each time otherwise); the button always asks again.
+  var REL_KEY='relCache', REL_TTL=6*3600*1000;
+  function getReleases(fresh){
+    if(!fresh){ try{ var c=JSON.parse(localStorage.getItem(REL_KEY)||'null'); if(c && c.list && Date.now()-c.t<REL_TTL) return Promise.resolve(c.list); }catch(e){} }
+    return fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }).then(function(list){
+      var rel=(list||[]).map(relFrom).filter(function(x){ return x; });
+      try{ localStorage.setItem(REL_KEY, JSON.stringify({t:Date.now(), list:rel})); }catch(e){}
+      return rel;
+    });
   }
   function checkUpdate(manual){
     if(manual) $('updTxt').textContent='Vérification…';
-    fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }).then(function(d){
-      var ver=String(d.tag_name||'').replace(/^v/,'');
-      var a=(d.assets||[]).filter(function(x){ return x.name==='jacuzzi-update.bin'; })[0];
-      var m=String(d.body||'').match(/sha256:\s*([0-9a-f]{64})/i);
-      var sha=(a && a.digest && a.digest.indexOf('sha256:')===0) ? a.digest.slice(7) : (m?m[1]:'');
-      if(!ver || !a || !sha){ UPD=null; showUpd('Fichier de mise à jour introuvable','',false); return; }
-      if(cmpVer(ver,S.fw||'0')<=0){ UPD=null; showUpd('Vous avez la dernière version ('+(S.fw||ver)+')','',false); return; }
-      UPD={ver:ver, url:a.browser_download_url, sha:sha.toLowerCase()};
-      var notes=String(d.body||'').replace(/^.*sha256:.*$/gim,'').replace(/\r/g,'').trim();
-      showUpd('Nouvelle version : '+ver+' (installée : '+(S.fw||'-')+')', notes, true);
+    getReleases(manual).then(function(list){
+      REL=list.slice().sort(function(a,b){ return cmpVer(b.ver,a.ver); });
+      if(!REL.length){ UPD=null; $('updPick').classList.add('hide'); showUpd('Fichier de mise à jour introuvable','',false); return; }
+      var newer=cmpVer(REL[0].ver,S.fw||'0')>0;
+      $('updDot').classList.toggle('hide',!newer);
+      if(!newer && !manual){ UPD=null; showUpd('Vous avez la dernière version ('+(S.fw||REL[0].ver)+')','',false); return; }
+      var sel=$('updSel'); sel.innerHTML='';
+      var cur=0;
+      REL.forEach(function(r,i){
+        var o=document.createElement('option');
+        var c=cmpVer(r.ver,S.fw||'0');
+        o.textContent=r.ver+(r.date?' ('+r.date+')':'')+(i===0?' – la plus récente':'')+(c===0?' – installée':'');
+        sel.appendChild(o);
+        if(c===0) cur=i;
+      });
+      sel.selectedIndex= newer ? 0 : cur;
+      $('updPick').classList.remove('hide');
+      pickUpd();
     }).catch(function(){ if(manual) showUpd('Impossible de joindre GitHub. Le téléphone a-t-il accès à Internet ?','',false); });
   }
-  var OTA_ERR={'busy':'Des commandes sont en cours d\'envoi, réessayez dans quelques secondes','not newer':'Cette version n\'est pas plus récente','already running':'La mise à jour est déjà en cours','bad url':'Adresse incorrecte','bad sha':'Empreinte du fichier manquante'};
+  $('updSel').onchange=pickUpd;
+  var OTA_ERR={'busy':'Des commandes sont en cours d\'envoi, réessayez dans quelques secondes','not newer':'Cette version n\'est pas plus récente','too old':'Version trop ancienne : elle n\'a pas la mise à jour en ligne','bad version':'Numéro de version incorrect','already running':'La mise à jour est déjà en cours','bad url':'Adresse incorrecte','bad sha':'Empreinte du fichier manquante'};
   function renderOta(){
     var st=S.ota||'';
     if(st==='download'){ $('updTxt').textContent='Téléchargement '+(S.otaPct>=0?S.otaPct:0)+'%'; $('updInstall').classList.add('hide'); }
@@ -502,24 +560,39 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   $('updCheck').onclick=function(){ checkUpdate(true); };
   $('updInstall').onclick=function(){
     if(!UPD) return;
-    if(!confirm('Installer la version '+UPD.ver+' ? Cela prend environ une minute, puis le module redémarre tout seul.')) return;
-    post('/api/ota?url='+encodeURIComponent(UPD.url)+'&sha='+UPD.sha+'&ver='+encodeURIComponent(UPD.ver)).then(function(r){
-      if(r.ok){ toast('Téléchargement de la mise à jour…'); $('updInstall').classList.add('hide'); }
+    var c=cmpVer(UPD.ver,S.fw||'0');
+    var q= c>0 ? 'Installer la version '+UPD.ver+' ?' : (c===0 ? 'Réinstaller la version '+UPD.ver+' ?' : 'Revenir à la version '+UPD.ver+', plus ancienne que la version installée ('+(S.fw||'-')+') ?');
+    if(!confirm(q+' Cela prend environ une minute, puis le module redémarre tout seul.')) return;
+    post('/api/ota?url='+encodeURIComponent(UPD.url)+'&sha='+UPD.sha+'&ver='+encodeURIComponent(UPD.ver)+(c>0?'':'&force=1')).then(function(r){
+      if(r.ok){ toast('Téléchargement de la version '+UPD.ver+'…'); $('updInstall').classList.add('hide'); }
       else toast(OTA_ERR[r.msg]||'La mise à jour n\'a pas démarré');
     });
   };
 
   function setConn(live){ $('dot').className='dot'+(live?' live':''); $('connTxt').textContent= live?'Connecté':'Hors ligne'; }
 
+  // The WebSocket is closed after 30 s in the background (phone locked, other app, forgotten tab): the module
+  // then has fewer clients to update. It is reopened, with a fresh status, as soon as the page is shown again.
+  var wsPaused=false, hideTimer=null, wsOpened=false;
   function connectWs(){
+    if(wsPaused || (ws && ws.readyState<=1)) return;
     try { ws = new WebSocket('ws://'+location.hostname+':81'); } catch(e){ startPoll(); return; }
     ws.onmessage=function(ev){ try{ var msg=JSON.parse(ev.data); if(msg.type==='status') onStatus(msg.data); }catch(e){} };
-    ws.onopen=function(){ stopPoll(); };
-    ws.onclose=function(){ setConn(false); startPoll(); setTimeout(connectWs,4000); };
+    ws.onopen=function(){ stopPoll(); if(wsOpened) loadInfo(); wsOpened=true; };  // after a reconnection the module may have restarted
+    ws.onclose=function(){ setConn(false); if(wsPaused) return; startPoll(); setTimeout(connectWs,4000); };
     ws.onerror=function(){ try{ws.close();}catch(e){} };
   }
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){
+      clearTimeout(hideTimer);
+      hideTimer=setTimeout(function(){ wsPaused=true; stopPoll(); if(ws){ try{ws.close();}catch(e){} } },30000);
+    } else {
+      clearTimeout(hideTimer);
+      if(wsPaused){ wsPaused=false; loadInfo(); connectWs(); }
+    }
+  });
   function poll(){ api('/api/status').then(function(r){ if(r && r.data) onStatus(r.data); }); }
-  function startPoll(){ if(!pollTimer){ poll(); pollTimer=setInterval(poll,5000); } }
+  function startPoll(){ if(!pollTimer && !wsPaused){ poll(); pollTimer=setInterval(poll,5000); } }
   function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
   setInterval(function(){ if(Date.now()-lastMsg>20000) setConn(false); },5000);
 
@@ -1268,7 +1341,11 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   var TABS=['spa','programmes','historique','reglages','depannage'], curTab='spa', dSub='journal';
   try{ dSub=localStorage.getItem('dSub')||'journal'; }catch(e){}
   function setOpen(el,on){ if(!!el.open!==on){ el.open=on; el.dispatchEvent(new Event('toggle')); } }
+  // memory figures: only while the Réglages tab is shown (they are not in the live status)
+  var memTimer=null;
+  function loadMem(){ api('/api/mem').then(function(r){ if(r && r.heap) $('heap').textContent=Math.round(r.heap/1024)+' Ko (minimum '+Math.round((r.heapMin||0)/1024)+' Ko, plus grand bloc '+Math.round((r.heapBlock||0)/1024)+' Ko)'; }); }
   function syncPanels(){
+    if(curTab==='reglages'){ if(!memTimer){ loadMem(); memTimer=setInterval(loadMem,30000); } } else if(memTimer){ clearInterval(memTimer); memTimer=null; }
     setOpen($('schedBox'), curTab==='programmes');
     setOpen($('logBox'), curTab==='depannage' && dSub==='journal');
     setOpen($('spyBox'), (curTab==='depannage' && dSub==='espion') || SP.mode>0);   // a running spy keeps recording
@@ -1291,6 +1368,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
 
   render();
   post('/api/time?t='+Math.floor(Date.now()/1000));  // used only if the module has no internet time
+  loadInfo();
   loadCfg().then(function(){ loadHistory(); loadWeather(); });
   connectWs();
 })();

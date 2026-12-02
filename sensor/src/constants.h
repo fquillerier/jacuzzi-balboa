@@ -2,7 +2,6 @@
 // (Réglages → Codes des touches) and are then stored in the module: see keys.h.
 #define DEF_COMMAND_UP          "fb0603450e0001fe66"
 #define DEF_COMMAND_DOWN        "fb0603450e0002fd50"
-//#define COMMAND_TOGGLE      "fb066666666609f6c2"
 #define DEF_COMMAND_TIME        "fb0664d4060003fc76"
 #define DEF_COMMAND_CHANGE_MODE "fb0603450e0004fb3c"
 #define DEF_COMMAND_AUX         "fb0603450e000af5c0"
@@ -46,9 +45,3 @@ extern String keyCode[K_COUNT];
 #else
 #define AUX_STATE_HIGH 1
 #endif 
-
-#define STATUS_BOOT 0
-#define STATUS_WIFI 2
-#define STATUS_OK 1
-#define STATUS_WAITING_DATA 3
-#define STATUS_WAITING_PANEL 4

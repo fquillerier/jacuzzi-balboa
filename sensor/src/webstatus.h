@@ -23,53 +23,123 @@ extern char otaState[96];
 extern uint8_t spyMode;
 extern volatile int otaPct;
 extern TaskHandle_t otaTask;
+bool keyValid(const String& h);  // keys.h
 
-String getStatusJSON() {
-  float ttt = 0;
-  if (heaterState && tubTargetTemp > 0 && tubTemp > 0 && tubTemp < tubTargetTemp) {
-    ttt = (tubTargetTemp - tubTemp) * MINUTES_PER_DEGC;
+#include <stdarg.h>
+
+// Small JSON writer into a fixed buffer: no String, no heap allocation.
+struct JsonBuf {
+  char* p;
+  size_t cap;
+  size_t n = 0;
+  JsonBuf(char* buf, size_t size) : p(buf), cap(size) { p[0] = 0; }
+  void raw(const char* s) {
+    while (*s && n + 1 < cap) p[n++] = *s++;
+    p[n] = 0;
   }
-  String j = "{\"type\": \"status\", \"data\" : {";
-  j += " \"temp\": \"" + String(tubTemp, 1) + "\"";
-  j += ", \"target\": \"" + String(tubTargetTemp, 1) + "\"";
-  j += ", \"heater\": " + String(heaterState ? "true" : "false");
-  j += ", \"heat\": " + String(heaterVal);
-  j += ", \"standby\": " + String(faMenu == "5a" ? "true" : "false");
-  j += ", \"light\": " + String(lightState ? "true" : "false");
-  j += ", \"pump1\": " + String(pump1State);
-  j += ", \"pump2\": " + String(pump2State);
-  j += ", \"p1l\": " + String(pump1Lvl);
-  j += ", \"p2l\": " + String(pump2Lvl);
-  j += ", \"mode\": \"" + String(modeIdx) + "\"";
-  j += ", \"state\": \"" + jsonEscape(state) + "\"";
-  j += ", \"time\": \"" + jsonEscape(timeString) + "\"";
-  j += ", \"timeToTemp\": " + String((int)ttt);
-  j += ", \"queue\": " + String(sendBuffer.itemCount());
-  j += ", \"panel\": " + String(panelDetected ? "true" : "false");
-  j += ", \"mqtt\": " + String(mqttEnabled ? "true" : "false");
-  j += ", \"mqttOk\": " + String(mqttEnabled && mqtt.isConnected() ? "true" : "false");
-  j += ", \"mqttTls\": " + String(mqttTlsOn ? "true" : "false");
-  j += ", \"uptime\": " + String(lastUptime);
-  j += ", \"msg\": \"" + jsonEscape(panelMsg) + "\"";
+  void fmt(const char* f, ...) {
+    if (n + 1 >= cap) return;
+    va_list a;
+    va_start(a, f);
+    int k = vsnprintf(p + n, cap - n, f, a);
+    va_end(a);
+    if (k > 0) n = (n + k < cap) ? n + k : cap - 1;
+  }
+  void key(const char* k) {   // ,"k":
+    if (n && p[n - 1] != '{') raw(",");
+    raw("\"");
+    raw(k);
+    raw("\":");
+  }
+  void str(const char* k, const char* v) {   // escaped string value
+    key(k);
+    raw("\"");
+    for (; *v && n + 3 < cap; v++) {
+      char c = *v;
+      if (c == '"' || c == '\\') {
+        p[n++] = '\\';
+        p[n++] = c;
+      } else {
+        p[n++] = (uint8_t)c < 0x20 ? ' ' : c;
+      }
+    }
+    p[n] = 0;
+    raw("\"");
+  }
+  void num(const char* k, long v) { key(k); fmt("%ld", v); }
+  void boolean(const char* k, bool v) { key(k); raw(v ? "true" : "false"); }
+};
+
+// Live status, sent over the WebSocket when it changes (and by /api/status). Only what changes while the
+// module runs: the fixed information (version, network, restarts) is in /api/info.
+#define STATUS_JSON_MAX 900
+size_t statusJson(char* out, size_t cap) {
+  JsonBuf j(out, cap);
+  j.raw("{\"type\":\"status\",\"data\":{");
+  j.key("temp"); j.fmt("\"%.1f\"", tubTemp);
+  j.key("target"); j.fmt("\"%.1f\"", tubTargetTemp);
+  j.boolean("heater", heaterState);
+  j.num("heat", heaterVal);
+  j.boolean("standby", faMenu == MENU_STANDBY);
+  j.boolean("light", lightState);
+  j.num("pump1", pump1State);
+  j.num("pump2", pump2State);
+  j.num("p1l", pump1Lvl);
+  j.num("p2l", pump2Lvl);
+  j.key("mode"); j.fmt("\"%d\"", modeIdx);
+  j.str("state", state.c_str());
+  j.str("time", timeString.c_str());
+  j.num("timeToTemp", timeToTempMin());
+  j.num("queue", sendBuffer.itemCount());
+  j.boolean("panel", panelDetected);
+  j.boolean("mqttOk", mqttEnabled && mqtt.isConnected());
+  j.num("uptime", lastUptime);
+  j.str("msg", panelMsg.c_str());
   // true while the display text was seen in the last 60 s (Balboa alternates error codes with the temperature)
-  j += ", \"msgActive\": " + String((panelMsgSeen && millis() - panelMsgSeen < 60000UL) ? "true" : "false");
-  j += ", \"fw\": \"" FW_VERSION "\"";
-  j += ", \"ip\": \"" + WiFi.localIP().toString() + "\", \"mac\": \"" + WiFi.macAddress() + "\", \"host\": \"" NET_NAME "\"";
-  j += ", \"boot\": \"" + jsonEscape(bootReason) + "\"";
-  j += ", \"boots\": " + String(bootCount);
-  j += ", \"p5\": " + String(pin5Rate);
-  j += ", \"ota\": \"" + jsonEscape(String(otaState)) + "\"";
-  j += ", \"otaPct\": " + String((int)otaPct);
-  j += ", \"sniff\": " + String(sniffOn ? "true" : "false");
-  j += ", \"spy\": " + String(spyMode);
-  j += ", \"jet3\": " + String(COMMAND_JET3.length() ? "true" : "false");
-  j += " } }";
-  return j;
+  j.boolean("msgActive", panelMsgSeen && millis() - panelMsgSeen < 60000UL);
+  j.num("p5", pin5Rate);
+  j.str("ota", otaState);
+  j.num("otaPct", otaPct);
+  j.boolean("sniff", sniffOn);
+  j.num("spy", spyMode);
+  j.boolean("jet3", COMMAND_JET3.length() > 0);
+  j.raw("}}");
+  return j.n;
 }
 
+// Fixed information: read by the page once, and again after a reconnection (the module may have restarted)
+String infoJson() {
+  char b[400];
+  JsonBuf j(b, sizeof(b));
+  j.raw("{");
+  j.str("fw", FW_VERSION);
+  j.str("ip", WiFi.localIP().toString().c_str());
+  j.str("mac", WiFi.macAddress().c_str());
+  j.str("host", NET_NAME);
+  j.str("boot", bootReason.c_str());
+  j.num("boots", bootCount);
+  j.boolean("mqtt", mqttEnabled);
+  j.boolean("mqttTls", mqttTlsOn);
+  j.raw("}");
+  return String(b);
+}
+
+// GET /api/info
+void handleApiInfo() {
+  webserver.send(200, "application/json", infoJson());
+}
+
+// The page is stored gzip-compressed (about 3 times smaller, so about 3 times less time with the loop blocked
+// while it is sent). The phone keeps it and only asks whether it changed (ETag): 304, nothing to send.
 void handleRoot() {
   webserver.sendHeader("Cache-Control", "no-cache");
-  webserver.send_P(200, "text/html", INDEX_HTML);
+  webserver.sendHeader("ETag", INDEX_ETAG);
+  if (webserver.header("If-None-Match") == INDEX_ETAG) {
+    webserver.send(304);
+    return;
+  }
+  webserver.sendHeader("Content-Encoding", "gzip");
+  webserver.send_P(200, "text/html", (PGM_P)INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
 }
 
 // The original minimal status page from the upstream project, kept for debugging
@@ -86,9 +156,18 @@ void handleSend() {
     }
 
     String message = webserver.arg("plain");
-    webserver.send(200, "text/plain", message);
+    message.trim();
+    message.toLowerCase();
+    if (!keyValid(message)) {   // 18 hex characters "fb06…": anything else used to overflow the 9-byte send buffer
+      webserver.send(400, "text/plain", "Code invalide (18 caractères hexadécimaux fb06…)");
+      return;
+    }
     logAdd('W', "Page /send : " + message);
-    sendBuffer.enqueue(message);
+    if (!queueKey(message)) {
+      webserver.send(503, "text/plain", "File de commandes pleine");
+      return;
+    }
+    webserver.send(200, "text/plain", message);
 }
 
 void sendApiResult(bool ok, const String& msg) {
@@ -97,91 +176,89 @@ void sendApiResult(bool ok, const String& msg) {
   webserver.send(ok ? 200 : 400, "application/json", j);
 }
 
+// Why a single key press can't be queued now ("" = it can). Same rule for the page and Home Assistant.
+String cmdGuard() {
+  if (kbProc || seqProc || otaTask) return "busy";   // a key sequence or an update is running
+  if (!panelDetected) return "nopanel";
+  if (sendBuffer.itemCount() >= SINGLE_CMD_QUEUE_MAX) return "busy";
+  return "";
+}
+
+// GET /api/mem -> memory, to follow it over several days: free now, lowest since boot, largest block.
+// Not in the status: these numbers change all the time and would make the status be resent continuously.
+void handleApiMem() {
+  webserver.send(200, "application/json", "{\"heap\": " + String(ESP.getFreeHeap()) + ", \"heapMin\": " +
+                 String(ESP.getMinFreeHeap()) + ", \"heapBlock\": " + String(ESP.getMaxAllocHeap()) + "}");
+}
+
 // /api/status
 void handleApiStatus() {
-  webserver.send(200, "application/json", getStatusJSON());
+  char b[STATUS_JSON_MAX];
+  size_t n = statusJson(b, sizeof(b));
+  webserver.send(200, "application/json", b);
+  (void)n;
 }
 
 // /api/cmd?a=up|down|light|jet1|jet2|jet3|aux|mode|time
 // Each action is one simulated button press on the topside panel.
 void handleApiCmd() {
   String a = webserver.arg("a");
-  if (kbProc || seqProc) {   // a key sequence is running (clock setting, filter read-out, sleep set-point)
-    sendApiResult(false, "busy");
+  String why = cmdGuard();
+  if (why.length()) {
+    if (why == "busy" && sendBuffer.itemCount() >= SINGLE_CMD_QUEUE_MAX)
+      logAdd('W', "Page : " + a + " refusé, la file contient " + String(sendBuffer.itemCount()) + " commandes");
+    sendApiResult(false, why);
     return;
   }
-  if (otaTask) {
-    sendApiResult(false, "busy");
+  const String* code = nullptr;
+  if (a == "up") code = &COMMAND_UP;
+  else if (a == "down") code = &COMMAND_DOWN;
+  else if (a == "light") code = &COMMAND_LIGHT;
+  else if (a == "jet1") code = &COMMAND_JET1;
+  else if (a == "jet2") code = &COMMAND_JET2;
+  else if (a == "jet3") code = &COMMAND_JET3;
+  else if (a == "aux") code = &COMMAND_AUX;
+  else if (a == "mode") code = &COMMAND_CHANGE_MODE;
+  else if (a == "time") code = &COMMAND_TIME;
+  if (!code) {
+    sendApiResult(false, "unknown action");
     return;
   }
-  if (!panelDetected) {
-    sendApiResult(false, "nopanel");
-    return;
-  }
-  if (sendBuffer.itemCount() >= SINGLE_CMD_QUEUE_MAX) {
-    logAdd('W', "Page : " + a + " refusé, la file contient " + String(sendBuffer.itemCount()) + " commandes");
-    sendApiResult(false, "busy");
+  if (code->length() == 0) {
+    sendApiResult(false, "no code");
     return;
   }
   logAdd('W', "Page : bouton " + a);
-  if (a == "up") {
-    sendBuffer.enqueue(COMMAND_UP);
-  } else if (a == "down") {
-    sendBuffer.enqueue(COMMAND_DOWN);
-  } else if (a == "light") {
-    sendBuffer.enqueue(COMMAND_LIGHT);
-  } else if (a == "jet1") {
-    sendBuffer.enqueue(COMMAND_JET1);
-  } else if (a == "jet2") {
-    sendBuffer.enqueue(COMMAND_JET2);
-  } else if (a == "jet3") {
-    if (COMMAND_JET3.length() == 0) {
-      sendApiResult(false, "no code");
-      return;
-    }
-    sendBuffer.enqueue(COMMAND_JET3);
-  } else if (a == "aux") {
-    sendBuffer.enqueue(COMMAND_AUX);
-  } else if (a == "mode") {
-    sendBuffer.enqueue(COMMAND_CHANGE_MODE);
-  } else if (a == "time") {
-    sendBuffer.enqueue(COMMAND_TIME);
-  } else {
-    sendApiResult(false, "unknown action");
+  if (!queueKey(*code)) {
+    sendApiResult(false, "busy");
     return;
   }
   sendApiResult(true, a);
 }
 
+// Change the set point (page and Home Assistant): "ok" or why it could not be done
+String requestTarget(float t, const char* who) {
+  if (faMenu == MENU_STANDBY) return "standby";       // the first key would only leave the Standby
+  if (kbProc || seqProc || otaTask) return "busy";    // a key sequence is running (clock, filter read-out, sleep set-point)
+  if (!panelDetected) return "nopanel";
+  t = round(t * 2) / 2.0;
+  if (t < 26 || t > 40) return "out of range";
+  logAdd('W', String(who) + " : consigne " + String(t, 1) + " (actuelle " + String(tubTargetTemp, 1) + ")");
+  return setTargetTemperature(t) ? "ok" : "target unknown";
+}
+
 // /api/target?t=37.5   (0.5 degree steps, 26-40 C)
 void handleApiTarget() {
-  if (faMenu == "5a") {   // Standby: the first key would only leave it
-    sendApiResult(false, "standby");
-    return;
-  }
-  if (kbProc || seqProc) {   // a key sequence is running (clock setting, filter read-out, sleep set-point)
-    sendApiResult(false, "busy");
-    return;
-  }
   if (!webserver.hasArg("t")) {
     sendApiResult(false, "missing t");
     return;
   }
-  if (!panelDetected) {
-    sendApiResult(false, "nopanel");
-    return;
-  }
-  float t = webserver.arg("t").toFloat();
-  t = round(t * 2) / 2.0;
-  if (t < 26 || t > 40) {
-    sendApiResult(false, "out of range");
-    return;
-  }
-  logAdd('W', "Page : consigne " + String(t, 1) + " (actuelle " + String(tubTargetTemp, 1) + ")");
-  if (setTargetTemperature(t)) {
+  float t = round(webserver.arg("t").toFloat() * 2) / 2.0;
+  String r = requestTarget(t, "Page");
+  if (r == "ok") {
     sendApiResult(true, "target " + String(t, 1));
   } else {
-    sendApiResult(false, "target unknown");
+    sendApiResult(false, r);
   }
 }
 
@@ -193,15 +270,15 @@ String requestMode(int m, const char* who) {
   if (!panelDetected) return "nopanel";
   if (m < 0 || m > 2) return "bad mode";
   if (otaTask || kbProc) return "busy";
-  if (faMenu == "5a") return "standby";   // the first key would only leave the Standby
+  if (faMenu == MENU_STANDBY) return "standby";   // the first key would only leave the Standby
   int currentIndex = modeIdx;
   if (currentIndex < 0) return "mode unknown";
   if (currentIndex == m) return "no change";
   if (!sendBuffer.isEmpty()) return "busy";   // wait for the previous commands to finish
   logAdd('W', String(who) + " : mode " + String(currentIndex) + " -> " + String(m));
-  sendBuffer.enqueue(COMMAND_CHANGE_MODE);
+  queueKey(COMMAND_CHANGE_MODE);
   setOption(currentIndex, m, 3, COMMAND_DOWN);
-  sendBuffer.enqueue(COMMAND_CHANGE_MODE);
+  queueKey(COMMAND_CHANGE_MODE);
   return "ok";
 }
 
@@ -282,21 +359,13 @@ void handleApiSendHex() {
     sendApiResult(false, "bad code");
     return;
   }
-  if (kbProc || seqProc) {   // a key sequence is running (clock setting, filter read-out, sleep set-point)
-    sendApiResult(false, "busy");
-    return;
-  }
-  if (!panelDetected) {
-    sendApiResult(false, "nopanel");
-    return;
-  }
-  if (sendBuffer.itemCount() >= SINGLE_CMD_QUEUE_MAX) {
-    sendApiResult(false, "busy");
+  String why = cmdGuard();
+  if (why.length()) {
+    sendApiResult(false, why);
     return;
   }
   logAdd('W', "Page : test du code " + h);
-  sendBuffer.enqueue(h);
-  sendApiResult(true, h);
+  sendApiResult(queueKey(h), h);
 }
 
 // ---------------------------------------------------------------------------
@@ -312,11 +381,14 @@ String uiTitle() {
   return t.length() > 0 ? t : String("Spa");
 }
 
+String configJson() {
+  String cfg = prefs.getString("uiCfg", "");
+  return "{\"title\": \"" + jsonEscape(uiTitle()) + "\", \"cfg\": \"" + jsonEscape(cfg) + "\"}";
+}
+
 // GET /api/config
 void handleApiConfigGet() {
-  String cfg = prefs.getString("uiCfg", "");
-  String j = "{\"title\": \"" + jsonEscape(uiTitle()) + "\", \"cfg\": \"" + jsonEscape(cfg) + "\"}";
-  webserver.send(200, "application/json", j);
+  webserver.send(200, "application/json", configJson());
 }
 
 // POST /api/config  (form fields: title, cfg)
@@ -449,10 +521,10 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
         IPAddress ip = webSocket.remoteIP(num);
         Serial.printf("[%u] Connected from %d.%d.%d.%d url: %s\n", num, ip[0], ip[1], ip[2], ip[3], payload);
 
-        // send message to client
-        String json = getStatusJSON();
-        Serial.println(json);
-        webSocket.sendTXT(num, json);
+        // send the current status to the new client
+        char b[STATUS_JSON_MAX];
+        size_t n = statusJson(b, sizeof(b));
+        webSocket.sendTXT(num, b, n);
       }
       break;
     case WStype_TEXT:

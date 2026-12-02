@@ -14,6 +14,9 @@
 #include <mbedtls/sha256.h>
 
 #define OTA_URL_PREFIX "https://github.com/fquillerier/jacuzzi-balboa/releases/download/"
+// Oldest version that still has the online update: installing anything older would leave the module
+// without a way back except the manual update (port 8080) or USB.
+#define OTA_MIN_VERSION "1.7.0"
 
 volatile int otaPct = -1;        // -1 idle, 0..100 while downloading
 char otaState[96] = "";          // "", "download", "error: ...", "done" (char array: written by the update task, read by the page)
@@ -137,18 +140,28 @@ void otaRun(void* arg) {
   vTaskDelete(NULL);
 }
 
-// POST /api/ota?url=...&sha=<64 hex>&ver=1.6.0
+// POST /api/ota?url=...&sha=<64 hex>&ver=2.1.0[&force=1]
+// Without force only a newer version is accepted. force=1 (chosen in the version list of the page) also
+// accepts the same version (reinstall) or an older one (going back), down to OTA_MIN_VERSION.
 void handleApiOta() {
   String url = webserver.arg("url");
   String sha = webserver.arg("sha");
   String ver = webserver.arg("ver");
+  bool force = webserver.arg("force") == "1";
   sha.toLowerCase();
   if (ver.startsWith("v")) ver = ver.substring(1);
+  bool verOk = ver.length() > 0 && ver.length() < 16 && isdigit((unsigned char)ver[0]);
+  for (size_t i = 0; verOk && i < ver.length(); i++) verOk = isdigit((unsigned char)ver[i]) || ver[i] == '.';
+  if (!verOk) {
+    sendApiResult(false, "bad version");
+    return;
+  }
   if (otaTask) {
     sendApiResult(false, "already running");
     return;
   }
-  if (!url.startsWith(OTA_URL_PREFIX) || url.indexOf("..") >= 0) {
+  // the file must belong to the release of that version (the version checks below rely on it)
+  if (!url.startsWith(OTA_URL_PREFIX) || url.indexOf("..") >= 0 || !url.startsWith(String(OTA_URL_PREFIX) + "v" + ver + "/")) {
     sendApiResult(false, "bad url");
     return;
   }
@@ -158,8 +171,13 @@ void handleApiOta() {
     sendApiResult(false, "bad sha");
     return;
   }
-  if (versionCmp(ver, FW_VERSION) <= 0) {
+  int cmp = versionCmp(ver, FW_VERSION);
+  if (cmp <= 0 && !force) {
     sendApiResult(false, "not newer");
+    return;
+  }
+  if (versionCmp(ver, OTA_MIN_VERSION) < 0) {
+    sendApiResult(false, "too old");
     return;
   }
   if (!sendBuffer.isEmpty()) {
@@ -171,7 +189,8 @@ void handleApiOta() {
   otaVer = ver;
   strlcpy(otaState, "download", sizeof(otaState));
   otaPct = 0;
-  logAdd('W', "Page : mise à jour en ligne vers " + ver);
+  logAdd('W', String("Page : ") + (cmp > 0 ? "mise à jour en ligne vers " : cmp == 0 ? "réinstallation de la version " : "retour à la version ") + ver +
+                  " (installée : " FW_VERSION ")");
   if (xTaskCreatePinnedToCore(otaRun, "otaOnline", 16384, NULL, 1, &otaTask, 0) != pdPASS) {
     otaTask = NULL;
     strlcpy(otaState, "error: démarrage impossible", sizeof(otaState));

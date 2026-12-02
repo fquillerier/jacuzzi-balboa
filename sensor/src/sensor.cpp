@@ -1,4 +1,13 @@
-#ifdef ESP32
+// Spa Balboa GL/EL controller on an ESP32: reads the RS485 bus as an extra topside panel, sends button presses,
+// serves the web page (port 80, WebSocket 81) and, optionally, Home Assistant over MQTT.
+//
+// Tasks:
+//  - Arduino loop (core 1): the bus (time-critical), the web page, the schedules. Owns all the spa state.
+//  - rxFlush (core 1, top priority): clears the RX buffer at each falling edge of the panel-select signal.
+//  - MQTTUpdate (core 1, only when MQTT is set): the only task that touches the MQTT / Home Assistant objects.
+//    It reads a snapshot of the state (haSnap) and passes Home Assistant commands to the loop (haCmdQ).
+//  - otaOnline (core 0, only during an online update).
+
 #include <ESPmDNS.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -6,20 +15,15 @@
 #include <esp_task_wdt.h>
 #include <esp_system.h>
 #include <driver/uart.h>
-#else
-#include <ESP8266WebServer.h>
-#include <ESP8266WiFi.h>
-#include <ESP8266WiFiAP.h>
-#include <ESP8266mDNS.h>
-#include <SoftwareSerial.h>  // - https://github.com/plerup/espsoftwareserial
-#endif
+#include <freertos/queue.h>
 #include <ArduinoHA.h>
-#include <ArduinoQueue.h>
 #include <WebSocketsServer.h>
 #include <WiFiUdp.h>
 #include <WebOTA.h>
 #include <WiFiManager.h>  // https://github.com/tzapu/WiFiManager
 #include <Preferences.h>
+
+#include "glframe.h"
 
 // ************************************************************************************************
 // Start of config
@@ -32,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "2.1.0"
+#define FW_VERSION "3.0.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -56,7 +60,6 @@ byte mac[] = {0x00, 0x10, 0xFA, 0x6E, 0x38, 0x4A};  // Leave this value, unless 
 // Perform measurements or read nameplate values on your tub to define the power [kW]
 // for each device in order to calculate tub power usage
 const float POWER_HEATER = 2.8;
-const float POWER_PUMP_CIRCULATION = 0.3;
 const float POWER_PUMP1_LOW = 0.31;
 const float POWER_PUMP1_HIGH = 1.3;
 const float POWER_PUMP2_LOW = 0.3;
@@ -68,32 +71,12 @@ const int MINUTES_PER_DEGC = 45;
 #define DELAY_TIME_DEFAULT 20
 int delayTime = DELAY_TIME_DEFAULT;
 
-
-#ifdef RSC3
-#define tub Serial1
-#define tubUART UART_NUM_1
-#define RX_PIN 3
-#define TX_PIN 10
-#define RTS_PIN_DEF 5  // RS485 direction control, RequestToSend TX or RX, required for MAX485 board.
-#define PIN_5_PIN_DEF 6
-
-#include <Adafruit_NeoPixel.h>
-//Adafruit_NeoPixel pixels(1, 4, NEO_GRB + NEO_KHZ800);
-
-#elif ESP32
 #define tub Serial2
 #define tubUART UART_NUM_2
 #define RX_PIN 19
 #define TX_PIN 23
-#define RTS_PIN_DEF 22  // RS485 direction control, RequestToSend TX or RX, required for MAX485 board.
+#define RTS_PIN_DEF 22    // RS485 direction control, only for a MAX485 board (unused with an auto-direction module)
 #define PIN_5_PIN_DEF 18  // "pin 5" (netmindz numbering) = panel select = Molex circuit 2 of the panel connector
-#else
-SoftwareSerial tub;
-#define RX_PIN D6
-#define TX_PIN D7
-#define PIN_5_PIN D4
-#define RTS_PIN D1  // RS485 direction control, RequestToSend TX or RX, required for MAX485 board.
-#endif
 
 // Uncomment if you have dual-speed pump
 // #define PUMP1_DUAL_SPEED
@@ -113,9 +96,7 @@ SoftwareSerial tub;
 // MQTT connection: plain (port 1883, local broker) or encrypted with TLS (port 8883,
 // online broker such as HiveMQ Cloud). The choice is made at start-up from the port.
 WiFiClient mqttPlain;
-#ifdef ESP32
 WiFiClientSecure mqttTls;
-#endif
 SwitchClient mqttNet;
 bool mqttTlsOn = false;
 
@@ -138,8 +119,8 @@ HASelect aux("aux");
 HABinarySensor heater("heater");
 HASwitch light("light");
 HASensorNumber tubpower("tubpower", HANumber::PrecisionP1);
-HASensorNumber commandQueueSize("commandQueueSize",  HANumber::PrecisionP0);
-HASensorNumber timeSinceMsgStartSensor("timeSinceMsgStart",  HANumber::PrecisionP0);
+HASensorNumber commandQueueSize("commandQueueSize", HANumber::PrecisionP0);
+HASensorNumber timeSinceMsgStartSensor("timeSinceMsgStart", HANumber::PrecisionP0);
 
 HAButton btnUp("up");
 HAButton btnDown("down");
@@ -154,11 +135,7 @@ WiFiServer server(23);
 WiFiClient serverClients[MAX_SRV_CLIENTS];
 
 WebSocketsServer webSocket = WebSocketsServer(81);
-#ifdef ESP32
 WebServer webserver(80);
-#else
-ESP8266WebServer webserver(80);
-#endif
 
 int pump1State = 0;
 int pump2State = 0;
@@ -174,24 +151,15 @@ double tubTargetTemp = -1;
 String state = "unknown";
 bool commandPending;
 
-ArduinoQueue<String> sendBuffer(30);  // TODO: might be better bigger for large temp changes. Would need testing
+GlCmdQueue<30> sendBuffer;  // button frames waiting for our turn on the bus
 unsigned long msgStartTime;
 unsigned long timeSinceMsgStart;
+int cmdTimeUs = 0;           // timeSinceMsgStart of the last accepted command (Home Assistant "Command Time")
 
-String result = "";
-String lastRaw = "";
-String lastRaw2 = "";
-String lastRaw3 = "";
-String lastRaw4 = "";
-String lastRaw5 = "";
-String lastRaw6 = "";
-String lastFB = "";
-String lastJSON = "";
 uint32_t lastUptime = 0;
 String timeString = "";
-int msgLength = 0;
 boolean panelDetected = false;
-const unsigned long readBytesTimeout = 2500; // Timeout in microseconds (2.5 ms)
+const unsigned long readBytesTimeout = 2500;  // Timeout in microseconds (2.5 ms)
 
 // ---- command queue safety and watchdogs ----
 // A command the controller never acknowledges used to be resent forever, and while the queue was not
@@ -201,6 +169,7 @@ const unsigned long readBytesTimeout = 2500; // Timeout in microseconds (2.5 ms)
 #define WEB_WATCHDOG_MS 60000UL       // restart if the page was not served for 60 s
 #define WIFI_WATCHDOG_MS 300000UL     // restart if WiFi stays down for 5 minutes
 #define SINGLE_CMD_QUEUE_MAX 5        // page buttons are refused while this many commands wait
+#define WS_STATUS_MS 250UL            // the WebSocket status is rebuilt (and sent if it changed) at most this often
 unsigned long headSince = 0;          // when the current first command started waiting
 uint16_t headTries = 0;               // how many times it was sent
 unsigned long lastWebServe = 0;
@@ -218,9 +187,8 @@ int pump2Lvl = 0;
 uint32_t badStartBytes = 0;           // serial noise counters, summarised in the log once a minute
 uint32_t readTimeouts = 0;
 // Last FA status frame, for the procedures that walk through the panel menus (spaclock.h)
-String faMenu = "";                   // byte 9: 00 idle, 4c mode menu, 46 set temperature, 5a standby, others: other menus
-String faDisp = "";                   // the 4 display characters (e.g. "380C")
-String faHex = "";                    // the whole frame, in hex
+uint8_t faBuf[GL_FA_LEN] = {0};       // the whole frame
+uint8_t faMenu = 0xFF;                // byte 9: MENU_IDLE, MENU_MODE, MENU_SET_TEMP, MENU_STANDBY… (0xFF: none seen yet)
 int spaHour = -1;                     // spa clock from bytes 14-15 (-1: not set / not seen yet)
 int spaMin = -1;
 unsigned long faAt = 0;               // millis() of the last FA frame
@@ -228,14 +196,27 @@ uint32_t cmdAckCount = 0;             // commands acknowledged by the controller
 bool kbProc = false;                  // a key sequence (clock setting, filter read-out) is running
 bool seqProc = false;                 // a mode + set-point sequence is running (veille.h)
 
+// Raw bus fields published to Home Assistant (hex text, only rebuilt when the bytes change)
+char haRaw[28] = "";                  // FA bytes 8 (low nibble) to 21
+char haRaw2[25] = "";                 // FA bytes 2-13 of a non-status display
+char haRaw3[11] = "";                 // echoed button code (FA bytes 17-21)
+char haFb[19] = "";                   // last FB frame in our slot
+
 bool setTargetTemperature(float temperatureFloat);
 void setModeIdx(int m);
-void setOption(int currentIndex, int targetIndex, int options, String command);
+void setOption(int currentIndex, int targetIndex, int options, const String& command);
 String cmdName(const String& hex);
+bool queueKey(const String& hex);
+String headHex();
 void dropHead();
 int queueClear();
 void restartWith(const String& why);
 void attachPanelInterrupt();
+int timeToTempMin();
+String faHexStr(int from, int to);
+String faDispText();
+bool faStatusDisp();
+void logAdd(char type, const String& msg);
 
 #include "telnet.h"
 #include "weblog.h"
@@ -248,26 +229,15 @@ void attachPanelInterrupt();
 #include "modesched.h"
 #include "spaclock.h"
 
-byte nibble(char c);
-void hexCharacterStringToBytes(byte* byteArray, const char* hexString);
-void handleMessage(size_t len, uint8_t buf[]);
-String HexString2TimeString(String hexstring);
-String HexString2ASCIIString(String hexstring);
-void notePanelMsg(String hex);
-String cleanAscii(String hex);
+void handleMessage(size_t len, const uint8_t* buf);
+void handleApiInit();
+void notePanelMsg(const char* clean);
 void sendCommand();
 void sniffRead();
 void notePanelButton(const uint8_t* p, const char* where);
 
 void clearRXbuffer(void) {
-        // clear the rx buffer
-    #if defined(ESP32) || defined(RSC3)
     uart_flush(tubUART);
-    #else
-    // not tested but according to the code flush clears the buffer
-    // https://github.com/plerup/espsoftwareserial/blob/main/src/SoftwareSerial.cpp#L434
-    tub.flush();
-    #endif
 }
 
 // Triggered when pin5 falling - ie our panel is selected
@@ -303,7 +273,6 @@ void attachPanelInterrupt() {
 
 void setModeIdx(int m) {
     modeIdx = m;
-    tubMode.setState(m);
 }
 
 String cmdName(const String& hex) {
@@ -322,20 +291,41 @@ String cmdName(const String& hex) {
     return "code inconnu";
 }
 
+// Queue one button press. The code is checked here (18 hex characters, "fb06…"): a bad code can no longer
+// reach the bus or overflow the 9-byte send buffer.
+bool queueKey(const String& hex) {
+    uint8_t f[GL_FB_LEN];
+    if (!glParseKey(hex.c_str(), f)) {
+        logAdd('E', "Code de touche invalide, ignoré : '" + hex.substring(0, 40) + "'");
+        return false;
+    }
+    if (!sendBuffer.enqueue(f)) {
+        logAdd('E', "File de commandes pleine, " + cmdName(hex) + " ignorée");
+        return false;
+    }
+    return true;
+}
+
+// Hex text of the first queued command ("" if none)
+String headHex() {
+    const uint8_t* f = sendBuffer.head();
+    if (!f) return "";
+    char h[GL_FB_LEN * 2 + 1];
+    glHex(f, 0, GL_FB_LEN, h);
+    return String(h);
+}
+
 // Remove the first queued command (sent and accepted, or given up)
 void dropHead() {
-    if (!sendBuffer.isEmpty()) sendBuffer.dequeue();
+    sendBuffer.dequeue();
     commandPending = false;
     headSince = 0;
     headTries = 0;
 }
 
 int queueClear() {
-    int n = 0;
-    while (!sendBuffer.isEmpty()) {
-        sendBuffer.dequeue();
-        n++;
-    }
+    int n = sendBuffer.itemCount();
+    sendBuffer.clear();
     commandPending = false;
     headSince = 0;
     headTries = 0;
@@ -365,6 +355,39 @@ String resetReasonText(esp_reset_reason_t r) {
     }
 }
 
+// Minutes left to reach the set point while heating (0 otherwise)
+int timeToTempMin() {
+    if (heaterState && tubTargetTemp > 0 && tubTemp > 0 && tubTemp < tubTargetTemp) {
+        return (int)((tubTargetTemp - tubTemp) * MINUTES_PER_DEGC);
+    }
+    return 0;
+}
+
+// Hex text of bytes [from, to) of the last FA frame
+String faHexStr(int from, int to) {
+    char h[GL_FA_LEN * 2 + 1];
+    glHex(faBuf, from, to, h);
+    return String(h);
+}
+
+// Printable display text of the last FA frame
+String faDispText() {
+    GlStatus s;
+    if (!glDecodeFA(faBuf, GL_FA_LEN, s)) return "";
+    char c[5];
+    glCleanDisp(s.disp, c);
+    return String(c);
+}
+
+// The display shows the water temperature (or "----"): the panel is in its normal state
+bool faStatusDisp() {
+    for (int i = 2; i < 6; i++) {
+        if (faBuf[i] == 0) return false;
+    }
+    char c = (char)faBuf[5];
+    return c == 'C' || c == 'F' || c == '-';
+}
+
 // Button frames look like fb 06 aa bb cc 00 XX ~XX crc. XX = 0 is "no button".
 String snLast = "";
 unsigned long snLastMs = 0;
@@ -372,14 +395,10 @@ uint32_t snSeq = 0;           // one more for each new button press seen (key le
 String snWhere = "";
 unsigned long snAt = 0;
 void notePanelButton(const uint8_t* p, const char* where) {
-    if (p[0] != 0xFB || p[1] != 0x06) return;
-    if ((uint8_t)(p[6] + p[7]) != 0xFF) return;
-    if (p[6] == 0) return;
-    String h = "";
-    for (int i = 0; i < 9; i++) {
-        if (p[i] < 0x10) h += '0';
-        h += String(p[i], HEX);
-    }
+    if (!glIsButtonFrame(p, GL_FB_LEN)) return;
+    char hx[GL_FB_LEN * 2 + 1];
+    glHex(p, 0, GL_FB_LEN, hx);
+    String h(hx);
     // a held button repeats the same frame many times; log it once
     if (h == snLast && millis() - snLastMs < 1500) {
         snLastMs = millis();
@@ -402,7 +421,7 @@ void handleApiLearn() {
 }
 
 // While another panel has its turn on the bus, scan the bytes for its button frames
-uint8_t snBuf[9];
+uint8_t snBuf[GL_FB_LEN];
 uint8_t snLen = 0;
 void sniffRead() {
     int guard = 64;
@@ -417,7 +436,7 @@ void sniffRead() {
             snLen = (b == 0xFB) ? 1 : 0;
             continue;
         }
-        if (snLen == 9) {
+        if (snLen == GL_FB_LEN) {
             snLen = 0;
             notePanelButton(snBuf, "bus");
         }
@@ -432,7 +451,7 @@ void watchdogTick() {
         if (headSince == 0) {
             headSince = now;
         } else if (now - headSince > CMD_TIMEOUT_MS) {
-            String h = sendBuffer.getHead();
+            String h = headHex();
             String why = headTries == 0 ? " (notre tour n'est pas venu, vérifiez le signal de sélection, circuit 2)" : " (le spa n'a pas répondu)";
             int n = queueClear();
             logAdd('E', "Pas de réponse à " + cmdName(h) + " " + h + " après " + String(headTries) + " envois" + why +
@@ -489,6 +508,14 @@ void watchdogTick() {
         }
     }
 
+    // Memory, every 6 hours (and 10 minutes after boot): shows a slow leak or fragmentation over days
+    static unsigned long memAt = 0;
+    if ((memAt == 0 && now > 600000UL) || (memAt && now - memAt >= 6UL * 3600UL * 1000UL)) {
+        memAt = now;
+        logAdd('S', "Mémoire libre " + String(ESP.getFreeHeap() / 1024) + " Ko, minimum depuis le démarrage " +
+                        String(ESP.getMinFreeHeap() / 1024) + " Ko, plus grand bloc " + String(ESP.getMaxAllocHeap() / 1024) + " Ko");
+    }
+
     // Serial noise summary, once a minute
     static unsigned long noiseCheck = 0;
     if (now - noiseCheck >= 60000) {
@@ -502,14 +529,13 @@ void watchdogTick() {
     }
 }
 
-void sendCommand(String command, int count) {
-    Serial.printf("Sending %s - %u times\n", command.c_str(), count);
+void sendCommand(const String& command, int count) {
     for (int i = 0; i < count; i++) {
-        sendBuffer.enqueue(command.c_str());
+        if (!queueKey(command)) break;
     }
 }
 
-void setOption(int currentIndex, int targetIndex, int options, String command) {
+void setOption(int currentIndex, int targetIndex, int options, const String& command) {
     if (targetIndex > currentIndex) {
         sendCommand(command, (targetIndex - currentIndex));
     } else if (currentIndex != targetIndex) {
@@ -518,86 +544,22 @@ void setOption(int currentIndex, int targetIndex, int options, String command) {
     }
 }
 
-void onSwitchStateChanged(bool state, HASwitch* sender) {
-    Serial.printf("Switch %s changed - ", sender->getName());
-    if (state != lightState) {
-        Serial.println("Toggle");
-        sendBuffer.enqueue(COMMAND_LIGHT);
-    } else {
-        Serial.println("No change needed");
-    }
-}
-
-void onPumpSwitchStateChanged(int8_t index, HASelect* sender) {
-    Serial.printf("onPumpSwitchStateChanged %s %u\n", sender->getName(), index);
-    int currentIndex = sender->getCurrentState();
-    String command = COMMAND_JET1;
-    int options = PUMP1_STATE_HIGH + 1;
-    // getName() returns a C string, so compare contents (the original compared pointers)
-    if (strcmp(sender->getName(), "Pump2") == 0) {
-        command = COMMAND_JET2;
-        options = PUMP2_STATE_HIGH + 1;
-    }
-    else if (strcmp(sender->getName(), "Aux") == 0) {
-        command = COMMAND_AUX;
-        options = AUX_STATE_HIGH + 1;
-    }
-    setOption(currentIndex, index, options, command);
-}
-
-void onModeSwitchStateChanged(int8_t index, HASelect* sender) {
-    Serial.printf("Mode Switch changed - %u\n", index);
-    int currentIndex = modeIdx;
-    if (currentIndex < 0) return;  // unknown: can't count the presses
-    int options = 3;
-    sendBuffer.enqueue(COMMAND_CHANGE_MODE);
-    setOption(currentIndex, index, options, COMMAND_DOWN);
-    sendBuffer.enqueue(COMMAND_CHANGE_MODE);
-}
-
-void onButtonPress(HAButton* sender) {
-    String name = sender->getName();
-    Serial.printf("Button press - %s\n", name);
-    if (name == "Up") {
-        sendBuffer.enqueue(COMMAND_UP);
-    } else if (name == "Down") {
-        sendBuffer.enqueue(COMMAND_DOWN);
-    } else if (name == "Mode") {
-        sendBuffer.enqueue(COMMAND_CHANGE_MODE);
-    } else if (name == "Time") {
-        sendBuffer.enqueue(COMMAND_TIME);
-    } else {
-        Serial.printf("Unknown button %s\n", name);
-    }
-}
-
 // Returns false when the current target is not known yet. In that case one "up" press is queued:
 // it only opens the set-temperature menu on the controller, which then reports the current target.
 bool setTargetTemperature(float temperatureFloat) {
-    Serial.print("Set target temperature: ");
-    Serial.println(temperatureFloat);
-
     if (tubTargetTemp < 0) {
-        Serial.println("ERROR: can't adjust target as current value not known");
-        sendBuffer.enqueue(
-            COMMAND_UP);  // Enter set temp mode - won't change, but should allow us to capture the set target value
+        queueKey(COMMAND_UP);  // Enter set temp mode - won't change, but should allow us to capture the set target value
         return false;
     }
 
-    int target = temperatureFloat * 2;  // 0.5 inc so double
-    int current = tubTargetTemp * 2;
-    sendBuffer.enqueue(COMMAND_UP);  // Enter set temp mode
+    int target = lround(temperatureFloat * 2);  // 0.5 inc so double
+    int current = lround(tubTargetTemp * 2);
+    queueKey(COMMAND_UP);  // Enter set temp mode
 
-    if (temperatureFloat > tubTargetTemp) {
-        for (int i = 0; i < (target - current); i++) {
-            Serial.println("Raise the temp");
-            sendBuffer.enqueue(COMMAND_UP);
-        }
-    } else {
-        for (int i = 0; i < (current - target); i++) {
-            Serial.println("Lower the temp");
-            sendBuffer.enqueue(COMMAND_DOWN);
-        }
+    if (target > current) {
+        sendCommand(COMMAND_UP, target - current);
+    } else if (current > target) {
+        sendCommand(COMMAND_DOWN, current - target);
     }
 
     // Don't report the new target back here - better to show what the control unit reports
@@ -605,221 +567,207 @@ bool setTargetTemperature(float temperatureFloat) {
     return true;
 }
 
-void onTargetTemperatureCommand(HANumeric temperature, HAHVAC* sender) {
-    setTargetTemperature(temperature.toFloat());
+// ---------------------------------------------------------------------------
+// Home Assistant (MQTT)
+//
+// The MQTT library is not thread-safe and runs in its own task (a TLS connection can block for seconds,
+// which the bus loop cannot afford). So the MQTT task is the only one that touches the Home Assistant
+// objects:
+//  - state: the loop copies what HA shows into haSnap (under a spinlock, no allocation), the MQTT task
+//    publishes it (the library only sends what changed);
+//  - commands: the HA callbacks run in the MQTT task and only post a HaCmd; the loop runs it with the same
+//    checks as the web page (busy key sequence, Standby, queue full, panel not detected…).
+// ---------------------------------------------------------------------------
+
+struct HaSnap {
+    float temp;
+    float target;
+    float power;
+    int ttt;
+    int cmdTime;
+    uint32_t uptime;
+    int8_t pump1, pump2, mode;
+    uint8_t queue;
+    bool heater, light;
+    char state[40];
+    char time[8];
+    char raw[28];
+    char raw2[25];
+    char raw3[11];
+    char fb[19];
+};
+HaSnap haSnap;
+portMUX_TYPE haMux = portMUX_INITIALIZER_UNLOCKED;
+
+enum HaCmdKind : uint8_t { HA_LIGHT, HA_PUMP1, HA_PUMP2, HA_AUX, HA_MODE, HA_KEY_UP, HA_KEY_DOWN, HA_KEY_MODE, HA_KEY_TIME, HA_TARGET };
+struct HaCmd {
+    HaCmdKind kind;
+    int8_t idx;     // option / mode / switch state
+    int8_t cur;     // current option, for the aux select (its state is not read from the bus)
+    float val;      // target temperature
+};
+QueueHandle_t haCmdQ = NULL;
+
+void haPost(HaCmdKind k, int8_t idx, int8_t cur, float val) {
+    HaCmd c = {k, idx, cur, val};
+    if (haCmdQ) xQueueSend(haCmdQ, &c, 0);
 }
 
-void setPixel(uint8_t color) {
-#ifdef RSC3X
-    switch(color) {
-        case 0:
-            pixels.setPixelColor(0, pixels.Color(255,0,0));
-            break;
-        case 1:
-            pixels.setPixelColor(0, pixels.Color(0,255,0));
-            break;
-        case 2:
-            pixels.setPixelColor(0, pixels.Color(0,0,255));
-            break;
-        case 3:
-            pixels.setPixelColor(0, pixels.Color(255,255,0));
-            break;
-        case 4:
-            pixels.setPixelColor(0, pixels.Color(255,0,255));
-            break;
-    }     
-    pixels.show();
-#endif
+// HA callbacks (MQTT task)
+void onSwitchStateChanged(bool st, HASwitch* sender) { haPost(HA_LIGHT, st ? 1 : 0, 0, 0); }
+void onPumpSwitchStateChanged(int8_t index, HASelect* sender) {
+    if (sender == &pump2) haPost(HA_PUMP2, index, 0, 0);
+    else if (sender == &aux) haPost(HA_AUX, index, sender->getCurrentState(), 0);
+    else haPost(HA_PUMP1, index, 0, 0);
+}
+void onModeSwitchStateChanged(int8_t index, HASelect* sender) { haPost(HA_MODE, index, 0, 0); }
+void onButtonPress(HAButton* sender) {
+    if (sender == &btnUp) haPost(HA_KEY_UP, 0, 0, 0);
+    else if (sender == &btnDown) haPost(HA_KEY_DOWN, 0, 0, 0);
+    else if (sender == &btnMode) haPost(HA_KEY_MODE, 0, 0, 0);
+    else if (sender == &btnTime) haPost(HA_KEY_TIME, 0, 0, 0);
+}
+void onTargetTemperatureCommand(HANumeric temperature, HAHVAC* sender) { haPost(HA_TARGET, 0, 0, temperature.toFloat()); }
+
+// Run the Home Assistant commands (loop task)
+void haCmdTick() {
+    if (!haCmdQ) return;
+    HaCmd c;
+    while (xQueueReceive(haCmdQ, &c, 0) == pdTRUE) {
+        String r = "";
+        String what;
+        switch (c.kind) {
+            case HA_MODE:
+                what = "mode " + String(c.idx);
+                r = requestModeV(c.idx, "Home Assistant");
+                if (r == "ok" || r == "no change") r = "";
+                break;
+            case HA_TARGET:
+                what = "consigne " + String(c.val, 1);
+                r = requestTarget(c.val, "Home Assistant");
+                if (r == "ok") r = "";
+                break;
+            default: {
+                r = cmdGuard();
+                if (r.length()) {
+                    what = "commande";
+                    break;
+                }
+                if (c.kind == HA_LIGHT) {
+                    what = "éclairage";
+                    if ((c.idx != 0) != lightState) queueKey(COMMAND_LIGHT);
+                } else if (c.kind == HA_PUMP1) {
+                    what = "pompe 1";
+                    setOption(pump1State, c.idx, PUMP1_STATE_HIGH + 1, COMMAND_JET1);
+                } else if (c.kind == HA_PUMP2) {
+                    what = "pompe 2";
+                    setOption(pump2State, c.idx, PUMP2_STATE_HIGH + 1, COMMAND_JET2);
+                } else if (c.kind == HA_AUX) {
+                    what = "blower";
+                    setOption(c.cur < 0 ? 0 : c.cur, c.idx, AUX_STATE_HIGH + 1, COMMAND_AUX);
+                } else if (c.kind == HA_KEY_UP) {
+                    what = "Warm";
+                    queueKey(COMMAND_UP);
+                } else if (c.kind == HA_KEY_DOWN) {
+                    what = "Cool";
+                    queueKey(COMMAND_DOWN);
+                } else if (c.kind == HA_KEY_MODE) {
+                    what = "Mode";
+                    queueKey(COMMAND_CHANGE_MODE);
+                } else if (c.kind == HA_KEY_TIME) {
+                    what = "Time";
+                    queueKey(COMMAND_TIME);
+                }
+            }
+        }
+        if (r.length()) logAdd('W', "Home Assistant : " + what + " refusé (" + r + ")");
+        else logAdd('W', "Home Assistant : " + what);
+    }
 }
 
-void MQTTUpdate(void *pvParameters) {
+// Copy what Home Assistant shows (loop task)
+void haSnapshot() {
+    static unsigned long at = 0;
+    if (!mqttEnabled || millis() - at < 200) return;
+    at = millis();
+    HaSnap s;
+    s.temp = tubTemp;
+    s.target = tubTargetTemp;
+    s.power = tubpowerCalc;
+    s.ttt = timeToTempMin();
+    s.cmdTime = cmdTimeUs;
+    s.uptime = lastUptime;
+    s.pump1 = pump1State;
+    s.pump2 = pump2State;
+    s.mode = modeIdx;
+    s.queue = sendBuffer.itemCount();
+    s.heater = heaterState;
+    s.light = lightState;
+    strlcpy(s.state, state.c_str(), sizeof(s.state));
+    strlcpy(s.time, timeString.c_str(), sizeof(s.time));
+    strlcpy(s.raw, haRaw, sizeof(s.raw));
+    strlcpy(s.raw2, haRaw2, sizeof(s.raw2));
+    strlcpy(s.raw3, haRaw3, sizeof(s.raw3));
+    strlcpy(s.fb, haFb, sizeof(s.fb));
+    portENTER_CRITICAL(&haMux);
+    haSnap = s;
+    portEXIT_CRITICAL(&haMux);
+}
+
+// Text sensors: the library sends them every time, so only send what changed (and retry until sent)
+void haText(HASensor& sensor, char* last, size_t lastSize, const char* value) {
+    if (!value[0] || strcmp(last, value) == 0) return;
+    if (sensor.setValue(value)) strlcpy(last, value, lastSize);
+}
+
+// Publish the snapshot (MQTT task)
+void haSync() {
+    HaSnap s;
+    portENTER_CRITICAL(&haMux);
+    s = haSnap;
+    portEXIT_CRITICAL(&haMux);
+    static char lState[40] = "", lTime[8] = "", lRaw[28] = "", lRaw2[25] = "", lRaw3[11] = "", lFb[19] = "";
+    if (!mqtt.isConnected()) {
+        // after a reconnection, send the text sensors again
+        lState[0] = lTime[0] = lRaw[0] = lRaw2[0] = lRaw3[0] = lFb[0] = 0;
+        return;
+    }
+    if (s.temp > 0) {
+        temp.setValue(s.temp);
+        hvac.setCurrentTemperature(s.temp);
+    }
+    if (s.target > 0) {
+        targetTemp.setValue(s.target);
+        if (s.queue == 0) hvac.setTargetTemperature(s.target);  // not while we are changing it
+    }
+    timeToTemp.setValue((float)s.ttt);
+    tubpower.setValue(s.power);
+    uptime.setValue(s.uptime);
+    commandQueueSize.setValue(s.queue);
+    timeSinceMsgStartSensor.setValue(s.cmdTime);
+    pump1.setState(s.pump1);
+    pump2.setState(s.pump2);
+    heater.setState(s.heater);
+    light.setState(s.light);
+    if (s.mode >= 0) tubMode.setState(s.mode);
+    hvac.setMode(s.heater ? HAHVAC::HeatMode : (s.mode == MODE_IDX_STD ? HAHVAC::AutoMode : HAHVAC::OffMode));
+    haText(currentState, lState, sizeof(lState), s.state);
+    haText(haTime, lTime, sizeof(lTime), s.time);
+    haText(rawData, lRaw, sizeof(lRaw), s.raw);
+    haText(rawData2, lRaw2, sizeof(lRaw2), s.raw2);
+    haText(rawData3, lRaw3, sizeof(lRaw3), s.raw3);
+    haText(fbData, lFb, sizeof(lFb), s.fb);
+}
+
+void MQTTUpdate(void* pvParameters) {
     for (;;) {
         mqtt.loop();
+        haSync();
         delay(100);
     }
 }
 
-
-boolean isConnected = false;
-TaskHandle_t MQTTUpdateTask;
-void setup() {
-    Serial.begin(115200);
-    delay(1000);
-
-#ifdef RSC3X
-    pixels.begin();
-    pixels.setBrightness(255);
-    setPixel(STATUS_BOOT);
-#else    
-    pinMode(LED_BUILTIN, OUTPUT);
-    digitalWrite(LED_BUILTIN, HIGH);
-#endif
-
-    // Load optional MQTT settings saved by the setup page
-    prefs.begin("jacuzzi", false);
-
-    // Restart bookkeeping: count restarts and remember why the last one happened
-    bootCount = prefs.getUInt("boots", 0) + 1;
-    prefs.putUInt("boots", bootCount);
-    String why = prefs.getString("rstWhy", "");
-    if (why.length() > 0) prefs.remove("rstWhy");
-    esp_reset_reason_t rr = esp_reset_reason();
-    bootReason = (rr == ESP_RST_SW && why.length() > 0) ? why : resetReasonText(rr);
-    logBegin(bootCount, rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT);
-    keysLoad();   // button codes changed from the page
-    schedLoad();  // heating mode schedule
-    clockLoad();  // spa clock setting
-    veilleLoad(); // set-point rule for the sleep mode
-    logAdd('S', "Démarrage n°" + String(bootCount) + ", cause : " + bootReason + ", firmware " FW_VERSION);
-    prefs.getString("mqttHost", "").toCharArray(mqttHost, sizeof(mqttHost));
-    prefs.getString("mqttPort", "1883").toCharArray(mqttPort, sizeof(mqttPort));
-    prefs.getString("mqttUser", "").toCharArray(mqttUser, sizeof(mqttUser));
-    prefs.getString("mqttPass", "").toCharArray(mqttPass, sizeof(mqttPass));
-
-    // WiFi: connect to the saved network, or open the "Jacuzzi-Setup" hotspot so the
-    // network can be chosen from a phone. No passwords in the source code.
-#ifdef ESP32
-    WiFi.setHostname(NET_NAME);   // must come before WiFi.mode() to be sent to the box
-#else
-    WiFi.hostname(NET_NAME);
-#endif
-    WiFi.mode(WIFI_STA);
-    WiFiManager wm;
-    wm.setHostname(NET_NAME);
-    WiFiManagerParameter pMqttHost("mqtt_host", "Serveur MQTT (facultatif, vide = désactivé)", mqttHost, sizeof(mqttHost) - 1);
-    WiFiManagerParameter pMqttPort("mqtt_port", "Port MQTT", mqttPort, sizeof(mqttPort) - 1);
-    WiFiManagerParameter pMqttUser("mqtt_user", "Utilisateur MQTT", mqttUser, sizeof(mqttUser) - 1);
-    WiFiManagerParameter pMqttPass("mqtt_pass", "Mot de passe MQTT", mqttPass, sizeof(mqttPass) - 1);
-    wm.addParameter(&pMqttHost);
-    wm.addParameter(&pMqttPort);
-    wm.addParameter(&pMqttUser);
-    wm.addParameter(&pMqttPass);
-    bool saveParams = false;
-    wm.setSaveParamsCallback([&saveParams]() { saveParams = true; });
-    wm.setSaveConfigCallback([&saveParams]() { saveParams = true; });
-    wm.setConfigPortalTimeout(SETUP_PORTAL_TIMEOUT);
-    wm.setTitle("Spa");
-
-    Serial.println("Connecting to WiFi (setup hotspot opens if needed)");
-    if (!wm.autoConnect(SETUP_AP_NAME)) {
-        Serial.print("\n\nWifi failed, reboot\n");
-        delay(1000);
-        ESP.restart();
-    }
-
-    if (saveParams) {
-        prefs.putString("mqttHost", pMqttHost.getValue());
-        prefs.putString("mqttPort", pMqttPort.getValue());
-        prefs.putString("mqttUser", pMqttUser.getValue());
-        prefs.putString("mqttPass", pMqttPass.getValue());
-        strlcpy(mqttHost, pMqttHost.getValue(), sizeof(mqttHost));
-        strlcpy(mqttPort, pMqttPort.getValue(), sizeof(mqttPort));
-        strlcpy(mqttUser, pMqttUser.getValue(), sizeof(mqttUser));
-        strlcpy(mqttPass, pMqttPass.getValue(), sizeof(mqttPass));
-    }
-    mqttEnabled = strlen(mqttHost) > 0;
-
-    logAdd('S', "Wi-Fi connecté, IP " + WiFi.localIP().toString() + ", nom réseau " NET_NAME ", MAC " + WiFi.macAddress());
-    clockBegin();
-    setPixel(STATUS_WIFI);
-
-    if (MDNS.begin(MDNS_NAME)) {
-        MDNS.addService("http", "tcp", 80);
-    }
-
-    pinMode(RTS_PIN_DEF, OUTPUT);
-    Serial.printf("Setting pin %u LOW\n", RTS_PIN_DEF);
-    digitalWrite(RTS_PIN_DEF, LOW);
-    pinMode(PIN_5_PIN_DEF, INPUT);
-#ifdef ESP32
-    Serial.printf("Setting serial port as pins %u, %u\n", RX_PIN, TX_PIN);
-    tub.begin(9600, SERIAL_8N1, RX_PIN, TX_PIN);
-    while (tub.available() > 0) {  // workarond for bug with hanging during Serial2.begin -
-                                   // https://github.com/espressif/arduino-esp32/issues/5443
-        Serial.read();
-    }
-    Serial.printf("Set serial port as pins %u, %u\n", RX_PIN,
-                  TX_PIN);  // added here to see if line about was where the hang was
-    tub.updateBaudRate(115200);
-#endif
-
-    xTaskCreatePinnedToCore(rxFlushLoop, "rxFlush", 2048, NULL, configMAX_PRIORITIES - 1, &rxFlushTask,
-                            xPortGetCoreID());
-    attachPanelInterrupt();
-
-    webota
-        .onStart([]() {
-            logAdd('S', "Mise à jour du firmware commencée");
-            detachInterrupt(digitalPinToInterrupt(PIN_5_PIN_DEF));
-        })
-        .onEnd([]() {
-            prefs.putString("rstWhy", "update firmware");
-            logAdd('S', "Mise à jour du firmware terminée, redémarrage");
-            logSaveFlash();
-            attachPanelInterrupt();
-        })
-        .onError([](ota_error_t error) {
-            Serial.printf("Error[%u]: ", error);
-            if (error == OTA_AUTH_ERROR) Serial.println("Auth Failed");
-            else if (error == OTA_BEGIN_ERROR) Serial.println("Begin Failed");
-            else if (error == OTA_CONNECT_ERROR) Serial.println("Connect Failed");
-            else if (error == OTA_RECEIVE_ERROR) Serial.println("Receive Failed");
-            else if (error == OTA_END_ERROR) Serial.println("End Failed");
-            attachPanelInterrupt();
-        });
-
-    webota.init(8080, "/update");
-
-    // start telnet server
-    server.begin();
-    server.setNoDelay(true);
-
-    // start web
-    webserver.on("/", handleRoot);
-    webserver.on("/raw", handleRawStatus);
-    webserver.on("/send", handleSend);
-    webserver.on("/api/status", handleApiStatus);
-    webserver.on("/api/cmd", handleApiCmd);
-    webserver.on("/api/target", handleApiTarget);
-    webserver.on("/api/mode", handleApiMode);
-    webserver.on("/api/wifireset", HTTP_POST, handleApiWifiReset);
-    webserver.on("/api/config", HTTP_GET, handleApiConfigGet);
-    webserver.on("/api/config", HTTP_POST, handleApiConfigPost);
-    webserver.on("/api/mqtt", HTTP_GET, handleApiMqttGet);
-    webserver.on("/api/mqtt", HTTP_POST, handleApiMqttPost);
-    webserver.on("/api/history", handleApiHistory);
-    webserver.on("/api/log", handleApiLog);
-    webserver.on("/api/time", HTTP_POST, handleApiTime);
-    webserver.on("/api/ota", HTTP_POST, handleApiOta);
-    webserver.on("/api/log/clear", HTTP_POST, handleApiLogClear);
-    webserver.on("/api/log/note", HTTP_POST, handleApiLogNote);
-    webserver.on("/api/log/sniff", HTTP_POST, handleApiSniff);
-    webserver.on("/api/learn", HTTP_GET, handleApiLearn);
-    webserver.on("/api/queue/clear", HTTP_POST, handleApiQueueClear);
-    webserver.on("/api/restart", HTTP_POST, handleApiRestart);
-    webserver.on("/api/sendhex", HTTP_POST, handleApiSendHex);
-    webserver.on("/api/spy", HTTP_GET, handleApiSpy);
-    webserver.on("/api/spy/mode", HTTP_POST, handleApiSpyMode);
-    webserver.on("/api/spy/clear", HTTP_POST, handleApiSpyClear);
-    webserver.on("/api/keys", HTTP_GET, handleApiKeysGet);
-    webserver.on("/api/keys", HTTP_POST, handleApiKeysPost);
-    webserver.on("/api/sched", HTTP_GET, handleApiSchedGet);
-    webserver.on("/api/sched", HTTP_POST, handleApiSchedPost);
-    webserver.on("/api/clock", HTTP_GET, handleApiClockGet);
-    webserver.on("/api/clock", HTTP_POST, handleApiClockPost);
-    webserver.on("/api/clock/sync", HTTP_POST, handleApiClockSync);
-    webserver.on("/api/clock/fread", HTTP_POST, handleApiFilterRead);
-    webserver.on("/api/veille", HTTP_GET, handleApiVeilleGet);
-    webserver.on("/api/veille", HTTP_POST, handleApiVeillePost);
-    webserver.on("/manifest.webmanifest", handleManifest);
-    webserver.on("/icon-180.png", handleIcon180);
-    webserver.on("/icon-192.png", handleIcon192);
-    webserver.on("/icon-512.png", handleIcon512);
-    webserver.begin();
-    webSocket.begin();
-    webSocket.onEvent(webSocketEvent);
-
-    // Home Assistant
+void setupHomeAssistant() {
     device.setName("Hottub");
     device.setSoftwareVersion(FW_VERSION);
     device.setManufacturer("Balboa");
@@ -873,7 +821,6 @@ void setup() {
     aux.setIcon("mdi:chart-bubble");
     aux.onCommand(onPumpSwitchStateChanged);
 
-
     heater.setName("Heater");
     heater.setIcon("mdi:radiator");
     light.setName("Light");
@@ -918,72 +865,220 @@ void setup() {
     hvac.setMaxTemp(40);
     hvac.setTempStep(0.5);
 
-    if (mqttEnabled) {
-        uint16_t port = atoi(mqttPort);
-        if (port == 0) port = 1883;
-#ifdef ESP32
-        mqttTlsOn = (port == MQTT_TLS_PORT);
-        if (mqttTlsOn) {
-            // Encrypted link, server certificate not checked (same as the online update)
-            mqttTls.setInsecure();
-            mqttTls.setHandshakeTimeout(15);
-            mqttNet.use(&mqttTls);
-        } else {
-            mqttNet.use(&mqttPlain);
-        }
-#else
+    uint16_t port = atoi(mqttPort);
+    if (port == 0) port = 1883;
+    mqttTlsOn = (port == MQTT_TLS_PORT);
+    if (mqttTlsOn) {
+        // Encrypted link, server certificate not checked (same as the online update)
+        mqttTls.setInsecure();
+        mqttTls.setHandshakeTimeout(15);
+        mqttNet.use(&mqttTls);
+    } else {
         mqttNet.use(&mqttPlain);
-#endif
-        Serial.printf("MQTT enabled, broker %s:%u%s\n", mqttHost, port, mqttTlsOn ? " (TLS)" : "");
-        logAdd('S', String("MQTT : serveur ") + mqttHost + ":" + String(port) + (mqttTlsOn ? " (connexion chiffrée)" : ""));
-        if (strlen(mqttUser) > 0) {
-            mqtt.begin(mqttHost, port, mqttUser, mqttPass);
-        } else {
-            mqtt.begin(mqttHost, port);
-        }
-        // TLS handshake needs a bigger stack
-        xTaskCreatePinnedToCore(MQTTUpdate, "MQTTUpdate", mqttTlsOn ? 16384 : 10000, NULL, 1, &MQTTUpdateTask, 1);
+    }
+    Serial.printf("MQTT enabled, broker %s:%u%s\n", mqttHost, port, mqttTlsOn ? " (TLS)" : "");
+    logAdd('S', String("MQTT : serveur ") + mqttHost + ":" + String(port) + (mqttTlsOn ? " (connexion chiffrée)" : ""));
+    if (strlen(mqttUser) > 0) {
+        mqtt.begin(mqttHost, port, mqttUser, mqttPass);
+    } else {
+        mqtt.begin(mqttHost, port);
+    }
+    haCmdQ = xQueueCreate(16, sizeof(HaCmd));
+    memset(&haSnap, 0, sizeof(haSnap));
+    haSnap.temp = -1;
+    haSnap.target = -1;
+    haSnap.mode = -1;
+    // TLS handshake needs a bigger stack
+    xTaskCreatePinnedToCore(MQTTUpdate, "MQTTUpdate", mqttTlsOn ? 16384 : 10000, NULL, 1, NULL, 1);
+}
+
+void setup() {
+    Serial.begin(115200);
+    delay(1000);
+
+    pinMode(LED_BUILTIN, OUTPUT);
+    digitalWrite(LED_BUILTIN, HIGH);
+
+    // Load optional MQTT settings saved by the setup page
+    prefs.begin("jacuzzi", false);
+
+    // Restart bookkeeping: count restarts and remember why the last one happened
+    bootCount = prefs.getUInt("boots", 0) + 1;
+    prefs.putUInt("boots", bootCount);
+    String why = prefs.getString("rstWhy", "");
+    if (why.length() > 0) prefs.remove("rstWhy");
+    esp_reset_reason_t rr = esp_reset_reason();
+    bootReason = (rr == ESP_RST_SW && why.length() > 0) ? why : resetReasonText(rr);
+    logBegin(bootCount, rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT);
+    keysLoad();   // button codes changed from the page
+    schedLoad();  // heating mode schedule
+    clockLoad();  // spa clock setting
+    veilleLoad(); // set-point rule for the sleep mode
+    logAdd('S', "Démarrage n°" + String(bootCount) + ", cause : " + bootReason + ", firmware " FW_VERSION);
+    prefs.getString("mqttHost", "").toCharArray(mqttHost, sizeof(mqttHost));
+    prefs.getString("mqttPort", "1883").toCharArray(mqttPort, sizeof(mqttPort));
+    prefs.getString("mqttUser", "").toCharArray(mqttUser, sizeof(mqttUser));
+    prefs.getString("mqttPass", "").toCharArray(mqttPass, sizeof(mqttPass));
+
+    // WiFi: connect to the saved network, or open the "Jacuzzi-Setup" hotspot so the
+    // network can be chosen from a phone. No passwords in the source code.
+    WiFi.setHostname(NET_NAME);   // must come before WiFi.mode() to be sent to the box
+    WiFi.mode(WIFI_STA);
+    WiFiManager wm;
+    wm.setHostname(NET_NAME);
+    WiFiManagerParameter pMqttHost("mqtt_host", "Serveur MQTT (facultatif, vide = désactivé)", mqttHost, sizeof(mqttHost) - 1);
+    WiFiManagerParameter pMqttPort("mqtt_port", "Port MQTT", mqttPort, sizeof(mqttPort) - 1);
+    WiFiManagerParameter pMqttUser("mqtt_user", "Utilisateur MQTT", mqttUser, sizeof(mqttUser) - 1);
+    WiFiManagerParameter pMqttPass("mqtt_pass", "Mot de passe MQTT", mqttPass, sizeof(mqttPass) - 1);
+    wm.addParameter(&pMqttHost);
+    wm.addParameter(&pMqttPort);
+    wm.addParameter(&pMqttUser);
+    wm.addParameter(&pMqttPass);
+    bool saveParams = false;
+    wm.setSaveParamsCallback([&saveParams]() { saveParams = true; });
+    wm.setSaveConfigCallback([&saveParams]() { saveParams = true; });
+    wm.setConfigPortalTimeout(SETUP_PORTAL_TIMEOUT);
+    wm.setTitle("Spa");
+
+    Serial.println("Connecting to WiFi (setup hotspot opens if needed)");
+    if (!wm.autoConnect(SETUP_AP_NAME)) {
+        Serial.print("\n\nWifi failed, reboot\n");
+        delay(1000);
+        ESP.restart();
+    }
+
+    if (saveParams) {
+        prefs.putString("mqttHost", pMqttHost.getValue());
+        prefs.putString("mqttPort", pMqttPort.getValue());
+        prefs.putString("mqttUser", pMqttUser.getValue());
+        prefs.putString("mqttPass", pMqttPass.getValue());
+        strlcpy(mqttHost, pMqttHost.getValue(), sizeof(mqttHost));
+        strlcpy(mqttPort, pMqttPort.getValue(), sizeof(mqttPort));
+        strlcpy(mqttUser, pMqttUser.getValue(), sizeof(mqttUser));
+        strlcpy(mqttPass, pMqttPass.getValue(), sizeof(mqttPass));
+    }
+    mqttEnabled = strlen(mqttHost) > 0;
+
+    logAdd('S', "Wi-Fi connecté, IP " + WiFi.localIP().toString() + ", nom réseau " NET_NAME ", MAC " + WiFi.macAddress());
+    clockBegin();
+
+    if (MDNS.begin(MDNS_NAME)) {
+        MDNS.addService("http", "tcp", 80);
+    }
+
+    pinMode(RTS_PIN_DEF, OUTPUT);
+    digitalWrite(RTS_PIN_DEF, LOW);
+    pinMode(PIN_5_PIN_DEF, INPUT);
+    tub.begin(9600, SERIAL_8N1, RX_PIN, TX_PIN);
+    while (tub.available() > 0) {  // workaround for a hang during Serial2.begin -
+                                   // https://github.com/espressif/arduino-esp32/issues/5443
+        tub.read();
+    }
+    tub.updateBaudRate(115200);
+
+    xTaskCreatePinnedToCore(rxFlushLoop, "rxFlush", 2048, NULL, configMAX_PRIORITIES - 1, &rxFlushTask,
+                            xPortGetCoreID());
+    attachPanelInterrupt();
+
+    webota
+        .onStart([]() {
+            logAdd('S', "Mise à jour du firmware commencée");
+            detachInterrupt(digitalPinToInterrupt(PIN_5_PIN_DEF));
+        })
+        .onEnd([]() {
+            prefs.putString("rstWhy", "update firmware");
+            logAdd('S', "Mise à jour du firmware terminée, redémarrage");
+            logSaveFlash();
+            attachPanelInterrupt();
+        })
+        .onError([](ota_error_t error) {
+            Serial.printf("OTA error %u\n", error);
+            attachPanelInterrupt();
+        });
+
+    webota.init(8080, "/update");
+
+    // start telnet server
+    server.begin();
+    server.setNoDelay(true);
+
+    // start web
+    const char* collect[] = {"If-None-Match"};
+    webserver.collectHeaders(collect, 1);
+    webserver.on("/", handleRoot);
+    webserver.on("/raw", handleRawStatus);
+    webserver.on("/send", handleSend);
+    webserver.on("/api/status", handleApiStatus);
+    webserver.on("/api/mem", HTTP_GET, handleApiMem);
+    webserver.on("/api/info", HTTP_GET, handleApiInfo);
+    webserver.on("/api/init", HTTP_GET, handleApiInit);
+    webserver.on("/api/cmd", handleApiCmd);
+    webserver.on("/api/target", handleApiTarget);
+    webserver.on("/api/mode", handleApiMode);
+    webserver.on("/api/wifireset", HTTP_POST, handleApiWifiReset);
+    webserver.on("/api/config", HTTP_GET, handleApiConfigGet);
+    webserver.on("/api/config", HTTP_POST, handleApiConfigPost);
+    webserver.on("/api/mqtt", HTTP_GET, handleApiMqttGet);
+    webserver.on("/api/mqtt", HTTP_POST, handleApiMqttPost);
+    webserver.on("/api/history", handleApiHistory);
+    webserver.on("/api/log", handleApiLog);
+    webserver.on("/api/time", HTTP_POST, handleApiTime);
+    webserver.on("/api/ota", HTTP_POST, handleApiOta);
+    webserver.on("/api/log/clear", HTTP_POST, handleApiLogClear);
+    webserver.on("/api/log/note", HTTP_POST, handleApiLogNote);
+    webserver.on("/api/log/sniff", HTTP_POST, handleApiSniff);
+    webserver.on("/api/learn", HTTP_GET, handleApiLearn);
+    webserver.on("/api/queue/clear", HTTP_POST, handleApiQueueClear);
+    webserver.on("/api/restart", HTTP_POST, handleApiRestart);
+    webserver.on("/api/sendhex", HTTP_POST, handleApiSendHex);
+    webserver.on("/api/spy", HTTP_GET, handleApiSpy);
+    webserver.on("/api/spy/mode", HTTP_POST, handleApiSpyMode);
+    webserver.on("/api/spy/clear", HTTP_POST, handleApiSpyClear);
+    webserver.on("/api/keys", HTTP_GET, handleApiKeysGet);
+    webserver.on("/api/keys", HTTP_POST, handleApiKeysPost);
+    webserver.on("/api/sched", HTTP_GET, handleApiSchedGet);
+    webserver.on("/api/sched", HTTP_POST, handleApiSchedPost);
+    webserver.on("/api/clock", HTTP_GET, handleApiClockGet);
+    webserver.on("/api/clock", HTTP_POST, handleApiClockPost);
+    webserver.on("/api/clock/sync", HTTP_POST, handleApiClockSync);
+    webserver.on("/api/clock/fread", HTTP_POST, handleApiFilterRead);
+    webserver.on("/api/veille", HTTP_GET, handleApiVeilleGet);
+    webserver.on("/api/veille", HTTP_POST, handleApiVeillePost);
+    webserver.on("/manifest.webmanifest", handleManifest);
+    webserver.on("/icon-180.png", handleIcon180);
+    webserver.on("/icon-192.png", handleIcon192);
+    webserver.on("/icon-512.png", handleIcon512);
+    webserver.begin();
+    webSocket.begin();
+    webSocket.onEvent(webSocketEvent);
+
+    if (mqttEnabled) {
+        setupHomeAssistant();
     } else {
         Serial.println("MQTT disabled (no broker configured)");
     }
 
-#ifdef ESP32
-    Serial.println("Configuring WDT...");
     esp_task_wdt_init(WDT_TIMEOUT, true);  // enable panic so ESP32 restarts
     esp_task_wdt_add(NULL);                // add current thread to WDT watch
-#endif
     lastWebServe = millis();
     Serial.println("End of setup");
     digitalWrite(LED_BUILTIN, LOW);
 }
-
 
 /*
  * waitforGLBytes checks the first byte in the serial buffer
  * since we've cleared the serial buffer when pin5 went low
  * there will only be data meant for our panel in the buffer.
  * Depending on the message type, wait for the expected number
- * of bytes to be available with a timeout of 2ms
+ * of bytes to be available with a timeout of 2.5 ms
  * returns number of bytes to read
  */
 int waitforGLBytes() {
-    int msgLength = 0;
-    setPixel(STATUS_OK);
-    // define message length from starting Byte
-    switch (tub.peek()) {
-        case 0xFA:
-            msgLength = 23;
-            break;
-        case 0xAE:
-            msgLength = 16;
-            break;
-        case 0xFB:
-            msgLength = 9;
-            break;
-        default:
-            tub.read();
-            badStartBytes++;
-            return 0;
+    int msgLength = glFrameLen(tub.peek());
+    if (msgLength == 0) {
+        tub.read();
+        badStartBytes++;
+        return 0;
     }
     // we'll wait here for up to 2.5ms until the expected number of bytes are available
     unsigned long startTime = micros();
@@ -995,50 +1090,52 @@ int waitforGLBytes() {
     }
     return msgLength;
 }
+
 void readSerial(bool panelSelect) {
     // is data available and we are selected
     if ((panelSelect == LOW) && (tub.available() > 0)) {
         int msgLength = waitforGLBytes();
         // only do something if we've got a message
         if (msgLength > 0) {
-            uint8_t buf[msgLength];
+            uint8_t buf[GL_FA_LEN];
             tub.read(buf, msgLength);
             handleMessage(msgLength, buf);
         }
-    }
-    else {
-        if (spyMode && panelSelect == HIGH) {
+    } else if (panelSelect == HIGH) {
+        if (spyMode) {
             spyRead();  // another panel's turn: record its frames (also feeds the button capture)
-        } else if (sniffOn && panelSelect == HIGH) {
+        } else if (sniffOn) {
             sniffRead();  // another panel's turn: look for its button codes
-        }
-        if(panelDetected) {
-            setPixel(STATUS_WAITING_DATA);
-        }
-        else {
-            setPixel(STATUS_WAITING_PANEL);
         }
     }
 }
+
+void setState(const char* s) {
+    if (state != s) state = s;
+}
+
 void loop() {
     bool panelSelect = (GPIO.in >> PIN_5_PIN_DEF) & 0x1;  // LOW when we are meant to read data
     readSerial(panelSelect);
-    commandQueueSize.setValue((u_int8_t) sendBuffer.itemCount());
 
     if (panelSelect == HIGH || !panelDetected) {  // Controller talking to other topside panels - we are in effect idle
 
-        if(panelSelect == HIGH) {
+        if (panelSelect == HIGH) {
             if (!panelDetected) logAdd('S', "Signal de sélection détecté, le spa nous donne la main pour les commandes");
             panelDetected = true;
-        }
-        else {
-            state = "Panel select (pin5) not detected";
-            currentState.setValue(state.c_str());
+        } else {
+            setState("Panel select (pin5) not detected");
         }
 
-        webota.handle();
-    
-        telnetLoop();
+        // The manual update page (port 8080) and telnet only wait for a new connection here: checking 20 times
+        // a second is plenty (each check is a call into the network stack, and the loop turns thousands of times
+        // a second). An upload in progress is handled inside webota.handle() itself.
+        static unsigned long lastAccept = 0;
+        if (millis() - lastAccept >= 50) {
+            lastAccept = millis();
+            webota.handle();
+            telnetLoop();
+        }
 
         // The webserver and websocket can block for a while, so while commands wait they only get a short
         // turn once a second instead of never (never made the page unreachable when a command got stuck)
@@ -1047,11 +1144,19 @@ void loop() {
             webserver.handleClient();
             webSocket.loop();
 
-            if (webSocket.connectedClients(false) > 0) {
-                String json = getStatusJSON();
-                if (json != lastJSON) {
-                    webSocket.broadcastTXT(json);
-                    lastJSON = json;
+            // The status is built a few times a second (not at every turn of the loop), in a fixed buffer,
+            // and sent only when it changed
+            static unsigned long lastJsonAt = 0;
+            if (millis() - lastJsonAt >= WS_STATUS_MS) {
+                lastJsonAt = millis();
+                if (webSocket.connectedClients(false) > 0) {
+                    static char cur[STATUS_JSON_MAX];
+                    static char sent[STATUS_JSON_MAX] = "";
+                    size_t n = statusJson(cur, sizeof(cur));
+                    if (strcmp(cur, sent) != 0) {
+                        webSocket.broadcastTXT(cur, n);
+                        memcpy(sent, cur, n + 1);
+                    }
                 }
             }
         }
@@ -1059,9 +1164,10 @@ void loop() {
 
     if (((millis() / 1000) - lastUptime) >= 15) {
         lastUptime = millis() / 1000;
-        uptime.setValue(lastUptime);
     }
 
+    haCmdTick();
+    haSnapshot();
     historyTick();
     schedTick();
     clockTick();
@@ -1069,330 +1175,176 @@ void loop() {
     watchdogTick();
     logTick();
 
-#ifdef ESP32
     esp_task_wdt_reset();
-#endif
 }
 
-void handleMessage(size_t len, uint8_t buf[]) {
-    //      Serial.print("message = ");
-    //      Serial.println(result);
-    // check if we need to send command first
+// GET /api/init -> what the page needs when it opens, in one request instead of five (each request is a new
+// connection, and the module serves one per turn of its loop):
+// {"info":…, "config":…, "keys":…, "sched":…, "veille":…} (same content as /api/info, /api/config, …)
+void handleApiInit() {
+    webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    webserver.send(200, "application/json", "{\"info\":" + infoJson());
+    webserver.sendContent(",\"config\":" + configJson());
+    webserver.sendContent(",\"keys\":" + keysJson());
+    webserver.sendContent(",\"sched\":" + schedJson());
+    webserver.sendContent(",\"veille\":" + veilleJson() + "}");
+    webserver.sendContent("");
+}
+
+// ---------------------------------------------------------------------------
+// Frames received in our slot
+// ---------------------------------------------------------------------------
+
+void logUnknown(const uint8_t* buf, size_t len) {
+    static uint8_t last[GL_FA_LEN];
+    static size_t lastLen = 0;
+    if (len == lastLen && memcmp(buf, last, len) == 0) return;
+    memcpy(last, buf, len);
+    lastLen = len;
+    char h[GL_FA_LEN * 2 + 1];
+    glHex(buf, 0, len, h);
+    logAdd('E', "Message inconnu : " + String(h));
+}
+
+void handleStatusFrame(const uint8_t* b, size_t len) {
+    GlStatus s;
+    if (!glDecodeFA(b, len, s)) {
+        logUnknown(b, len);
+        return;
+    }
+    static uint8_t prev[GL_FA_LEN];
+    static bool havePrev = false;
+
+    // Fields read from every FA frame, whatever the display shows (clock and filter menus included)
+    faAt = millis();
+    memcpy(faBuf, b, GL_FA_LEN);
+    faMenu = s.menu;
+    if (s.hour >= 0) {
+        spaHour = s.hour;
+        spaMin = s.minute;
+    } else if (s.hour == -1) {
+        spaHour = -1;
+        spaMin = -1;
+    }
+
+    // Acknowledgement: the controller echoes the button code. Going back to all zeros is only the release of
+    // the previous press, so it does not count (counting it made the next command look accepted when it was lost).
+    if (!havePrev || memcmp(prev + 17, s.cmd, 5) != 0) {
+        if (commandPending && !sendBuffer.isEmpty() && !s.cmdIdle) {
+            String h = headHex();
+            char c[11];
+            glHex(s.cmd, 0, 5, c);
+            logAdd('T', "Acceptée : " + cmdName(h) + " (" + String(headTries) + " envois), réponse cmd=" + c);
+            dropHead();
+            cmdAckCount++;
+            cmdTimeUs = (int)timeSinceMsgStart;
+        }
+        if (!s.cmdIdle) glHex(s.cmd, 0, 5, haRaw3);
+    }
+
+    char clean[5];
+    glCleanDisp(s.disp, clean);
+
+    if (s.isStatus) {
+        // pumps, heater, light
+        static const float P1[4] = {0, POWER_PUMP1_LOW, POWER_PUMP1_HIGH, POWER_PUMP1_HIGH};
+        static const float P2[4] = {0, POWER_PUMP2_LOW, POWER_PUMP2_HIGH, POWER_PUMP2_HIGH};
+        pump1Lvl = s.pump1Lvl;
+        pump2Lvl = s.pump2Lvl;
+        pump1State = min<int>(pump1Lvl, PUMP1_STATE_HIGH);
+        pump2State = min<int>(pump2Lvl, PUMP2_STATE_HIGH);
+        heaterVal = s.heat <= 2 ? s.heat : 0;
+        if (s.heat == 0) heaterState = false;
+        else if (s.heat == 1 || s.heat == 2) heaterState = true;  // 2: checking the temperature, heater off (false would flicker)
+        if (s.lightNib == 0) lightState = false;
+        else if (s.lightNib == 3) lightState = true;
+        tubpowerCalc = P1[pump1Lvl] + P2[pump2Lvl] + (s.heat == 1 ? POWER_HEATER : 0);  // 2: heater not powered
+
+        // temperature, or the set point while its menu is open
+        if (s.isTemp) {
+            if (s.menu == MENU_SET_TEMP) {
+                tubTargetTemp = s.tempC;
+            } else {
+                tubTemp = s.tempC;
+            }
+        } else {
+            notePanelMsg(clean);  // "----"
+        }
+
+        // mode and menu, only when they changed (bytes 8 low nibble to 21, as before)
+        bool rawChanged = !havePrev || (prev[8] & 0x0F) != (b[8] & 0x0F) || memcmp(prev + 9, b + 9, 13) != 0;
+        if (rawChanged) {
+            haRaw[0] = "0123456789abcdef"[b[8] & 0x0F];
+            glHex(b, 9, 22, haRaw + 1);
+
+            switch (s.modeNib) {
+                case 0x4: setState("Sleep"); setModeIdx(MODE_IDX_SLP); break;
+                case 0x9: setState("Circulation"); setModeIdx(MODE_IDX_STD); break;  // TODO: confirm
+                case 0x1: setState("Standard"); setModeIdx(MODE_IDX_STD); break;
+                case 0x2: setState("Economy"); setModeIdx(MODE_IDX_ECO); break;
+                case 0xa: setState("Cleaning"); break;  // can't tell the actual mode here
+                case 0xc: setState("Circulation in sleep"); setModeIdx(MODE_IDX_SLP); break;
+                case 0x3:
+                case 0xb: setState("Std in Eco"); setModeIdx(MODE_IDX_STD); break;  // Was in eco, Standard for 1 hour only
+                default: state = "Unknown " + String(s.modeNib, HEX); break;
+            }
+            if (s.menu == MENU_MODE) {
+                setState("Set Mode");
+            } else if (s.menu == MENU_SET_TEMP) {
+                setState("Set Temperature");
+            } else if (s.menu == MENU_STANDBY) {
+                // Standby (ML700 guide p.2): Warm or Cool then Jets 2 stops every function, e.g. to change
+                // the filter; any key leaves it, and the spa goes back to normal by itself after 1 hour.
+                setState("Standby");
+            } else if (s.menu != MENU_IDLE) {
+                state = "menu " + faHexStr(9, 10);
+            }
+
+            if (s.hour >= 0) {
+                char t[6];
+                snprintf(t, sizeof(t), "%02d:%02d", s.hour, s.minute);
+                if (timeString != t) timeString = t;
+            } else if (s.hour == -1 && timeString != "--:--") {
+                timeString = "--:--";
+            }
+        }
+
+        // Log status changes, but not the clock ticking every minute (bytes 2-13 and 16-22)
+        if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0 || memcmp(prev + 16, b + 16, 7) != 0) {
+            logAdd('R', "'" + String(clean) + "' " + state + " | " + faHexStr(2, 23));
+        }
+    } else {
+        // the display shows text instead of the temperature (error codes, messages)
+        notePanelMsg(clean);
+        if (s.menu == MENU_STANDBY && state != "Standby") {  // Standby: the display shows text, not the temperature
+            setState("Standby");
+        }
+        if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0) {
+            logAdd('R', "Affichage '" + String(clean) + "' | " + faHexStr(2, 23));
+            glHex(b, 2, 14, haRaw2);
+        }
+    }
+
+    memcpy(prev, b, GL_FA_LEN);
+    havePrev = true;
+}
+
+void handleMessage(size_t len, const uint8_t* buf) {
+    // our turn: send a waiting command first, everything else comes after
     if (buf[0] == 0xFA) {
         sendCommand();
     }
     spyRecord(buf, len, 1);  // after our reply, so the spy never delays it
-    result = "";
-    for (int i = 0; i < len; i++) {
-        if (buf[i] < 0x10) {
-            result += '0';
-        }
-        result += String(buf[i], HEX);
-    }
-    if (result.substring(0, 4) == "fa14") {
-        // Fields read from every FA frame, whatever the display shows. In the clock and filter menus the
-        // display is not a temperature, and the acknowledgement used to be read only for temperatures:
-        // every key pressed in those menus was then taken as lost.
-        faAt = millis();
-        faHex = result;
-        faDisp = HexString2ASCIIString(result.substring(4, 12));
-        faMenu = result.substring(18, 20);
-        if (result.length() >= 32 && result.substring(28, 32) != "ffff") {
-            int hh = strtol(result.substring(28, 30).c_str(), NULL, 16);
-            int mm = strtol(result.substring(30, 32).c_str(), NULL, 16);
-            if (hh < 24 && mm < 60) {
-                spaHour = hh;
-                spaMin = mm;
-            }
-        } else {
-            spaHour = -1;
-            spaMin = -1;
-        }
-        if (result.length() >= 44) {
-            String cmd = result.substring(34, 44);
-            if (!lastRaw3.equals(cmd)) {
-                // Controller accepted our command: it echoes the button code. Going back to all zeros is
-                // only the release of the previous press, so it does not count (counting it made the
-                // next command look accepted when it was actually lost).
-                if (commandPending && !sendBuffer.isEmpty() && cmd != "0000000000") {
-                    String h = sendBuffer.getHead();
-                    logAdd('T', "Acceptée : " + cmdName(h) + " (" + String(headTries) + " envois), réponse cmd=" + cmd);
-                    dropHead();
-                    cmdAckCount++;
-                    timeSinceMsgStartSensor.setValue((int) timeSinceMsgStart);
-                }
-                lastRaw3 = cmd;
-                if (cmd != "0000000000") {  // ignore idle command
-                    rawData3.setValue(lastRaw3.c_str());
-                }
-            }
-        }
-        // Serial.println("FA 14");
-        // telnetSend(result);
 
-        // fa1433343043 = header + 340C = 34.0C
-
-        // If messages is temp or ---- for temp, it is status message
-        if (result.substring(10, 12) == "43" || result.substring(10, 12) == "46" || result.substring(10, 12) == "2d") {
-            tubpowerCalc = 0;
-            String pump = result.substring(13, 14);
-            int pumpBits = (int)strtol(pump.c_str(), NULL, 16);
-            pump1Lvl = pumpBits & 0x3;
-            pump2Lvl = (pumpBits >> 2) & 0x3;
-
-            if (pump == "0") {  // Pump 1 Off - Pump 2 Off - 0b0000
-                pump1State = 0;
-                pump2State = 0;
-            } else if (pump == "1") {  // Pump 1 Low - Pump 2 Off - 0b0001
-                pump1State = 1;
-                pump2State = 0;
-                tubpowerCalc += POWER_PUMP1_LOW;
-            } else if (pump == "2") {  // Pump 1 High - Pump 2 Off - 0b0010
-                pump1State = PUMP1_STATE_HIGH;
-                pump2State = 0;
-                tubpowerCalc += POWER_PUMP1_HIGH;
-            } else if (pump == "4") {  // Pump 1 Off - Pump 2 Low - 0b0100
-                pump1State = 0;
-                pump2State = 1;
-                tubpowerCalc += POWER_PUMP2_LOW;
-            } else if (pump == "5") {  // Pump 1 Low - Pump 2 Low - 0b0101
-                pump1State = 1;
-                pump2State = 1;
-                tubpowerCalc += POWER_PUMP1_LOW;
-                tubpowerCalc += POWER_PUMP2_LOW;
-            } else if (pump == "6") {  // Pump 1 High - Pump 2 Low - 0b0110
-                pump1State = PUMP1_STATE_HIGH;
-                pump2State = 1;
-                tubpowerCalc += POWER_PUMP1_HIGH;
-                tubpowerCalc += POWER_PUMP2_LOW;
-            } else if (pump == "8") {  // Pump 1 Off - Pump 2 High - 0b1000
-                pump1State = 0;
-                pump2State = PUMP2_STATE_HIGH;
-                tubpowerCalc += POWER_PUMP2_HIGH;
-            } else if (pump == "9") {  // Pump 1 Low - Pump 2 High - 0b1001
-                pump1State = 1;
-                pump2State = PUMP2_STATE_HIGH;
-                tubpowerCalc += POWER_PUMP1_LOW;
-                tubpowerCalc += POWER_PUMP2_HIGH;
-            } else if (pump == "a") {  // Pump 1 High - Pump 2 HIGH = 0b1010
-                pump1State = PUMP1_STATE_HIGH;
-                pump2State = PUMP2_STATE_HIGH;
-                tubpowerCalc += POWER_PUMP1_HIGH;
-                tubpowerCalc += POWER_PUMP2_HIGH;
-            }
-
-            String heater = result.substring(14, 15);
-            heaterVal = heater == "1" ? 1 : (heater == "2" ? 2 : 0);
-            if (heater == "0") {
-                heaterState = false;
-            } else if (heater == "1") {
-                heaterState = true;
-                tubpowerCalc += POWER_HEATER;
-            } else if (heater == "2") {
-                heaterState = true;  // heater off, verifying temp change, but creates noisy state if we return false
-                tubpowerCalc += POWER_HEATER;
-            }
-
-            tubpower.setValue(tubpowerCalc);
-
-            String light = result.substring(15, 16);
-            if (light == "0") {
-                lightState = false;
-            } else if (light == "3") {
-                lightState = true;
-            }
-
-            // Ignore last 2 bytes as possibly checksum, given we have temp earlier making look more complex than
-            // perhaps it is
-            String newRaw = result.substring(17, 44);
-            if (lastRaw != newRaw) {
-                lastRaw = newRaw;
-                rawData.setValue(lastRaw.c_str());
-
-                String s = result.substring(17, 18);
-                if (s == "4") {
-                    state = "Sleep";
-                    setModeIdx(MODE_IDX_SLP);
-                } else if (s == "9") {
-                    state = "Circulation";
-                    setModeIdx(MODE_IDX_STD);  // TODO: confirm
-                } else if (s == "1") {
-                    state = "Standard";
-                    setModeIdx(MODE_IDX_STD);
-                } else if (s == "2") {
-                    state = "Economy";
-                    setModeIdx(MODE_IDX_ECO);
-                } else if (s == "a") {
-                    state = "Cleaning";  // TODO: can't tell our actual mode here - could be any of the 3 I think
-                } else if (s == "c") {
-                    state = "Circulation in sleep";
-                    setModeIdx(MODE_IDX_SLP);
-                } else if (s == "b" || s == "3") {
-                    state = "Std in Eco";  // Was in eco, Swap to STD for 1 hour only
-                    setModeIdx(MODE_IDX_STD);
-                } else {
-                    state = "Unknown " + s;
-                }
-
-                String menu = result.substring(18, 20);
-                if (menu == "00") {
-                    // idle
-                } else if (menu == "4c") {
-                    state = "Set Mode";
-                } else if (menu == "46") {
-                    state = "Set Temperature";
-                } else if (menu == "5a") {
-                    // Standby (ML700 guide p.2): Warm or Cool then Jets 2 stops every function, e.g. to change
-                    // the filter; any key leaves it, and the spa goes back to normal by itself after 1 hour.
-                    state = "Standby";
-                                         // when in standby
-                } else {                 // 46 for set temp, but also other things like filter time
-                    state = "menu " + menu;
-                }
-
-                // 94600008002ffffff0200000000f5
-
-                if (result.substring(28, 32) != "ffff") {
-                    timeString = HexString2TimeString(result.substring(28, 32));
-                } else {
-                    timeString = "--:--";
-                }
-                haTime.setValue(timeString.c_str());
-
-                // temp up - ff0100000000?? - end varies
-
-                // temp down - ff0200000000?? - end varies
-
-                String cmd = result.substring(34, 44);
-                if (cmd == "0000000000") {
-                    // none
-                } else if (cmd.substring(0, 4) == "01") {
-                    state = "Temp Up";
-                } else if (cmd.substring(0, 4) == "02") {
-                    state = "Temp Down";
-                } else {
-                    telnetSend("CMD: " + cmd);
-                }
-                // (the acknowledgement of our commands is read above, for every FA frame)
-
-
-                if (result.substring(10, 12) == "43" || result.substring(10, 12) == "46") {  // "C" or "F"
-                    double tmp = (HexString2ASCIIString(result.substring(4, 10)).toDouble() / 10);
-                    if (menu == "46") {
-                        tubTargetTemp = tmp;
-                        targetTemp.setValue((float)tubTargetTemp);
-                        if (sendBuffer.isEmpty()) {  // supress setting the target while we are changing the target
-                            hvac.setTargetTemperature((float)tubTargetTemp);
-                        }
-                        Serial.printf("Sent target temp data %f\n", tubTargetTemp);
-                    } else {
-                        if (tubTemp != tmp) {
-                            tubTemp = tmp;
-                            temp.setValue((float)tubTemp);
-                            hvac.setCurrentCurrentTemperature((float)tubTemp);
-                            Serial.printf("Sent temp data %f\n", tubTemp);
-                        }
-                        if (heaterState && (tubTemp < tubTargetTemp)) {
-                            double tempDiff = (tubTargetTemp - tubTemp);
-                            float timeToTempValue = (tempDiff * MINUTES_PER_DEGC);
-                            timeToTemp.setValue(timeToTempValue);
-                        } else {
-                            timeToTemp.setValue((float) 0);
-                        }
-                    }
-                } else if (result.substring(10, 12) == "2d") {  // "-"
-                    notePanelMsg(result.substring(4, 12));
-                                                                //          Serial.println("temp = unknown");
-                                                                //          telnetSend("temp = unknown");
-                } else {
-                    Serial.println("non-temp " + result);
-                    telnetSend("non-temp " + result);
-                }
-
-                if(heaterState) {
-                    hvac.setMode(HAHVAC::HeatMode);
-                }
-                else if(modeIdx == MODE_IDX_STD) {
-                    hvac.setMode(HAHVAC::AutoMode);                    
-                }
-                else  {
-                    hvac.setMode(HAHVAC::OffMode);
-                }
-
-                currentState.setValue(state.c_str());
-
-                // Log status changes, but not the clock ticking every minute
-                static String lastLogKey = "";
-                String key = result.substring(4, 28) + result.substring(32, 46);
-                if (key != lastLogKey) {
-                    lastLogKey = key;
-                    logAdd('R', "'" + cleanAscii(result.substring(4, 12)) + "' " + state + " | " + result.substring(4, 46));
-                }
-            }
-        } else {
-            // FA but not temp data - the display shows text instead (error codes, messages)
-            notePanelMsg(result.substring(4, 12));
-            if (faMenu == "5a" && state != "Standby") {   // Standby: the display shows text, not the temperature
-                state = "Standby";
-                currentState.setValue(state.c_str());
-            }
-            if (lastRaw2 != result.substring(4, 28)) {
-                logAdd('R', "Affichage '" + cleanAscii(result.substring(4, 12)) + "' | " + result.substring(4, 46));
-            }
-            lastRaw2 = result.substring(4, 28);
-            rawData2.setValue(lastRaw2.c_str());
-        }
-
-        if (result.length() >= 64) {  // "Long" messages only
-            String tail = result.substring(46, 64);
-            if (tail != lastFB) {
-                lastFB = tail;
-                fbData.setValue(lastFB.c_str());
-            }
-        }
-
-        pump1.setState(pump1State);
-        pump2.setState(pump2State);
-        heater.setState(heaterState);
-        light.setState(lightState);
-
-        // end of FA14
-    } else if (result.substring(0, 2) == "fb") {
+    if (buf[0] == 0xFA) {
+        handleStatusFrame(buf, len);
+    } else if (buf[0] == 0xFB) {
         if (sniffOn) notePanelButton(buf, "notre créneau");
-        if (result != lastFB) {
-            lastFB = result;
-            fbData.setValue(lastFB.c_str());
-        }
-    } else if (result.substring(0, 4) == "ae0d") {
-        // Serial.println("AE 0D");
-        // telnetSend(result);
-
-        String message = result.substring(0, 32);  // ignore any FB ending
-
-        if (result.substring(0, 6) == "ae0d01" && message != "ae0d010000000000000000000000005a") {
-            if (!lastRaw4.equals(message)) {
-                lastRaw4 = message;
-                // rawData4.setValue(lastRaw4.c_str());
-            }
-        } else if (result.substring(0, 6) == "ae0d02" && message != "ae0d02000000000000000000000000c3") {
-            if (!lastRaw5.equals(message)) {
-                lastRaw5 = message;
-                // rawData5.setValue(lastRaw5.c_str());
-            }
-        } else if (result.substring(0, 6) == "ae0d03" && message != "ae0d03000000000000000000000000b4") {
-            if (!lastRaw6.equals(message)) {
-                lastRaw6 = message;
-                // rawData6.setValue(lastRaw6.c_str());
-            }
-        }
-        // end of AE 0D
-    } else {
-        static String lastUnknown = "";
-        if (result != lastUnknown) {
-            lastUnknown = result;
-            logAdd('E', "Message inconnu : " + result.substring(0, 90));
-        }
+        glHex(buf, 0, GL_FB_LEN, haFb);
+    } else if (!(buf[0] == 0xAE && buf[1] == 0x0D)) {
+        logUnknown(buf, len);
     }
+    // AE 0D frames: nothing is decoded from them yet (the spy records them)
 }
 
 unsigned long lastCmdTime = 0;
@@ -1404,130 +1356,43 @@ void sendCommand() {
     if (!panelDetected) {
         return;
     }
-    if((millis() - lastCmdTime) >= 400) {
-        lastCmdTime = millis();
-        commandPending = true;
-        digitalWrite(RTS_PIN_DEF, HIGH);
-        digitalWrite(LED_BUILTIN, HIGH);
+    if ((millis() - lastCmdTime) < 400) {
+        return;
+    }
+    lastCmdTime = millis();
+    commandPending = true;
+    digitalWrite(RTS_PIN_DEF, HIGH);
+    digitalWrite(LED_BUILTIN, HIGH);
 
-        timeSinceMsgStart = micros() - msgStartTime;
-        delayMicroseconds(delayTime);
-        // Serial.println("Sending " + sendBuffer);
-        byte byteArray[9] = {0};
-        String head = sendBuffer.getHead();
-        if (headTries == 0) logAdd('T', "Envoi " + cmdName(head) + " " + head);
-        headTries++;
-        hexCharacterStringToBytes(byteArray, head.c_str());
-        tub.write(byteArray, sizeof(byteArray));
-        if (digitalRead(PIN_5_PIN_DEF) != LOW) {
-            logAdd('E', "Signal de sélection changé pendant l'envoi, " + cmdName(head) + " perdue");
-            delayTime = DELAY_TIME_DEFAULT;
-            dropHead();
-        }
-        // wait for tx to finish and flush the rx buffer
-        tub.flush(true);
-        if (digitalRead(PIN_5_PIN_DEF) == LOW) {
-            // sendBuffer.dequeue(); // TODO: trying to resend now till we see response
-            Serial.printf("Sent with delay of %u interval:%u\n", delayTime, timeSinceMsgStart);
-            // delayTime += 10;
-        }
-        else {
-          Serial.println("ERROR: Pin5 went high before command could be sent after flush");
-        }
-        delay(1);
-        digitalWrite(RTS_PIN_DEF, LOW);
-        digitalWrite(LED_BUILTIN, LOW);
+    timeSinceMsgStart = micros() - msgStartTime;
+    delayMicroseconds(delayTime);
+    const uint8_t* frame = sendBuffer.head();
+    tub.write(frame, GL_FB_LEN);
+    bool lost = digitalRead(PIN_5_PIN_DEF) != LOW;
+    // wait for tx to finish
+    tub.flush(true);
+    delay(1);
+    digitalWrite(RTS_PIN_DEF, LOW);
+    digitalWrite(LED_BUILTIN, LOW);
+
+    // Logging only now: it takes time (serial port, text), which must not delay our reply on the bus
+    headTries++;
+    char hx[GL_FB_LEN * 2 + 1];
+    glHex(frame, 0, GL_FB_LEN, hx);
+    if (headTries == 1) logAdd('T', "Envoi " + cmdName(hx) + " " + hx);
+    if (lost) {
+        logAdd('E', "Signal de sélection changé pendant l'envoi, " + cmdName(hx) + " perdue");
+        delayTime = DELAY_TIME_DEFAULT;
+        dropHead();
     }
 }
 
-String HexString2TimeString(String hexstring) {
-    // Convert "HHMM" in HEX to "HH:MM" with decimal representation
-    String time = "";
-    int hour = strtol(hexstring.substring(0, 2).c_str(), NULL, 16);
-    int minute = strtol(hexstring.substring(2, 4).c_str(), NULL, 16);
-
-    if (hour < 10) time.concat("0");  // Add leading zero
-    time.concat(hour);
-    time.concat(":");
-    if (minute < 10) time.concat("0");  // Add leading zero
-    time.concat(minute);
-
-    return time;
-}
-
-// Remember display text that isn't a temperature, keeping only printable characters
-String cleanAscii(String hex) {
-    String raw = HexString2ASCIIString(hex);
-    String clean = "";
-    for (size_t i = 0; i < raw.length(); i++) {
-        char c = raw[i];
-        if (c >= 0x20 && c < 0x7f && c != '"' && c != '\\') clean += c;
+// Remember display text that isn't a temperature (already cleaned)
+void notePanelMsg(const char* clean) {
+    if (!clean[0]) return;
+    if (panelMsg != clean) {
+        telnetSend(String("display: ") + clean);
+        panelMsg = clean;
     }
-    clean.trim();
-    return clean;
-}
-
-void notePanelMsg(String hex) {
-    String clean = cleanAscii(hex);
-    if (clean.length() == 0) return;
-    if (clean != panelMsg) {
-        telnetSend("display: " + clean);
-    }
-    panelMsg = clean;
     panelMsgSeen = millis();
-}
-
-String HexString2ASCIIString(String hexstring) {
-    String temp = "", sub = "", result;
-    char buf[3];
-    for (int i = 0; i < hexstring.length(); i += 2) {
-        sub = hexstring.substring(i, i + 2);
-        sub.toCharArray(buf, 3);
-        char b = (char)strtol(buf, 0, 16);
-        if (b == '\0') break;
-        temp += b;
-    }
-    return temp;
-}
-
-void hexCharacterStringToBytes(byte* byteArray, const char* hexString) {
-    bool oddLength = strlen(hexString) & 1;
-
-    byte currentByte = 0;
-    byte byteIndex = 0;
-
-    for (byte charIndex = 0; charIndex < strlen(hexString); charIndex++) {
-        bool oddCharIndex = charIndex & 1;
-
-        if (oddLength) {
-            // If the length is odd
-            if (oddCharIndex) {
-                // odd characters go in high nibble
-                currentByte = nibble(hexString[charIndex]) << 4;
-            } else {
-                // Even characters go into low nibble
-                currentByte |= nibble(hexString[charIndex]);
-                byteArray[byteIndex++] = currentByte;
-                currentByte = 0;
-            }
-        } else {
-            // If the length is even
-            if (!oddCharIndex) {
-                // Odd characters go into the high nibble
-                currentByte = nibble(hexString[charIndex]) << 4;
-            } else {
-                // Odd characters go into low nibble
-                currentByte |= nibble(hexString[charIndex]);
-                byteArray[byteIndex++] = currentByte;
-                currentByte = 0;
-            }
-        }
-    }
-}
-
-byte nibble(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return 0;  // Not a valid hexadecimal character
 }

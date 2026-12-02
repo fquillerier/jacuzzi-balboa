@@ -63,11 +63,19 @@ void logStore(char type, const char* text, uint32_t epoch, uint16_t boot, uint32
   strlcpy(l.text, text, LOG_LEN);
 }
 
+// The online update task (core 0) also writes to the log: the ring buffer is protected by a spinlock,
+// and only the main loop task writes to the telnet clients.
+portMUX_TYPE logMux = portMUX_INITIALIZER_UNLOCKED;
+TaskHandle_t logLoopTask = NULL;
+
 void logAdd(char type, const String& msg) {
-  logStore(type, msg.c_str(), nowEpoch(), logBoot, millis());
+  uint32_t ep = nowEpoch();
+  portENTER_CRITICAL(&logMux);
+  logStore(type, msg.c_str(), ep, logBoot, millis());
+  portEXIT_CRITICAL(&logMux);
   if (type == 'E') logFlashUrgent = true;
   Serial.printf("[%c] %s\n", type, msg.c_str());
-  if (WiFi.status() == WL_CONNECTED) telnetSend(String(type) + " " + msg);
+  if (xTaskGetCurrentTaskHandle() == logLoopTask && WiFi.status() == WL_CONNECTED) telnetSend(String(type) + " " + msg);
 }
 
 void logClear() {
@@ -120,6 +128,7 @@ void logLoadFlash() {
 // Called once at boot, before the first logAdd()
 void logBegin(uint16_t boot, bool powerLoss) {
   logBoot = boot;
+  logLoopTask = xTaskGetCurrentTaskHandle();
   bool ramOk = !powerLoss && logMagic == LOG_MAGIC && logSeq < 100000000UL;
   if (ramOk) {
     for (int i = 0; i < LOG_N; i++) logBuf[i].text[LOG_LEN - 1] = 0;  // never trust an unterminated string
@@ -140,8 +149,9 @@ void clockBegin() {
 
 // Give lines written before the clock was known their real time
 void clockFixLines() {
+  if (clockFixed) return;   // checked first: this runs at every turn of the loop
   uint32_t ep = nowEpoch();
-  if (ep == 0 || clockFixed) return;
+  if (ep == 0) return;
   clockFixed = true;
   uint32_t nowMs = millis();
   for (int i = 0; i < LOG_N; i++) {
@@ -177,26 +187,51 @@ String logEscape(const char* s) {
 
 // GET /api/log?since=<seq>
 //  -> {"now": <ms>, "epoch": <unix or 0>, "boot": <n>, "seq": <newest>, "lines": [[seq, ms, epoch, boot, "T", "text"], ...]}
+// Sent in pieces of about 2 KB: the whole log (up to ~30 KB) is never put in one block of memory, which on a
+// module running for weeks is the kind of allocation that fails once the memory is fragmented.
 void handleApiLog() {
   uint32_t since = webserver.hasArg("since") ? strtoul(webserver.arg("since").c_str(), NULL, 10) : 0;
-  if (since > logSeq) since = 0;
-  uint32_t first = logSeq > LOG_N ? logSeq - LOG_N + 1 : 1;
+  uint32_t last = logSeq;
+  if (since > last) since = 0;
+  uint32_t first = last > LOG_N ? last - LOG_N + 1 : 1;
   if (since + 1 > first) first = since + 1;
-  String j;
-  j.reserve(200 + (logSeq - first + 1) * 70);
-  j = "{\"now\": " + String(millis()) + ", \"epoch\": " + String(nowEpoch()) + ", \"boot\": " + String(logBoot) +
-      ", \"seq\": " + String(logSeq) + ", \"lines\": [";
+  webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  webserver.send(200, "application/json",
+                 "{\"now\": " + String(millis()) + ", \"epoch\": " + String(nowEpoch()) + ", \"boot\": " + String(logBoot) +
+                     ", \"seq\": " + String(last) + ", \"lines\": [");
+  String chunk;
+  chunk.reserve(2300);
   bool comma = false;
-  for (uint32_t s = first; s <= logSeq && s > 0; s++) {
-    LogLine& l = logBuf[s % LOG_N];
+  for (uint32_t s = first; s <= last && s > 0; s++) {
+    LogLine l;
+    portENTER_CRITICAL(&logMux);   // the update task may be writing a line
+    l = logBuf[s % LOG_N];
+    portEXIT_CRITICAL(&logMux);
     if (l.seq != s) continue;
-    if (comma) j += ',';
+    l.text[LOG_LEN - 1] = 0;
+    if (comma) chunk += ',';
     comma = true;
-    j += "[" + String(l.seq) + "," + String(l.ms) + "," + String(l.epoch) + "," + String(l.boot) + ",\"" +
-         String(l.type) + "\",\"" + logEscape(l.text) + "\"]";
+    chunk += '[';
+    chunk += l.seq;
+    chunk += ',';
+    chunk += l.ms;
+    chunk += ',';
+    chunk += l.epoch;
+    chunk += ',';
+    chunk += l.boot;
+    chunk += ",\"";
+    chunk += l.type;
+    chunk += "\",\"";
+    chunk += logEscape(l.text);
+    chunk += "\"]";
+    if (chunk.length() > 2000) {
+      webserver.sendContent(chunk);
+      chunk = "";
+    }
   }
-  j += "]}";
-  webserver.send(200, "application/json", j);
+  chunk += "]}";
+  webserver.sendContent(chunk);
+  webserver.sendContent("");
 }
 
 // POST /api/time?t=<unix> - the page sends the phone's clock when the module has no internet time

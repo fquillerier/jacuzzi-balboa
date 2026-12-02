@@ -217,7 +217,9 @@ pio run -e esp32dev -t upload
 pio device monitor
 ```
 
-La page web se modifie dans `sensor/web/index.html`. Le fichier `sensor/src/webui.h` est régénéré automatiquement à chaque compilation. Les icônes se refont avec `python sensor/web/make_icons.py` (nécessite Pillow).
+La page web se modifie dans `sensor/web/index.html`. Le fichier `sensor/src/webui.h` est régénéré automatiquement à chaque compilation. La page y est stockée compressée (gzip), et le téléphone la garde en cache tant qu'elle ne change pas (ETag).
+
+Le décodage des trames du bus (`sensor/src/glframe.h`) est testé sur le PC avec les captures de `reverse-engineering/dumps` : `cd sensor && pio test -e native` (aussi lancé par la compilation automatique sur GitHub). Les icônes se refont avec `python sensor/web/make_icons.py` (nécessite Pillow).
 
 ## Premier démarrage
 
@@ -342,7 +344,7 @@ Limite : en dehors de notre tour, le module ne sait pas à quel port une trame e
 
 ## Mise à jour du firmware par Wi-Fi
 
-**En ligne :** **Réglages → Rechercher une mise à jour → Installer**. Le module télécharge la dernière version publiée dans les [Releases de ce dépôt](https://github.com/fquillerier/jacuzzi-balboa/releases), vérifie le fichier (SHA-256) et redémarre. Le téléphone doit avoir Internet. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
+**En ligne :** **Réglages → Rechercher une mise à jour**, choisir la version dans la liste (la plus récente est proposée par défaut), puis **Installer**. Le module télécharge la version choisie dans les [Releases de ce dépôt](https://github.com/fquillerier/jacuzzi-balboa/releases), vérifie le fichier (SHA-256) et redémarre. La liste permet aussi de **revenir à une version plus ancienne** (jusqu'à la 1.7.0, première version avec la mise à jour en ligne) ou de réinstaller la version actuelle ; les réglages sont gardés. Le téléphone doit avoir Internet. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
 
 **Manuelle :** **Réglages → Mise à jour manuelle (fichier)** (ou `http://jacuzzi.local:8080/update`), puis envoyez `jacuzzi-update.bin`.
 
@@ -372,6 +374,9 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | Adresse | Rôle |
 |---|---|
 | `GET /api/status` | État en JSON |
+| `GET /api/info` | Informations fixes : version, adresse IP et MAC, nom réseau, redémarrages, MQTT (sorties de `/api/status` en 3.0.0) |
+| `GET /api/mem` | Mémoire libre (actuelle, minimum depuis le démarrage, plus grand bloc) |
+| `GET /api/init` | Ce que la page charge à l'ouverture, en une requête (info, config, keys, sched, veille) |
 | `GET /api/cmd?a=up\|down\|light\|jet1\|jet2\|aux\|mode\|time` | Un appui de touche |
 | `GET /api/target?t=37.5` | Réglage de la consigne (26–40 °C, pas de 0,5) |
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
