@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.7
+- **Correction : pompes et lumière restaient orange « Envoi… » jusqu'à 15–20 s.** La page ne retirait l'orange qu'au message d'état suivant, qui, sans autre changement, n'arrivait qu'avec la mise à jour de la durée de marche (toutes les 15 s). L'orange est maintenant retiré dès que le spa affiche le changement, et l'état est redemandé 1 s et 3 s après chaque commande.
+- Pompe 1 (deux vitesses) : le passage de la vitesse 1 à la vitesse 2 est aussi détecté (avant, seul marche / arrêt l'était).
+
 ## 4.0.6
 - **Changement de mode plus rapide** : le module vérifie le mode dès que le spa est sorti de son menu et l'affiche depuis 1,5 s (2 s au plus tôt, 10 s au plus tard, au lieu de 5 à 20 s).
 - **Passage en Veille** : le mode change d'abord, la consigne de la veille hors-gel est réglée ensuite (avant, il fallait attendre la baisse de la consigne, une quinzaine d'appuis, avant de voir le spa passer en Veille). Même ordre pour la remise en veille après un bain.

@@ -854,6 +854,7 @@ html.dark .ch-filt{fill-opacity:.18}
   function fmtUptime(s){ s=parseInt(s||0,10); var d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return (d?d+' j ':'')+h+' h '+m+' min'; }
 
   function render(){
+    pendClear();
     var t=fmtTemp(S.temp);
     var tl=(t===null && S.tempLast>0) ? +S.tempLast : null;
     $('temp').textContent = t!==null ? t.toFixed(1) : (tl!==null ? tl.toFixed(1) : '--');
@@ -904,7 +905,7 @@ html.dark .ch-filt{fill-opacity:.18}
     plusSum(); clockBig();
     if((S.bS||0)!==SU.lastB){ SU.lastB=S.bS||0; suCalc(); }
     var btns=$('modes').querySelectorAll('button');
-    pendClear(); var PM=(typeof PEND==='object' && PEND.mode) ? PEND.mode : null;
+    var PM=(typeof PEND==='object' && PEND.mode) ? PEND.mode : null;
     for (var i=0;i<btns.length;i++){ btns[i].classList.toggle('sel', parseInt(btns[i].getAttribute('data-m'),10)===m); btns[i].classList.toggle('pend', !!PM && parseInt(btns[i].getAttribute('data-m'),10)===PM.m); }
     $('state').textContent = PM ? 'Passage en '+MODE_NAMES[PM.m]+' en cours…' : (S.state ? (STATE_FR[S.state]||S.state) : '');
     $('state').classList.toggle('pendtx', !!PM);
@@ -1100,7 +1101,7 @@ html.dark .ch-filt{fill-opacity:.18}
   setInterval(function(){ if(Date.now()-lastMsg>20000) setConn(false); },5000);
 
   function cmd(a, label){
-    api('/api/cmd?a='+a).then(function(r){ toast(r.ok ? label : r.msg==='nopanel' ? 'Signal de sélection non détecté, commandes désactivées' : (r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'La commande a échoué')); });
+    api('/api/cmd?a='+a).then(function(r){ if(!r.ok && typeof PEND==='object'){ delete PEND.tile[a]; render(); } toast(r.ok ? label : r.msg==='nopanel' ? 'Signal de sélection non détecté, commandes désactivées' : (r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'La commande a échoué')); });
   }
 
   function step(delta){
@@ -1128,11 +1129,15 @@ html.dark .ch-filt{fill-opacity:.18}
   var PEND={mode:null, tile:{}};
   function pendClear(){ if(typeof PEND!=='object') return; var now=Date.now();
     if(PEND.mode && (parseInt(S.mode,10)===PEND.mode.m || now-PEND.mode.t>40000)) PEND.mode=null;
-    Object.keys(PEND.tile).forEach(function(k){ var x=PEND.tile[k]; if($(k).classList.contains('on')!==x.on || now-x.t>15000) delete PEND.tile[k]; }); }
+    Object.keys(PEND.tile).forEach(function(k){ var x=PEND.tile[k]; if(tileVal(k)!==x.v || now-x.t>15000) delete PEND.tile[k]; }); }
+  // state of a tile as the spa shows it (pump 1 has two speeds: the level is compared, not only on / off)
+  function tileVal(k){ return k==='jet1'?lvl(S.p1l,S.pump1):k==='jet2'?lvl(S.p2l,S.pump2):k==='jet3'?+S.p3||0:k==='aux'?+S.bl||0:(S.light?1:0); }
   setInterval(function(){ if(PEND.mode || Object.keys(PEND.tile).length) render(); },1000);
-  ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), on:$(k).classList.contains('on')}; render(); cmd(k, featName(k)); }; });
+  // after a command the status is also asked 1 s and 3 s later, in case the live connection is slow or frozen
+  function pendPoll(){ [1000,3000].forEach(function(d){ setTimeout(function(){ if(PEND.mode || Object.keys(PEND.tile).length) poll(); },d); }); }
+  ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), v:tileVal(k)}; render(); cmd(k, featName(k)); pendPoll(); }; });
   var mb=$('modes').querySelectorAll('button');
-  for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
+  for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); pendPoll(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
   $('otaLink').href='http://'+location.hostname+':8080/update';
   $('wifiReset').onclick=function(){
     if(!confirm('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
