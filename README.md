@@ -344,7 +344,7 @@ Limite : en dehors de notre tour, le module ne sait pas à quel port une trame e
 
 ## Mise à jour du firmware par Wi-Fi
 
-**En ligne :** **Réglages → Rechercher une mise à jour → Installer**. Le module télécharge la dernière version publiée dans les [Releases de ce dépôt](https://github.com/fquillerier/jacuzzi-balboa/releases), vérifie le fichier (SHA-256) et redémarre. Le téléphone doit avoir Internet. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
+**En ligne :** **Réglages → Rechercher une mise à jour**, choisir la version dans la liste (la plus récente est proposée par défaut), puis **Installer**. Le module télécharge la version choisie dans les [Releases de ce dépôt](https://github.com/fquillerier/jacuzzi-balboa/releases), vérifie le fichier (SHA-256) et redémarre. La liste permet aussi de **revenir à une version plus ancienne** (jusqu'à la 1.7.0, première version avec la mise à jour en ligne) ou de réinstaller la version actuelle ; les réglages sont gardés. Le téléphone doit avoir Internet. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
 
 **Manuelle :** **Réglages → Mise à jour manuelle (fichier)** (ou `http://jacuzzi.local:8080/update`), puis envoyez `jacuzzi-update.bin`.
 

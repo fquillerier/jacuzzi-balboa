@@ -62,6 +62,10 @@ String getStatusJSON() {
   j += ", \"sniff\": " + String(sniffOn ? "true" : "false");
   j += ", \"spy\": " + String(spyMode);
   j += ", \"jet3\": " + String(COMMAND_JET3.length() ? "true" : "false");
+  // memory, to follow it over several days: free now, lowest since boot, largest block (fragmentation)
+  j += ", \"heap\": " + String(ESP.getFreeHeap());
+  j += ", \"heapMin\": " + String(ESP.getMinFreeHeap());
+  j += ", \"heapBlock\": " + String(ESP.getMaxAllocHeap());
   j += " } }";
   return j;
 }

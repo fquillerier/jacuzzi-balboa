@@ -508,6 +508,14 @@ void watchdogTick() {
         }
     }
 
+    // Memory, every 6 hours (and 10 minutes after boot): shows a slow leak or fragmentation over days
+    static unsigned long memAt = 0;
+    if ((memAt == 0 && now > 600000UL) || (memAt && now - memAt >= 6UL * 3600UL * 1000UL)) {
+        memAt = now;
+        logAdd('S', "Mémoire libre " + String(ESP.getFreeHeap() / 1024) + " Ko, minimum depuis le démarrage " +
+                        String(ESP.getMinFreeHeap() / 1024) + " Ko, plus grand bloc " + String(ESP.getMaxAllocHeap() / 1024) + " Ko");
+    }
+
     // Serial noise summary, once a minute
     static unsigned long noiseCheck = 0;
     if (now - noiseCheck >= 60000) {

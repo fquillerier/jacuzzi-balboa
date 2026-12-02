@@ -306,8 +306,11 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       <div class="kv"><span>Commandes en attente</span><span id="queue">0</span></div>
       <div class="kv"><span>Dernier redémarrage</span><span id="boot">-</span></div>
       <div class="kv"><span>Redémarrages</span><span id="boots">-</span></div>
+      <div class="kv"><span>Mémoire libre</span><span id="heap">-</span></div>
       <div class="kv"><span>Mise à jour en ligne</span><span id="updTxt">-</span></div>
+      <div id="updPick" class="hide" style="margin-top:8px"><label class="small" for="updSel">Version à installer</label><br><select id="updSel" style="width:100%;margin-top:4px"></select></div>
       <div id="updNotes" class="small hide" style="white-space:pre-wrap;margin-top:8px;padding:10px;background:var(--bg);border-radius:10px"></div>
+      <div id="updWarn" class="small hide" style="margin-top:8px;padding:10px;background:var(--warn-bg);color:var(--warn);border-radius:10px"></div>
       <button class="btn" id="updCheck">Rechercher une mise à jour</button>
       <button class="btn primary hide" id="updInstall">Installer</button>
       <a class="btn" id="otaLink" href="#">Mise à jour manuelle (fichier)</a>
@@ -452,6 +455,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     var q=parseInt(S.queue||0,10); $('queue').textContent=q;
     $('boot').textContent = S.boot || '-';
     $('boots').textContent = S.boots || '-';
+    $('heap').textContent = S.heap ? Math.round(S.heap/1024)+' Ko (minimum '+Math.round((S.heapMin||0)/1024)+' Ko, plus grand bloc '+Math.round((S.heapBlock||0)/1024)+' Ko)' : '-';
     if (document.activeElement!==$('sniff')) $('sniff').checked = !!S.sniff;
     var busy=q>0;
     ['jet1','jet2','jet3','aux','light'].forEach(function(id){ $(id).classList.toggle('busy', busy); });
@@ -470,29 +474,58 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   }
 
   // ---- online update from the GitHub releases ----
-  var UPD=null, REPO_API='https://api.github.com/repos/fquillerier/jacuzzi-balboa/releases/latest';
+  // Every published version is listed: the newest is chosen by default when it is newer than the installed one,
+  // but any other can be picked (going back to an older version, or reinstalling the same one).
+  var UPD=null, REL=[], REPO_API='https://api.github.com/repos/fquillerier/jacuzzi-balboa/releases?per_page=40';
+  var OTA_MIN='1.7.0';  // older versions have no online update (no way back without the manual update or USB)
   function cmpVer(a,b){ a=String(a).split('.'); b=String(b).split('.'); for(var i=0;i<4;i++){ var x=parseInt(a[i]||0,10), y=parseInt(b[i]||0,10); if(x!==y) return x<y?-1:1; } return 0; }
+  function relFrom(d){
+    var ver=String(d.tag_name||'').replace(/^v/,'');
+    var a=(d.assets||[]).filter(function(x){ return x.name==='jacuzzi-update.bin'; })[0];
+    var m=String(d.body||'').match(/sha256:\s*([0-9a-f]{64})/i);
+    var sha=(a && a.digest && a.digest.indexOf('sha256:')===0) ? a.digest.slice(7) : (m?m[1]:'');
+    if(d.draft || d.prerelease || !/^\d+(\.\d+)*$/.test(ver) || !a || !sha || cmpVer(ver,OTA_MIN)<0) return null;
+    return {ver:ver, url:a.browser_download_url, sha:sha.toLowerCase(), date:String(d.published_at||'').slice(0,10),
+            notes:String(d.body||'').replace(/^.*sha256:.*$/gim,'').replace(/\r/g,'').trim()};
+  }
   function showUpd(txt,notes,canInstall){
     $('updTxt').textContent=txt;
     $('updNotes').textContent=notes||''; $('updNotes').classList.toggle('hide',!notes);
     $('updInstall').classList.toggle('hide',!canInstall);
-    $('updDot').classList.toggle('hide',!canInstall);
+  }
+  function pickUpd(){
+    var r=REL[$('updSel').selectedIndex]; UPD=r||null;
+    if(!r){ showUpd('-','',false); return; }
+    var c=cmpVer(r.ver,S.fw||'0'), w=$('updWarn');
+    $('updInstall').textContent= c>0 ? 'Installer la version '+r.ver : (c===0 ? 'Réinstaller la version '+r.ver : 'Revenir à la version '+r.ver);
+    w.textContent= c<0 ? 'Version plus ancienne que celle installée ('+(S.fw||'-')+') : les fonctions ajoutées depuis ne seront plus disponibles. Les réglages (Wi-Fi, programmes, codes des touches…) sont gardés. Pour revenir ensuite à la dernière version, utilisez de nouveau ce bouton.' : '';
+    w.classList.toggle('hide',c>=0);
+    showUpd(c>0?'Nouvelle version disponible : '+REL[0].ver:'Version installée : '+(S.fw||'-'), r.notes, true);
   }
   function checkUpdate(manual){
     if(manual) $('updTxt').textContent='Vérification…';
-    fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }).then(function(d){
-      var ver=String(d.tag_name||'').replace(/^v/,'');
-      var a=(d.assets||[]).filter(function(x){ return x.name==='jacuzzi-update.bin'; })[0];
-      var m=String(d.body||'').match(/sha256:\s*([0-9a-f]{64})/i);
-      var sha=(a && a.digest && a.digest.indexOf('sha256:')===0) ? a.digest.slice(7) : (m?m[1]:'');
-      if(!ver || !a || !sha){ UPD=null; showUpd('Fichier de mise à jour introuvable','',false); return; }
-      if(cmpVer(ver,S.fw||'0')<=0){ UPD=null; showUpd('Vous avez la dernière version ('+(S.fw||ver)+')','',false); return; }
-      UPD={ver:ver, url:a.browser_download_url, sha:sha.toLowerCase()};
-      var notes=String(d.body||'').replace(/^.*sha256:.*$/gim,'').replace(/\r/g,'').trim();
-      showUpd('Nouvelle version : '+ver+' (installée : '+(S.fw||'-')+')', notes, true);
+    fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }).then(function(list){
+      REL=(list||[]).map(relFrom).filter(function(x){ return x; }).sort(function(a,b){ return cmpVer(b.ver,a.ver); });
+      if(!REL.length){ UPD=null; $('updPick').classList.add('hide'); showUpd('Fichier de mise à jour introuvable','',false); return; }
+      var newer=cmpVer(REL[0].ver,S.fw||'0')>0;
+      $('updDot').classList.toggle('hide',!newer);
+      if(!newer && !manual){ UPD=null; showUpd('Vous avez la dernière version ('+(S.fw||REL[0].ver)+')','',false); return; }
+      var sel=$('updSel'); sel.innerHTML='';
+      var cur=0;
+      REL.forEach(function(r,i){
+        var o=document.createElement('option');
+        var c=cmpVer(r.ver,S.fw||'0');
+        o.textContent=r.ver+(r.date?' ('+r.date+')':'')+(i===0?' – la plus récente':'')+(c===0?' – installée':'');
+        sel.appendChild(o);
+        if(c===0) cur=i;
+      });
+      sel.selectedIndex= newer ? 0 : cur;
+      $('updPick').classList.remove('hide');
+      pickUpd();
     }).catch(function(){ if(manual) showUpd('Impossible de joindre GitHub. Le téléphone a-t-il accès à Internet ?','',false); });
   }
-  var OTA_ERR={'busy':'Des commandes sont en cours d\'envoi, réessayez dans quelques secondes','not newer':'Cette version n\'est pas plus récente','already running':'La mise à jour est déjà en cours','bad url':'Adresse incorrecte','bad sha':'Empreinte du fichier manquante'};
+  $('updSel').onchange=pickUpd;
+  var OTA_ERR={'busy':'Des commandes sont en cours d\'envoi, réessayez dans quelques secondes','not newer':'Cette version n\'est pas plus récente','too old':'Version trop ancienne : elle n\'a pas la mise à jour en ligne','bad version':'Numéro de version incorrect','already running':'La mise à jour est déjà en cours','bad url':'Adresse incorrecte','bad sha':'Empreinte du fichier manquante'};
   function renderOta(){
     var st=S.ota||'';
     if(st==='download'){ $('updTxt').textContent='Téléchargement '+(S.otaPct>=0?S.otaPct:0)+'%'; $('updInstall').classList.add('hide'); }
@@ -502,9 +535,11 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   $('updCheck').onclick=function(){ checkUpdate(true); };
   $('updInstall').onclick=function(){
     if(!UPD) return;
-    if(!confirm('Installer la version '+UPD.ver+' ? Cela prend environ une minute, puis le module redémarre tout seul.')) return;
-    post('/api/ota?url='+encodeURIComponent(UPD.url)+'&sha='+UPD.sha+'&ver='+encodeURIComponent(UPD.ver)).then(function(r){
-      if(r.ok){ toast('Téléchargement de la mise à jour…'); $('updInstall').classList.add('hide'); }
+    var c=cmpVer(UPD.ver,S.fw||'0');
+    var q= c>0 ? 'Installer la version '+UPD.ver+' ?' : (c===0 ? 'Réinstaller la version '+UPD.ver+' ?' : 'Revenir à la version '+UPD.ver+', plus ancienne que la version installée ('+(S.fw||'-')+') ?');
+    if(!confirm(q+' Cela prend environ une minute, puis le module redémarre tout seul.')) return;
+    post('/api/ota?url='+encodeURIComponent(UPD.url)+'&sha='+UPD.sha+'&ver='+encodeURIComponent(UPD.ver)+(c>0?'':'&force=1')).then(function(r){
+      if(r.ok){ toast('Téléchargement de la version '+UPD.ver+'…'); $('updInstall').classList.add('hide'); }
       else toast(OTA_ERR[r.msg]||'La mise à jour n\'a pas démarré');
     });
   };
