@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.0.0"
+#define FW_VERSION "3.1.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -195,6 +195,12 @@ unsigned long faAt = 0;               // millis() of the last FA frame
 uint32_t cmdAckCount = 0;             // commands acknowledged by the controller since boot
 bool kbProc = false;                  // a key sequence (clock setting, filter read-out) is running
 bool seqProc = false;                 // a mode + set-point sequence is running (veille.h)
+char faFull[5] = "";                  // last display showing 4 digits (clock or filter value, e.g. "2300")
+unsigned long faFullAt = 0;
+char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)
+uint32_t fvalsAt = 0;
+uint8_t pump3Lvl = 0;                 // byte 6 high nibble: bits 0-1 pump 3, bits 2-3 blower (seen 2026-12-02)
+uint8_t blowerLvl = 0;
 
 // Raw bus fields published to Home Assistant (hex text, only rebuilt when the bytes change)
 char haRaw[28] = "";                  // FA bytes 8 (low nibble) to 21
@@ -226,6 +232,7 @@ void logAdd(char type, const String& msg);
 #include "spy.h"
 #include "keys.h"
 #include "veille.h"
+#include "wifiscan.h"
 #include "modesched.h"
 #include "spaclock.h"
 
@@ -924,6 +931,7 @@ void setup() {
     // network can be chosen from a phone. No passwords in the source code.
     WiFi.setHostname(NET_NAME);   // must come before WiFi.mode() to be sent to the box
     WiFi.mode(WIFI_STA);
+    wifiPrefsForStrongest();   // several access points with the same name: take the strongest
     WiFiManager wm;
     wm.setHostname(NET_NAME);
     WiFiManagerParameter pMqttHost("mqtt_host", "Serveur MQTT (facultatif, vide = désactivé)", mqttHost, sizeof(mqttHost) - 1);
@@ -1016,6 +1024,10 @@ void setup() {
     webserver.on("/api/target", handleApiTarget);
     webserver.on("/api/mode", handleApiMode);
     webserver.on("/api/wifireset", HTTP_POST, handleApiWifiReset);
+    webserver.on("/api/wifi", HTTP_GET, handleApiWifiGet);
+    webserver.on("/api/wifi/scan", HTTP_POST, handleApiWifiScan);
+    webserver.on("/api/wifi/connect", HTTP_POST, handleApiWifiConnect);
+    webserver.on("/api/wifi/strongest", HTTP_POST, handleApiWifiStrongest);
     webserver.on("/api/config", HTTP_GET, handleApiConfigGet);
     webserver.on("/api/config", HTTP_POST, handleApiConfigPost);
     webserver.on("/api/mqtt", HTTP_GET, handleApiMqttGet);
@@ -1042,6 +1054,7 @@ void setup() {
     webserver.on("/api/clock", HTTP_POST, handleApiClockPost);
     webserver.on("/api/clock/sync", HTTP_POST, handleApiClockSync);
     webserver.on("/api/clock/fread", HTTP_POST, handleApiFilterRead);
+    webserver.on("/api/filter/write", HTTP_POST, handleApiFilterWrite);
     webserver.on("/api/veille", HTTP_GET, handleApiVeilleGet);
     webserver.on("/api/veille", HTTP_POST, handleApiVeillePost);
     webserver.on("/manifest.webmanifest", handleManifest);
@@ -1172,6 +1185,7 @@ void loop() {
     schedTick();
     clockTick();
     veilleTick();
+    wifiTick();
     watchdogTick();
     logTick();
 
@@ -1219,6 +1233,16 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
     faAt = millis();
     memcpy(faBuf, b, GL_FA_LEN);
     faMenu = s.menu;
+    if (isdigit(b[2]) && isdigit(b[3]) && isdigit(b[4]) && isdigit(b[5])) {
+        // a clock or filter value; in the menus it blinks with one field blanked ("  00", "23  ")
+        memcpy(faFull, b + 2, 4);
+        faFull[4] = 0;
+        faFullAt = faAt;
+        if (s.menu >= 0x47 && s.menu <= 0x4b) {
+            memcpy(fvals[s.menu - 0x47], faFull, 5);
+            fvalsAt = nowEpoch();
+        }
+    }
     if (s.hour >= 0) {
         spaHour = s.hour;
         spaMin = s.minute;
@@ -1251,6 +1275,8 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         static const float P2[4] = {0, POWER_PUMP2_LOW, POWER_PUMP2_HIGH, POWER_PUMP2_HIGH};
         pump1Lvl = s.pump1Lvl;
         pump2Lvl = s.pump2Lvl;
+        pump3Lvl = (b[6] >> 4) & 0x03;
+        blowerLvl = (b[6] >> 6) & 0x03;
         pump1State = min<int>(pump1Lvl, PUMP1_STATE_HIGH);
         pump2State = min<int>(pump2Lvl, PUMP2_STATE_HIGH);
         heaterVal = s.heat <= 2 ? s.heat : 0;

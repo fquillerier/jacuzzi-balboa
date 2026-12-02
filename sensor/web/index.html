@@ -79,6 +79,25 @@ h1{font-size:22px;font-weight:700;margin:0}
 .chev{color:var(--muted);font-size:20px;line-height:1}
 .seg.two{grid-template-columns:repeat(2,1fr);margin-bottom:12px}
 #targetHint:empty,#ttt:empty{display:none}
+.wcur{display:flex;align-items:center;gap:10px;font-size:15px}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:16px;flex:none}
+.bars i{display:block;width:4px;background:var(--line);border-radius:1px}
+.bars i:nth-child(1){height:5px}.bars i:nth-child(2){height:8px}.bars i:nth-child(3){height:12px}.bars i:nth-child(4){height:16px}
+.bars.q1 i:nth-child(-n+1),.bars.q2 i:nth-child(-n+2),.bars.q3 i:nth-child(-n+3),.bars.q4 i:nth-child(-n+4){background:var(--accent)}
+.bars.q1 i:nth-child(1){background:var(--warm)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.wnet{border-top:1px solid var(--line);padding:10px 0}
+.wrow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.wrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.wrow .db{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wtag{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-bg);padding:2px 7px;border-radius:999px}
+.wdet{font-size:12px;color:var(--muted);margin-top:2px}
+.wform{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.wform input{flex:1 1 180px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 8px}
+.fgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.fgrid input{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);min-height:44px;box-sizing:border-box;width:100%}
+.fdet summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
 .tsep{height:1px;background:var(--line);margin:14px 0}
 .selrow{display:flex;align-items:center;gap:10px;font-size:14px;padding:12px 14px}
 .kv{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -252,9 +271,19 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     </section>
     <section class="card">
       <div class="label">Cycles de filtration du spa</div>
-      <p class="small">Les cycles de filtration sont exécutés par le spa, selon son horloge. Le <b>relevé</b> parcourt leurs réglages au clavier (Time puis Mode/Prog uniquement) <b>sans rien modifier</b> et note ce que le spa affiche à chaque étape. Il sert à confirmer le format de ces menus sur votre ML700, avant d'activer leur réglage depuis cette page.</p>
-      <button class="btn" id="frRead">Relever les cycles de filtration</button>
-      <div class="log" id="frSteps" style="max-height:none"></div>
+      <div class="fgrid">
+        <label>F1 début<input type="time" id="f1s" step="300"></label>
+        <label>F1 fin<input type="time" id="f1e" step="300"></label>
+        <label>F2 début<input type="time" id="f2s" step="300"></label>
+        <label>F2 fin<input type="time" id="f2e" step="300"></label>
+      </div>
+      <div class="sub" id="fvInfo"></div>
+      <div class="btnrow">
+        <button class="btn primary" id="fwSend">Envoyer au spa</button>
+        <button class="btn" id="frRead">Relire depuis le spa</button>
+      </div>
+      <p class="small">Les cycles sont exécutés par le spa, selon <b>son</b> horloge, par pas de 5 min. En Économie et en Veille, le spa ne chauffe que pendant ces cycles. Le module règle chaque valeur au clavier en lisant l'écran du spa à chaque appui, puis relit tout pour vérifier. Durée totale conseillée : 3 à 4 h par jour, en deux cycles.</p>
+      <details class="fdet"><summary>Détail du dernier relevé</summary><div class="log" id="frSteps" style="max-height:none"></div></details>
     </section>
   </div>
 
@@ -296,6 +325,17 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       <div id="keyRows"></div>
     </section>
     <div class="grp">Réseau et module</div>
+    <section class="card" id="wifiCard">
+      <div class="label">Wi-Fi</div>
+      <div class="wcur" id="wCur">—</div>
+      <div class="sub" id="wLast"></div>
+      <div class="btnrow">
+        <button class="btn primary" id="wScan">Rechercher les réseaux</button>
+        <button class="btn hide" id="wBest">Passer au point d'accès le plus fort</button>
+      </div>
+      <div id="wList"></div>
+      <p class="small">Le signal est mesuré par le module, dans le boîtier du spa. Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Pour changer de réseau, il doit rester sur votre réseau local (même box) pour que la page reste accessible ; si la connexion échoue, le module revient seul à l'ancien réseau après 25 s.</p>
+    </section>
     <section class="card">
       <div class="kv"><span>Firmware</span><span id="fw">-</span></div>
       <div class="kv"><span>Nom sur le réseau</span><span id="nhost">-</span></div>
@@ -447,6 +487,8 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     setTile('jet1', lvl(S.p1l,S.pump1)>0, lvlTxt(lvl(S.p1l,S.pump1)));
     setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2)));
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
+    if(S.p3!==undefined) setTile('jet3', S.p3>0, S.p3>0?'En marche':'Arrêtée');
+    if(S.bl!==undefined) setTile('aux', S.bl>0, S.bl>0?'En marche':'Arrêté');
 
     var m = parseInt(S.mode,10);
     var btns=$('modes').querySelectorAll('button');
@@ -1116,14 +1158,18 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
       var t='';
       if(!r.now) t='Heure exacte inconnue : le module attend l\'accès à Internet.';
       else { var n=new Date(r.now*1000); t='Heure exacte : '+p2(n.getHours())+':'+p2(n.getMinutes());
-        t+=r.spa?(' · heure du spa : '+r.spa+(r.diff===null?'':(Math.abs(r.diff)<2?' (à l\'heure)':' (écart de '+r.diff+' min)'))):' · heure du spa non lue'; }
+        t+=r.spa?(' · heure du spa : '+r.spa+(r.live?'':' (lue '+fmtWhen(r.spaAt)+')')+(r.diff===null?'':(Math.abs(r.diff)<2?', à l\'heure':', écart de '+r.diff+' min'))):' · heure du spa pas encore lue (bouton ci-dessous)'; }
       if(!r.ok) t+=' · réglage automatique en attente d\'une première mise à l\'heure réussie';
       $('ckInfo').textContent=t;
-      var l=r.job==='sync'?'Mise à l\'heure en cours… (les autres commandes attendent)':r.job==='fread'?'Relevé en cours…':'';
+      var l={sync:'Horloge du spa : lecture / réglage en cours… (les autres commandes attendent)',fread:'Relevé de la filtration en cours…',fwrite:'Réglage de la filtration en cours… (ne touchez pas au clavier du spa)',fcheck:'Vérification de la filtration en cours…'}[r.job]||'';
       if(!l && r.last){ var d=new Date(r.lastAt*1000); l=(r.lastOk?'✓ ':'⚠ ')+(r.lastAt?fmtWhen(r.lastAt)+' : ':'')+r.last; }
       $('ckLast').textContent=l;
       $('ckLast').style.color=(!r.job && r.last && !r.lastOk)?'var(--warm)':'';
-      $('ckSync').disabled=!!r.job; $('frRead').disabled=!!r.job;
+      $('ckSync').disabled=!!r.job; $('frRead').disabled=!!r.job; $('fwSend').disabled=!!r.job;
+      var fv=r.fv||{}, ids=['f1s','f1e','f2s','f2e'];
+      if(fv.f1s && !CK.dirty) ids.forEach(function(k){ if(document.activeElement!==$(k)) $(k).value=fv[k]; });
+      $('fvInfo').textContent = fv.f1s ? ('Lu sur le spa '+fmtWhen(fv.at)+' : F1 '+fv.f1s+'–'+fv.f1e+', F2 '+fv.f2s+'–'+fv.f2e+' · filtration '+fDur(fv)) : 'Valeurs du spa pas encore lues : « Relire depuis le spa ».';
+
       var fs=r.fr&&r.fr.steps||[], box=$('frSteps'); box.innerHTML='';
       if(fs.length){
         var h=document.createElement('div'); h.className='small'; h.style.wordBreak='normal'; h.style.fontFamily='inherit'; h.textContent='Relevé '+(r.fr.at?fmtWhen(r.fr.at):'')+(r.fr.done?'':' (en cours)')+' : touche → menu · affichage'; box.appendChild(h);
@@ -1135,6 +1181,17 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   }
   $('ckAuto').onchange=function(){ var on=this.checked; post('/api/clock?auto='+(on?1:0)).then(function(r){ toast(r.ok?(on?'Mise à l\'heure automatique activée':'Mise à l\'heure automatique désactivée'):'Échec'); loadClock(); }); };
   $('ckSync').onclick=function(){ post('/api/clock/sync').then(function(r){ toast(r.ok?'Mise à l\'heure du spa lancée':(CK_ERR[r.msg]||'Impossible pour le moment')); loadClock(); }); };
+  function fMin(v){ if(!v) return null; var p=v.split(':'); return (+p[0])*60+(+p[1]); }
+  function fSpan(a,b){ a=fMin(a); b=fMin(b); if(a===null||b===null) return 0; return ((b-a)%1440+1440)%1440; }
+  function fDur(v){ var m=fSpan(v.f1s,v.f1e)+fSpan(v.f2s,v.f2e); return Math.floor(m/60)+' h '+p2(m%60)+' par jour'; }
+  ['f1s','f1e','f2s','f2e'].forEach(function(k){ $(k).addEventListener('input',function(){ CK.dirty=true; }); });
+  $('fwSend').onclick=function(){
+    var v={}, bad=false;
+    ['f1s','f1e','f2s','f2e'].forEach(function(k){ v[k]=$(k).value; var m=fMin(v[k]); if(m===null||m%5) bad=true; });
+    if(bad){ toast('Heures complètes, par pas de 5 min (ex. 08:00, 08:05…)'); return; }
+    if(!confirm('Envoyer au spa : F1 '+v.f1s+'–'+v.f1e+', F2 '+v.f2s+'–'+v.f2e+' ('+fDur(v)+') ?\nLe module va appuyer sur Time, Mode/Prog, Warm et Cool : ne touchez pas au clavier du spa pendant environ une minute.')) return;
+    post('/api/filter/write?f1s='+v.f1s+'&f1e='+v.f1e+'&f2s='+v.f2s+'&f2e='+v.f2e).then(function(r){ toast(r.ok?'Réglage de la filtration lancé':(CK_ERR[r.msg]||'Impossible pour le moment')); CK.dirty=false; loadClock(); });
+  };
   $('frRead').onclick=function(){ post('/api/clock/fread').then(function(r){ toast(r.ok?'Relevé lancé':(CK_ERR[r.msg]||'Impossible pour le moment')); loadClock(); }); };
   loadKeys(); loadSched(false); setInterval(function(){ loadSched(false); },300000);
 
@@ -1335,6 +1392,63 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
   function loadHistory(){ if(!feat('graph').v) return; api('/api/history').then(function(r){ if(r && r.t) drawChart(r); }); }
   setInterval(loadHistory, 300000);
 
+  // ---- Wi-Fi survey ----
+  var WF={timer:null, open:''};
+  function wq(r){ return r>=-60?4:(r>=-67?3:(r>=-75?2:1)); }
+  function wqTxt(r){ return r>=-60?'excellent':(r>=-67?'bon':(r>=-75?'moyen':(r>=-82?'faible':'très faible'))); }
+  function wBars(r){ var b=document.createElement('span'); b.className='bars q'+wq(r); for(var i=0;i<4;i++) b.appendChild(document.createElement('i')); b.setAttribute('aria-hidden','true'); return b; }
+  function loadWifi(){
+    api('/api/wifi').then(function(r){
+      if(!r || r.ssid===undefined) return;
+      var c=$('wCur'); c.textContent='';
+      if(r.ssid){ c.appendChild(wBars(r.rssi)); var t=document.createElement('span'); t.innerHTML='<b></b> · '+r.rssi+' dBm ('+wqTxt(r.rssi)+') · canal '+r.ch; t.firstChild.textContent=r.ssid; c.appendChild(t); }
+      else c.textContent='Non connecté';
+      var l=r.job?'Changement de réseau en cours… la page va se reconnecter.':(r.last?((r.lastOk?'✓ ':'⚠ ')+(r.lastAt?fmtWhen(r.lastAt)+' : ':'')+r.last):'');
+      $('wLast').textContent=l;
+      $('wScan').disabled=!!(r.scanning||r.job); $('wScan').textContent=r.scanning?'Recherche…':'Rechercher les réseaux';
+      // group access points by network name
+      var g={}; (r.nets||[]).forEach(function(n){ var k=n.ssid||'(réseau masqué)'; (g[k]=g[k]||[]).push(n); });
+      var names=Object.keys(g).sort(function(a,b){ return Math.max.apply(null,g[b].map(function(x){return x.rssi;}))-Math.max.apply(null,g[a].map(function(x){return x.rssi;})); });
+      var curAps=r.ssid&&g[r.ssid]?g[r.ssid]:[];
+      var best=curAps.reduce(function(m,x){ return x.rssi>m.rssi?x:m; },{rssi:-999});
+      $('wBest').classList.toggle('hide', !(curAps.length>1 && best.bssid && best.bssid.toLowerCase()!==String(r.bssid).toLowerCase() && best.rssi>=r.rssi+6));
+      var box=$('wList'); box.textContent='';
+      if(r.scanAt && !names.length){ var e=document.createElement('p'); e.className='small'; e.textContent='Aucun réseau trouvé.'; box.appendChild(e); }
+      if(r.scanAt && names.length){ var h=document.createElement('div'); h.className='small'; h.textContent='Réseaux vus '+fmtWhen(r.scanAt)+' (du plus fort au plus faible) :'; box.appendChild(h); }
+      names.forEach(function(nm){
+        var aps=g[nm].sort(function(a,b){return b.rssi-a.rssi;}), top=aps[0], cur=(nm===r.ssid);
+        var d=document.createElement('div'); d.className='wnet';
+        var b=document.createElement('button'); b.className='wrow'; b.appendChild(wBars(top.rssi));
+        var n=document.createElement('span'); n.className='nm'; n.textContent=nm; b.appendChild(n);
+        if(cur){ var tg=document.createElement('span'); tg.className='wtag'; tg.textContent='connecté'; b.appendChild(tg); }
+        var db=document.createElement('span'); db.className='db'; db.textContent=top.rssi+' dBm'; b.appendChild(db);
+        d.appendChild(b);
+        var det=document.createElement('div'); det.className='wdet';
+        det.textContent=wqTxt(top.rssi)+' · canal '+top.ch+(top.open?' · ouvert':' · protégé')+(aps.length>1?' · '+aps.length+' points d\'accès ('+aps.map(function(a){return a.rssi;}).join(', ')+' dBm)':'');
+        d.appendChild(det);
+        if(!cur && nm!=='(réseau masqué)'){
+          b.onclick=function(){ WF.open = WF.open===nm?'':nm; loadWifi(); };
+          if(WF.open===nm){
+            var f=document.createElement('div'); f.className='wform';
+            var pw=document.createElement('input'); pw.type='password'; pw.placeholder=top.open?'(réseau ouvert)':'Mot de passe du Wi-Fi'; pw.autocomplete='off'; pw.setAttribute('aria-label','Mot de passe de '+nm);
+            var go=document.createElement('button'); go.className='btn primary'; go.textContent='Se connecter';
+            go.onclick=function(){
+              if(!top.open && !pw.value){ toast('Mot de passe nécessaire'); return; }
+              if(!confirm('Connecter le module à « '+nm+' » ? La page sera coupée quelques secondes ; en cas d\'échec, retour automatique à « '+r.ssid+' ».')) return;
+              fetch('/api/wifi/connect?ssid='+encodeURIComponent(nm)+'&pass='+encodeURIComponent(pw.value),{method:'POST'}).then(function(x){return x.json();}).then(function(x){ toast(x.ok?'Connexion en cours…':'Impossible pour le moment'); WF.open=''; setTimeout(loadWifi,30000); }).catch(function(){});
+            };
+            f.appendChild(pw); f.appendChild(go); d.appendChild(f); setTimeout(function(){ pw.focus(); },50);
+          }
+        }
+        box.appendChild(d);
+      });
+      clearTimeout(WF.timer);
+      if(r.scanning||r.job) WF.timer=setTimeout(loadWifi, r.job?4000:1200);
+    });
+  }
+  $('wScan').onclick=function(){ post('/api/wifi/scan').then(function(r){ if(!r.ok) toast('Recherche impossible pour le moment'); setTimeout(loadWifi,1500); }); };
+  $('wBest').onclick=function(){ if(!confirm('Reconnecter le module au point d\'accès le plus fort du même réseau ? Coupure de quelques secondes.')) return; post('/api/wifi/strongest').then(function(r){ toast(r.ok?'Reconnexion en cours…':'Impossible pour le moment'); setTimeout(loadWifi,8000); }); };
+
   // ---- tabs (Spa, Programmes, Historique, Réglages, Dépannage) ----
   // The sections that load their data when opened (programmes, journal, spy) keep their 'toggle' listeners:
   // the tab manager sets el.open and fires 'toggle' when a section is shown or hidden.
@@ -1361,6 +1475,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
     syncPanels();
     if(changed) window.scrollTo(0,0);
     if(t==='historique') $('histOff').classList.toggle('hide', !!feat('graph').v);
+    if(t==='reglages') loadWifi();
   }
   $('dSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; dSub=b.dataset.d; try{ localStorage.setItem('dSub',dSub); }catch(x){} location.hash='#'+dSub; };
   window.addEventListener('hashchange',function(){ showTab(location.hash.slice(1)); });
