@@ -237,11 +237,15 @@ void veilleTick() {
 }
 
 // GET /api/veille
-void handleApiVeilleGet() {
+String veilleJson() {
   String j = "{\"on\":" + String(vOn ? 1 : 0) + ",\"st\":" + String(vSleepT, 1) + ",\"wt\":" + String(vWakeT, 1) +
              ",\"follow\":" + String(vFollow ? 1 : 0) + ",\"job\":" + String(seqProc ? 1 : 0) + ",\"last\":\"" +
              jsonEscape(vLast) + "\",\"lastAt\":" + String(vLastAt) + ",\"lastOk\":" + String(vLastOk ? 1 : 0) + "}";
-  webserver.send(200, "application/json", j);
+  return j;
+}
+
+void handleApiVeilleGet() {
+  webserver.send(200, "application/json", veilleJson());
 }
 
 // POST /api/veille?on=1&st=26&wt=34&follow=1

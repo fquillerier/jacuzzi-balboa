@@ -25,45 +25,108 @@ extern volatile int otaPct;
 extern TaskHandle_t otaTask;
 bool keyValid(const String& h);  // keys.h
 
-String getStatusJSON() {
-  String j;
-  j.reserve(1100);
-  j = "{\"type\": \"status\", \"data\" : {";
-  j += " \"temp\": \"" + String(tubTemp, 1) + "\"";
-  j += ", \"target\": \"" + String(tubTargetTemp, 1) + "\"";
-  j += ", \"heater\": " + String(heaterState ? "true" : "false");
-  j += ", \"heat\": " + String(heaterVal);
-  j += ", \"standby\": " + String(faMenu == MENU_STANDBY ? "true" : "false");
-  j += ", \"light\": " + String(lightState ? "true" : "false");
-  j += ", \"pump1\": " + String(pump1State);
-  j += ", \"pump2\": " + String(pump2State);
-  j += ", \"p1l\": " + String(pump1Lvl);
-  j += ", \"p2l\": " + String(pump2Lvl);
-  j += ", \"mode\": \"" + String(modeIdx) + "\"";
-  j += ", \"state\": \"" + jsonEscape(state) + "\"";
-  j += ", \"time\": \"" + jsonEscape(timeString) + "\"";
-  j += ", \"timeToTemp\": " + String(timeToTempMin());
-  j += ", \"queue\": " + String(sendBuffer.itemCount());
-  j += ", \"panel\": " + String(panelDetected ? "true" : "false");
-  j += ", \"mqtt\": " + String(mqttEnabled ? "true" : "false");
-  j += ", \"mqttOk\": " + String(mqttEnabled && mqtt.isConnected() ? "true" : "false");
-  j += ", \"mqttTls\": " + String(mqttTlsOn ? "true" : "false");
-  j += ", \"uptime\": " + String(lastUptime);
-  j += ", \"msg\": \"" + jsonEscape(panelMsg) + "\"";
+#include <stdarg.h>
+
+// Small JSON writer into a fixed buffer: no String, no heap allocation.
+struct JsonBuf {
+  char* p;
+  size_t cap;
+  size_t n = 0;
+  JsonBuf(char* buf, size_t size) : p(buf), cap(size) { p[0] = 0; }
+  void raw(const char* s) {
+    while (*s && n + 1 < cap) p[n++] = *s++;
+    p[n] = 0;
+  }
+  void fmt(const char* f, ...) {
+    if (n + 1 >= cap) return;
+    va_list a;
+    va_start(a, f);
+    int k = vsnprintf(p + n, cap - n, f, a);
+    va_end(a);
+    if (k > 0) n = (n + k < cap) ? n + k : cap - 1;
+  }
+  void key(const char* k) {   // ,"k":
+    if (n && p[n - 1] != '{') raw(",");
+    raw("\"");
+    raw(k);
+    raw("\":");
+  }
+  void str(const char* k, const char* v) {   // escaped string value
+    key(k);
+    raw("\"");
+    for (; *v && n + 3 < cap; v++) {
+      char c = *v;
+      if (c == '"' || c == '\\') {
+        p[n++] = '\\';
+        p[n++] = c;
+      } else {
+        p[n++] = (uint8_t)c < 0x20 ? ' ' : c;
+      }
+    }
+    p[n] = 0;
+    raw("\"");
+  }
+  void num(const char* k, long v) { key(k); fmt("%ld", v); }
+  void boolean(const char* k, bool v) { key(k); raw(v ? "true" : "false"); }
+};
+
+// Live status, sent over the WebSocket when it changes (and by /api/status). Only what changes while the
+// module runs: the fixed information (version, network, restarts) is in /api/info.
+#define STATUS_JSON_MAX 900
+size_t statusJson(char* out, size_t cap) {
+  JsonBuf j(out, cap);
+  j.raw("{\"type\":\"status\",\"data\":{");
+  j.key("temp"); j.fmt("\"%.1f\"", tubTemp);
+  j.key("target"); j.fmt("\"%.1f\"", tubTargetTemp);
+  j.boolean("heater", heaterState);
+  j.num("heat", heaterVal);
+  j.boolean("standby", faMenu == MENU_STANDBY);
+  j.boolean("light", lightState);
+  j.num("pump1", pump1State);
+  j.num("pump2", pump2State);
+  j.num("p1l", pump1Lvl);
+  j.num("p2l", pump2Lvl);
+  j.key("mode"); j.fmt("\"%d\"", modeIdx);
+  j.str("state", state.c_str());
+  j.str("time", timeString.c_str());
+  j.num("timeToTemp", timeToTempMin());
+  j.num("queue", sendBuffer.itemCount());
+  j.boolean("panel", panelDetected);
+  j.boolean("mqttOk", mqttEnabled && mqtt.isConnected());
+  j.num("uptime", lastUptime);
+  j.str("msg", panelMsg.c_str());
   // true while the display text was seen in the last 60 s (Balboa alternates error codes with the temperature)
-  j += ", \"msgActive\": " + String((panelMsgSeen && millis() - panelMsgSeen < 60000UL) ? "true" : "false");
-  j += ", \"fw\": \"" FW_VERSION "\"";
-  j += ", \"ip\": \"" + WiFi.localIP().toString() + "\", \"mac\": \"" + WiFi.macAddress() + "\", \"host\": \"" NET_NAME "\"";
-  j += ", \"boot\": \"" + jsonEscape(bootReason) + "\"";
-  j += ", \"boots\": " + String(bootCount);
-  j += ", \"p5\": " + String(pin5Rate);
-  j += ", \"ota\": \"" + jsonEscape(String(otaState)) + "\"";
-  j += ", \"otaPct\": " + String((int)otaPct);
-  j += ", \"sniff\": " + String(sniffOn ? "true" : "false");
-  j += ", \"spy\": " + String(spyMode);
-  j += ", \"jet3\": " + String(COMMAND_JET3.length() ? "true" : "false");
-  j += " } }";
-  return j;
+  j.boolean("msgActive", panelMsgSeen && millis() - panelMsgSeen < 60000UL);
+  j.num("p5", pin5Rate);
+  j.str("ota", otaState);
+  j.num("otaPct", otaPct);
+  j.boolean("sniff", sniffOn);
+  j.num("spy", spyMode);
+  j.boolean("jet3", COMMAND_JET3.length() > 0);
+  j.raw("}}");
+  return j.n;
+}
+
+// Fixed information: read by the page once, and again after a reconnection (the module may have restarted)
+String infoJson() {
+  char b[400];
+  JsonBuf j(b, sizeof(b));
+  j.raw("{");
+  j.str("fw", FW_VERSION);
+  j.str("ip", WiFi.localIP().toString().c_str());
+  j.str("mac", WiFi.macAddress().c_str());
+  j.str("host", NET_NAME);
+  j.str("boot", bootReason.c_str());
+  j.num("boots", bootCount);
+  j.boolean("mqtt", mqttEnabled);
+  j.boolean("mqttTls", mqttTlsOn);
+  j.raw("}");
+  return String(b);
+}
+
+// GET /api/info
+void handleApiInfo() {
+  webserver.send(200, "application/json", infoJson());
 }
 
 // The page is stored gzip-compressed (about 3 times smaller, so about 3 times less time with the loop blocked
@@ -130,7 +193,10 @@ void handleApiMem() {
 
 // /api/status
 void handleApiStatus() {
-  webserver.send(200, "application/json", getStatusJSON());
+  char b[STATUS_JSON_MAX];
+  size_t n = statusJson(b, sizeof(b));
+  webserver.send(200, "application/json", b);
+  (void)n;
 }
 
 // /api/cmd?a=up|down|light|jet1|jet2|jet3|aux|mode|time
@@ -315,11 +381,14 @@ String uiTitle() {
   return t.length() > 0 ? t : String("Spa");
 }
 
+String configJson() {
+  String cfg = prefs.getString("uiCfg", "");
+  return "{\"title\": \"" + jsonEscape(uiTitle()) + "\", \"cfg\": \"" + jsonEscape(cfg) + "\"}";
+}
+
 // GET /api/config
 void handleApiConfigGet() {
-  String cfg = prefs.getString("uiCfg", "");
-  String j = "{\"title\": \"" + jsonEscape(uiTitle()) + "\", \"cfg\": \"" + jsonEscape(cfg) + "\"}";
-  webserver.send(200, "application/json", j);
+  webserver.send(200, "application/json", configJson());
 }
 
 // POST /api/config  (form fields: title, cfg)
@@ -452,10 +521,10 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
         IPAddress ip = webSocket.remoteIP(num);
         Serial.printf("[%u] Connected from %d.%d.%d.%d url: %s\n", num, ip[0], ip[1], ip[2], ip[3], payload);
 
-        // send message to client
-        String json = getStatusJSON();
-        Serial.println(json);
-        webSocket.sendTXT(num, json);
+        // send the current status to the new client
+        char b[STATUS_JSON_MAX];
+        size_t n = statusJson(b, sizeof(b));
+        webSocket.sendTXT(num, b, n);
       }
       break;
     case WStype_TEXT:

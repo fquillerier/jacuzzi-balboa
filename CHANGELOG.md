@@ -22,6 +22,13 @@ Optimisations
 - La température affichée est lue à chaque trame (avant : jusqu'à une minute de retard).
 - Page web compressée (90 Ko → 28 Ko) et gardée en cache par le téléphone tant qu'elle ne change pas.
 
+Page web
+- Journal envoyé par morceaux de 2 Ko : le module ne réserve plus jusqu'à 30 Ko d'un seul bloc à chaque ouverture du journal.
+- Statut en direct allégé et construit dans un tampon fixe (sans allocation). Les informations fixes (version, adresse IP et MAC, nom réseau, redémarrages, MQTT activé ou non) passent dans la nouvelle route `/api/info`, lue à l'ouverture de la page et après une reconnexion.
+- Ouverture de la page : une requête `/api/init` remplace cinq requêtes séparées (infos, personnalisation, codes des touches, programmes, veille).
+- Page en arrière-plan plus de 30 s (téléphone verrouillé, autre application) : la connexion en direct est coupée, puis rouverte au retour sur la page.
+- Liste des versions gardée 6 h sur le téléphone ; le bouton « Rechercher une mise à jour » interroge toujours GitHub.
+
 Mise à jour en ligne
 - Choix de la version à installer : Réglages → Rechercher une mise à jour affiche la liste des versions publiées (la plus récente par défaut). On peut aussi revenir à une version plus ancienne, jusqu'à la 1.7.0, ou réinstaller la version actuelle, après confirmation. Les réglages sont gardés.
 

@@ -210,7 +210,7 @@ void schedTick() {
 }
 
 // GET /api/sched
-void handleApiSchedGet() {
+String schedJson() {
   uint32_t now = nowEpoch();
   int nm = -1;
   uint32_t next = now ? schedNext(now, &nm) : 0;
@@ -227,7 +227,11 @@ void handleApiSchedGet() {
   }
   j += "],\"now\":" + String(now) + ",\"spa\":\"" + jsonEscape(timeString) + "\",\"next\":" + String(next) +
        ",\"nextMode\":" + String(nm) + ",\"pending\":" + String(schedPending) + "}";
-  webserver.send(200, "application/json", j);
+  return j;
+}
+
+void handleApiSchedGet() {
+  webserver.send(200, "application/json", schedJson());
 }
 
 // POST /api/sched?en=1&w=…&o=…

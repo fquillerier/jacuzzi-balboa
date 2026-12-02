@@ -186,26 +186,51 @@ String logEscape(const char* s) {
 
 // GET /api/log?since=<seq>
 //  -> {"now": <ms>, "epoch": <unix or 0>, "boot": <n>, "seq": <newest>, "lines": [[seq, ms, epoch, boot, "T", "text"], ...]}
+// Sent in pieces of about 2 KB: the whole log (up to ~30 KB) is never put in one block of memory, which on a
+// module running for weeks is the kind of allocation that fails once the memory is fragmented.
 void handleApiLog() {
   uint32_t since = webserver.hasArg("since") ? strtoul(webserver.arg("since").c_str(), NULL, 10) : 0;
-  if (since > logSeq) since = 0;
-  uint32_t first = logSeq > LOG_N ? logSeq - LOG_N + 1 : 1;
+  uint32_t last = logSeq;
+  if (since > last) since = 0;
+  uint32_t first = last > LOG_N ? last - LOG_N + 1 : 1;
   if (since + 1 > first) first = since + 1;
-  String j;
-  j.reserve(200 + (logSeq - first + 1) * 70);
-  j = "{\"now\": " + String(millis()) + ", \"epoch\": " + String(nowEpoch()) + ", \"boot\": " + String(logBoot) +
-      ", \"seq\": " + String(logSeq) + ", \"lines\": [";
+  webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  webserver.send(200, "application/json",
+                 "{\"now\": " + String(millis()) + ", \"epoch\": " + String(nowEpoch()) + ", \"boot\": " + String(logBoot) +
+                     ", \"seq\": " + String(last) + ", \"lines\": [");
+  String chunk;
+  chunk.reserve(2300);
   bool comma = false;
-  for (uint32_t s = first; s <= logSeq && s > 0; s++) {
-    LogLine& l = logBuf[s % LOG_N];
+  for (uint32_t s = first; s <= last && s > 0; s++) {
+    LogLine l;
+    portENTER_CRITICAL(&logMux);   // the update task may be writing a line
+    l = logBuf[s % LOG_N];
+    portEXIT_CRITICAL(&logMux);
     if (l.seq != s) continue;
-    if (comma) j += ',';
+    l.text[LOG_LEN - 1] = 0;
+    if (comma) chunk += ',';
     comma = true;
-    j += "[" + String(l.seq) + "," + String(l.ms) + "," + String(l.epoch) + "," + String(l.boot) + ",\"" +
-         String(l.type) + "\",\"" + logEscape(l.text) + "\"]";
+    chunk += '[';
+    chunk += l.seq;
+    chunk += ',';
+    chunk += l.ms;
+    chunk += ',';
+    chunk += l.epoch;
+    chunk += ',';
+    chunk += l.boot;
+    chunk += ",\"";
+    chunk += l.type;
+    chunk += "\",\"";
+    chunk += logEscape(l.text);
+    chunk += "\"]";
+    if (chunk.length() > 2000) {
+      webserver.sendContent(chunk);
+      chunk = "";
+    }
   }
-  j += "]}";
-  webserver.send(200, "application/json", j);
+  chunk += "]}";
+  webserver.sendContent(chunk);
+  webserver.sendContent("");
 }
 
 // POST /api/time?t=<unix> - the page sends the phone's clock when the module has no internet time

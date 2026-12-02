@@ -156,7 +156,6 @@ unsigned long msgStartTime;
 unsigned long timeSinceMsgStart;
 int cmdTimeUs = 0;           // timeSinceMsgStart of the last accepted command (Home Assistant "Command Time")
 
-String lastJSON = "";
 uint32_t lastUptime = 0;
 String timeString = "";
 boolean panelDetected = false;
@@ -1010,6 +1009,8 @@ void setup() {
     webserver.on("/send", handleSend);
     webserver.on("/api/status", handleApiStatus);
     webserver.on("/api/mem", HTTP_GET, handleApiMem);
+    webserver.on("/api/info", HTTP_GET, handleApiInfo);
+    webserver.on("/api/init", HTTP_GET, handleApiInit);
     webserver.on("/api/cmd", handleApiCmd);
     webserver.on("/api/target", handleApiTarget);
     webserver.on("/api/mode", handleApiMode);
@@ -1136,15 +1137,18 @@ void loop() {
             webserver.handleClient();
             webSocket.loop();
 
-            // The status JSON is about 1 KB: build it a few times a second, not at every turn of the loop
+            // The status is built a few times a second (not at every turn of the loop), in a fixed buffer,
+            // and sent only when it changed
             static unsigned long lastJsonAt = 0;
             if (millis() - lastJsonAt >= WS_STATUS_MS) {
                 lastJsonAt = millis();
                 if (webSocket.connectedClients(false) > 0) {
-                    String json = getStatusJSON();
-                    if (json != lastJSON) {
-                        webSocket.broadcastTXT(json);
-                        lastJSON = json;
+                    static char cur[STATUS_JSON_MAX];
+                    static char sent[STATUS_JSON_MAX] = "";
+                    size_t n = statusJson(cur, sizeof(cur));
+                    if (strcmp(cur, sent) != 0) {
+                        webSocket.broadcastTXT(cur, n);
+                        memcpy(sent, cur, n + 1);
                     }
                 }
             }
@@ -1165,6 +1169,19 @@ void loop() {
     logTick();
 
     esp_task_wdt_reset();
+}
+
+// GET /api/init -> what the page needs when it opens, in one request instead of five (each request is a new
+// connection, and the module serves one per turn of its loop):
+// {"info":…, "config":…, "keys":…, "sched":…, "veille":…} (same content as /api/info, /api/config, …)
+void handleApiInit() {
+    webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    webserver.send(200, "application/json", "{\"info\":" + infoJson());
+    webserver.sendContent(",\"config\":" + configJson());
+    webserver.sendContent(",\"keys\":" + keysJson());
+    webserver.sendContent(",\"sched\":" + schedJson());
+    webserver.sendContent(",\"veille\":" + veilleJson() + "}");
+    webserver.sendContent("");
 }
 
 // ---------------------------------------------------------------------------

@@ -73,7 +73,7 @@ void keysLoad() {
 }
 
 // GET /api/keys -> {"keys":[{"id":"up","name":"…","code":"fb06…","def":"fb06…"},…]}
-void handleApiKeysGet() {
+String keysJson() {
   String j = "{\"keys\":[";
   for (int i = 0; i < K_COUNT; i++) {
     if (i) j += ',';
@@ -81,7 +81,11 @@ void handleApiKeysGet() {
          "\",\"code\":\"" + keyCode[i] + "\",\"def\":\"" + String(KEY_DEFS[i].def) + "\"}";
   }
   j += "]}";
-  webserver.send(200, "application/json", j);
+  return j;
+}
+
+void handleApiKeysGet() {
+  webserver.send(200, "application/json", keysJson());
 }
 
 // POST /api/keys?id=jet3&h=fb06…   (h empty = back to the default code)
