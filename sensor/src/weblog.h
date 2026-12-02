@@ -63,11 +63,19 @@ void logStore(char type, const char* text, uint32_t epoch, uint16_t boot, uint32
   strlcpy(l.text, text, LOG_LEN);
 }
 
+// The online update task (core 0) also writes to the log: the ring buffer is protected by a spinlock,
+// and only the main loop task writes to the telnet clients.
+portMUX_TYPE logMux = portMUX_INITIALIZER_UNLOCKED;
+TaskHandle_t logLoopTask = NULL;
+
 void logAdd(char type, const String& msg) {
-  logStore(type, msg.c_str(), nowEpoch(), logBoot, millis());
+  uint32_t ep = nowEpoch();
+  portENTER_CRITICAL(&logMux);
+  logStore(type, msg.c_str(), ep, logBoot, millis());
+  portEXIT_CRITICAL(&logMux);
   if (type == 'E') logFlashUrgent = true;
   Serial.printf("[%c] %s\n", type, msg.c_str());
-  if (WiFi.status() == WL_CONNECTED) telnetSend(String(type) + " " + msg);
+  if (xTaskGetCurrentTaskHandle() == logLoopTask && WiFi.status() == WL_CONNECTED) telnetSend(String(type) + " " + msg);
 }
 
 void logClear() {
@@ -120,6 +128,7 @@ void logLoadFlash() {
 // Called once at boot, before the first logAdd()
 void logBegin(uint16_t boot, bool powerLoss) {
   logBoot = boot;
+  logLoopTask = xTaskGetCurrentTaskHandle();
   bool ramOk = !powerLoss && logMagic == LOG_MAGIC && logSeq < 100000000UL;
   if (ramOk) {
     for (int i = 0; i < LOG_N; i++) logBuf[i].text[LOG_LEN - 1] = 0;  // never trust an unterminated string

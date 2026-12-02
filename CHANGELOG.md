@@ -2,6 +2,30 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.0.0
+Version « optimisation » : le fonctionnement et la page sont les mêmes, le module répond plus vite sur le bus et plusieurs défauts sont corrigés.
+
+Corrections
+- Route de débogage `/send` : un code trop long écrasait la mémoire et faisait redémarrer le module. Tous les codes de touche sont maintenant vérifiés avant d'entrer dans la file (18 caractères hexadécimaux « fb06… »).
+- Journal telnet (port 23) : les clients connectés ne recevaient presque rien. Ils reçoivent maintenant toutes les lignes.
+- Home Assistant : la bibliothèque MQTT était utilisée par deux tâches à la fois (risque de messages corrompus ou de plantage). Une seule tâche s'en sert désormais.
+- Home Assistant : les commandes passent par les mêmes contrôles que la page (séquence en cours comme la mise à l'heure, Standby, file pleine, signal de sélection absent). Elles ne peuvent plus perturber une mise à l'heure ou le passage en veille.
+- Home Assistant : la température de l'eau du thermostat est mise à jour en continu (elle ne l'était qu'à la connexion).
+- Pompes : toutes les combinaisons de vitesses renvoyées par le spa sont lues (certaines laissaient l'état figé).
+- Puissance estimée : le chauffage n'est plus compté pendant la simple vérification de la température.
+
+Optimisations
+- Les trames du bus sont décodées directement depuis les octets, sans texte intermédiaire : plus d'allocations mémoire dans la boucle du bus.
+- La file de commandes ne contient plus de textes mais des trames de 9 octets.
+- L'état envoyé à la page par WebSocket est reconstruit 4 fois par seconde au plus, au lieu de plusieurs milliers.
+- Le journal de chaque commande est écrit après l'envoi sur le bus, plus pendant le court créneau où le spa attend la réponse.
+- La température affichée est lue à chaque trame (avant : jusqu'à une minute de retard).
+- Page web compressée (90 Ko → 28 Ko) et gardée en cache par le téléphone tant qu'elle ne change pas.
+
+Maintenance
+- Décodage des trames dans `glframe.h`, testé sur les captures du dépôt (`pio test -e native`, lancé aussi par la compilation sur GitHub).
+- Code mort retiré : branches ESP8266 et RSC3 (qui ne compilaient plus), messages AE ignorés, bibliothèque ArduinoQueue.
+
 ## 2.1.0
 - Home Assistant hébergé en ligne : connexion MQTT **chiffrée (TLS)** quand le port est 8883, pour utiliser un serveur MQTT en ligne (HiveMQ Cloud…). Le port 1883 reste une connexion simple, pour un serveur sur le réseau local. Le certificat du serveur n'est pas vérifié (même choix que la mise à jour en ligne).
 - Réglages → Home Assistant (MQTT) : serveur, port, utilisateur et mot de passe modifiables depuis la page (le module redémarre), sans repasser par « Changer de réseau Wi-Fi ». Le mot de passe enregistré n'est jamais renvoyé par le module.

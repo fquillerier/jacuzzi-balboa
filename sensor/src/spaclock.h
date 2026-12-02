@@ -15,8 +15,6 @@
 // shown, never changed. Writing the filter cycles needs the display format of these menus, which this
 // read-out records (journal, page).
 
-String cleanAscii(String hex);   // defined in sensor.cpp
-
 #define CK_SETTLE_MS 700UL          // after an accepted key, wait for the display to follow
 #define CK_KEY_TIMEOUT_MS 15000UL   // a key that never leaves the queue
 #define CK_PRESS_S 1.2f             // average time per key, to aim at the time when the setting ends
@@ -29,7 +27,7 @@ enum CkJob { CJ_NONE = 0, CJ_SYNC = 1, CJ_FREAD = 2 };
 
 struct CkStepRec {
   char key;        // 'T' Time, 'M' Mode/Prog
-  String menu;
+  String menu;     // menu byte, in hex
   String disp;
   String hex;
 };
@@ -70,22 +68,20 @@ uint32_t ckFrAt = 0;
 bool ckFrDone = false;
 
 String ckDispText() {
-  return cleanAscii(faHex.substring(4, 12));
+  return faDispText();
 }
 
 // the display shows the water temperature (or "----"): the panel is in its normal state
 bool ckStatusDisp() {
-  if (faDisp.length() < 4) return false;
-  char c = faDisp[3];
-  return c == 'C' || c == 'F' || c == '-';
+  return faStatusDisp();
 }
 
 bool ckMenuOpen() {
-  return millis() - faAt < 2000 && !ckStatusDisp() && faMenu != "4c";
+  return millis() - faAt < 2000 && !ckStatusDisp() && faMenu != MENU_MODE;
 }
 
 bool ckIdle() {
-  return panelDetected && !otaTask && !seqProc && sendBuffer.isEmpty() && faMenu == "00" && ckStatusDisp() && millis() - faAt < 2000;
+  return panelDetected && !otaTask && !seqProc && sendBuffer.isEmpty() && faMenu == MENU_IDLE && ckStatusDisp() && millis() - faAt < 2000;
 }
 
 void clockSave() {
@@ -139,7 +135,7 @@ void ckPress(const String& code, char name) {
   ck.keyName = name;
   ck.t = millis();
   ck.extraWait = 0;
-  sendBuffer.enqueue(code);
+  queueKey(code);
 }
 
 const char* ckKeyFr(char k) {
@@ -153,7 +149,7 @@ const char* ckKeyFr(char k) {
 }
 
 String ckWhy() {
-  return "menu=" + faMenu + ", affichage='" + ckDispText() + "'";
+  return "menu=" + faHexStr(9, 10) + ", affichage='" + ckDispText() + "'";
 }
 
 // ---- clock setting ----
@@ -272,7 +268,7 @@ void ckStepSync() {
       return;
     case 7: {
       int d = ckDiff();
-      if (faMenu != "00") logAdd('E', "Après la mise à l'heure, le menu n'est pas refermé (" + ckWhy() + ")");
+      if (faMenu != MENU_IDLE) logAdd('E', "Après la mise à l'heure, le menu n'est pas refermé (" + ckWhy() + ")");
       if (d != 9999 && abs(d) <= 1) {
         bool first = !clockOk;
         clockOk = true;
@@ -305,11 +301,11 @@ void ckRecord(char key) {
   if (ckFrN >= CK_FR_MAX) return;
   CkStepRec& r = ckFr[ckFrN++];
   r.key = key;
-  r.menu = faMenu;
+  r.menu = faHexStr(9, 10);
   r.disp = ckDispText();
-  r.hex = faHex.substring(0, 46);
+  r.hex = faHexStr(0, GL_FA_LEN);
   logAdd('S', "Relevé filtration " + String(ckFrN) + " après " + ckKeyFr(key) + " : menu=" + r.menu + ", affichage='" +
-                  r.disp + "' | " + faHex.substring(4, 46));
+                  r.disp + "' | " + faHexStr(2, GL_FA_LEN));
 }
 
 bool ckStartFilterRead(String& why) {
@@ -338,12 +334,12 @@ void ckStepFilterRead() {
       return;
     case 2:          // after each Mode/Prog
       ckRecord('M');
-      if (faMenu == "4c") {
+      if (faMenu == MENU_MODE) {
         ckFrDone = true;
         ckEnd(false, "Relevé arrêté : le menu des modes s'est ouvert au lieu de l'heure (il se referme seul, sans changement)");
         return;
       }
-      if (ck.modes >= 3 && faMenu == "00" && ckStatusDisp()) {
+      if (ck.modes >= 3 && faMenu == MENU_IDLE && ckStatusDisp()) {
         ckFrDone = true;
         ckEnd(true, "Relevé des cycles de filtration terminé (" + String(ck.modes) + " appuis sur Mode/Prog)");
         return;

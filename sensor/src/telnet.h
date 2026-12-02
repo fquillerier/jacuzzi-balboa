@@ -23,18 +23,13 @@ void telnetLoop() {
 
 }
 
-void telnetSend(String message) {
-  if (!server.hasClient()) {
-    return;
-  }
+// Send a line to every connected telnet client.
+// (It used to return when server.hasClient() was false; hasClient() only reports a NEW connection waiting to be
+// accepted, so the connected clients almost never got anything.)
+void telnetSend(const String& message) {
   for (int i = 0; i < MAX_SRV_CLIENTS; i++) {
-    if (serverClients[i]) { // equivalent to serverClients[i].connected()
-//      if (serverClients[i].availableForWrite() >= message.length()) {
-        serverClients[i].println(message);
-//      }
-//      else {
-//        serverClients[i].println("s");
-//      }
+    if (serverClients[i] && serverClients[i].connected()) {
+      serverClients[i].println(message);
     }
   }
 }
