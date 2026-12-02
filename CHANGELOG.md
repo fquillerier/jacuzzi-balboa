@@ -2,6 +2,14 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.7.0
+- **Codes par défaut = ceux du clavier ML700** relevés sur ce spa : Warm 01, Cool 02, Time 03, Mode/Prog 04, Jets 1 06, Jets 2 07, Jets 3 0A, Light 0B, Inverser l'affichage 0D. Le blower, branché directement sur la carte, n'a plus de code par défaut (sa tuile est masquée). Les codes enregistrés depuis la page restent prioritaires.
+- Grille des codes pré-remplie avec tous les tests : 02 Cool, 06 Jets 1 (deux vitesses), 09 allume aussi la lumière (« Fiber » ?), 08 doublon de Jets 3.
+- **Onglet Spa** : mode de chauffe en haut, puis températures (sans couleur : la phrase et l'échelle suffisent), équipements, météo.
+- **Onglet Historique** rétabli, entre Spa et Programmes (courbe 24 h / 48 h / 7 j, curseur de relevé).
+- **Mode automatique** (Programmes → Chauffe) simplifié : « Je veux utiliser mon spa [jour] [heure] à [température] », une phrase de résultat et un bouton Activer.
+- **Dépannage protégé par un code (0000)**, demandé une fois par ouverture de la page. Ce code évite les manipulations involontaires ; ce n'est pas une protection du module (voir Sécurité dans le README).
+
 ## 3.6.0
 Nouvelle présentation, d'après la maquette validée le 2 décembre 2026.
 - **Onglet Spa**, de haut en bas : eau et consigne côte à côte, météo, modes de chauffe, équipements, historique (en bas). La température de l'eau est **colorée selon l'écart à la consigne** : bleu (plus de 5 °C en dessous), orange (de 5 à 1 °C en dessous), vert (±1 °C), jaune (de 1 à 2 °C au-dessus), rouge (plus de 2 °C au-dessus, ou 40 °C et plus quelle que soit la consigne), gris (pas encore lue), avec une phrase et l'échelle.

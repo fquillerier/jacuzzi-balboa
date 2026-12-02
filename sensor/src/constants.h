@@ -1,14 +1,16 @@
 // Default button codes (9-byte FB frames). They can be changed from the web page
-// (Réglages → Codes des touches) and are then stored in the module: see keys.h.
-#define DEF_COMMAND_UP          "fb0603450e0001fe66"
-#define DEF_COMMAND_DOWN        "fb0603450e0002fd50"
-#define DEF_COMMAND_TIME        "fb0664d4060003fc76"
-#define DEF_COMMAND_CHANGE_MODE "fb0603450e0004fb3c"
-#define DEF_COMMAND_AUX         "fb0603450e000af5c0"
-#define DEF_COMMAND_JET1        "fb060343060006f9a2" // TODO: fix me - swapped to tmjo's panel as mine was one char short in my notes
-#define DEF_COMMAND_JET2        "fb060343060007f8b0" // TODO: fix me - swapped to tmjo's panel as mine was one char short in my notes
-#define DEF_COMMAND_JET3        ""                   // unknown: capture it from the panel (Jets 3)
-#define DEF_COMMAND_LIGHT       "fb0603450e0009f6f6"
+// (Dépannage → Touches) and are then stored in the module: see keys.h.
+// Since 3.7.0 the defaults are the codes of the ML700 panel measured on this spa (GL8000, 2026-12-02):
+// header fb 06 64 d4 06 00, then the key, its complement and the check byte. Echo sent back by the spa in ().
+#define DEF_COMMAND_UP          "fb0664d4060001fe52" // Warm (01)
+#define DEF_COMMAND_DOWN        "fb0664d4060002fd64" // Cool (02)
+#define DEF_COMMAND_TIME        "fb0664d4060003fc76" // Time (05)
+#define DEF_COMMAND_CHANGE_MODE "fb0664d4060004fb08" // Mode/Prog (08)
+#define DEF_COMMAND_AUX         ""                   // the blower of this spa is wired to the board, not reachable from the bus
+#define DEF_COMMAND_JET1        "fb0664d4060006f92c" // Jets 1 (0b)
+#define DEF_COMMAND_JET2        "fb0664d4060007f83e" // Jets 2 (0c)
+#define DEF_COMMAND_JET3        "fb0664d406000af5f4" // Jets 3 (0d); code 08 does the same
+#define DEF_COMMAND_LIGHT       "fb0664d406000bf4e6" // Light (12); code 09 also switches the light (14)
 #define COMMAND_EMPTY           "fb0603450e0000ff74"
 
 #define DEF_COMMAND_INVERT      "fb0664d406000df28a" // ML700 code 0D: turns the display upside down (tested 2026-12-02, echo 09)

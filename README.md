@@ -372,6 +372,7 @@ Le certificat du serveur MQTT n'est pas vérifié : la connexion est chiffrée, 
 
 Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le port 8080, telnet sur le port 23). N'importe quel appareil de votre réseau local peut donc le piloter ou y installer un autre firmware.
 
+- L'onglet **Dépannage** demande le code **0000** : c'est un garde-fou contre les manipulations involontaires (tests de codes, envoi de trames), pas une protection. Le module lui-même reste accessible sans mot de passe depuis le réseau local.
 - N'ouvrez **jamais** de port vers le module sur votre box.
 - Pour un accès hors de chez vous, passez par le **VPN de votre box** (WireGuard…).
 - Idéalement, placez le module sur un réseau invité ou dédié aux objets connectés.
