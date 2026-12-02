@@ -228,6 +228,7 @@ Le décodage des trames du bus (`sensor/src/glframe.h`) est testé sur le PC ave
 3. L'ESP32 redémarre et rejoint votre réseau.
 4. Page du spa : **http://jacuzzi.local** (ou l'adresse IP de l'ESP32 indiquée par la box).
 5. **Adresse IP fixe (conseillé)** : le module reçoit son adresse de la box (DHCP, dans votre plage 192.168.1.x). Il apparaît dans la liste des appareils de la box sous le nom **Jacuzzi-Spa-Balboa**. Dans la box, réservez-lui une adresse (« bail statique » / « IP fixe », par exemple 192.168.1.50) ; l'adresse IP et l'adresse **MAC** sont aussi affichées dans **Réglages → Réseau et module**. Note : 192.168.4.1 ne sert qu'à la première configuration, sur le Wi-Fi « Jacuzzi-Setup ».
+6. **Choix du réseau Wi-Fi** : **Réglages → Réseau et module → Rechercher les réseaux** liste les réseaux visibles avec leur force. Repère : meilleur que −60 dBm excellent, −60 à −70 bon, −70 à −80 faible (coupures possibles), au-delà de −80 inutilisable. Choisir un réseau puis saisir son mot de passe : si la connexion échoue en 25 s, le module revient seul à l'ancien réseau.
 
 Si le réseau enregistré est indisponible au démarrage, le point d'accès Jacuzzi-Setup reste ouvert 5 minutes, puis l'ESP32 redémarre et réessaie.
 
@@ -301,10 +302,12 @@ En mode **Veille**, le spa ne chauffe que pendant ses cycles de filtration, jusq
 
 Le spa a sa propre horloge, qui commande ses **cycles de filtration**. Le module la tient à l'heure exacte d'Internet, **changements d'heure été/hiver compris** :
 
-- Bouton **« Mettre le spa à l'heure maintenant »** : le module rejoue la séquence du manuel ML700 (réf. 40520-99, p. 2) : *Time → Mode/Prog → Warm/Cool (heures) → Mode/Prog → Warm/Cool (minutes) → Time*. Il vise l'heure qu'il sera à la fin de la séquence, puis vérifie l'heure du spa ; en cas d'écart, il refait un essai.
-- **Mise à l'heure automatique** (case cochée par défaut) : dès que l'horloge du spa s'écarte de **2 min ou plus**, par exemple à 3 h du matin le dernier dimanche d'octobre, le module la corrige. Au maximum 3 essais par jour, pause de 2 h après un échec, jamais pendant que la pompe 2, la pompe 1 en vitesse 2 ou l'éclairage sont en marche.
+Sur ce spa (GL8000 + ML700), les trames d'état **ne contiennent pas l'heure**. Le module la lit donc sur l'écran du spa, qui l'affiche après un appui sur **Time**.
+
+- Bouton **« Mettre le spa à l'heure maintenant »** : *Time* (lecture de l'heure) ; si l'écart dépasse 1 min : *Mode/Prog* → heures → *Mode/Prog* → minutes → *Time*. Les heures et les minutes sont réglées **en boucle fermée** : un appui Warm ou Cool, lecture de la valeur affichée, et ainsi de suite jusqu'à la cible. Puis *Time* à nouveau pour vérifier. Si l'heure n'a pas été enregistrée, second essai en sortant par *Mode/Prog* (à travers les cycles de filtration, sans les modifier).
+- **Mise à l'heure automatique** (case cochée par défaut) : contrôle **5 min après le démarrage** puis **chaque nuit entre 3 h 05 et 3 h 30**, juste après les changements d'heure été/hiver. Au maximum 3 essais par jour, pause de 2 h après un échec, jamais pendant que la pompe 2, la pompe 1 en vitesse 2 ou l'éclairage sont en marche.
 - Le réglage automatique ne démarre **qu'après une première mise à l'heure réussie avec le bouton** : c'est la preuve que les codes des touches Time, Mode, Warm et Cool sont bons sur votre spa.
-- **Sécurités** : chaque touche attend l'accusé de réception du spa. Avant chaque Warm/Cool, le module vérifie que l'écran n'affiche pas une température (sinon l'appui changerait la consigne) et que le menu des modes n'est pas ouvert (Cool changerait le mode). Sinon il s'arrête sans rien appuyer de plus ; le menu se referme seul. Pendant la séquence (une dizaine de secondes), les autres commandes sont refusées (« réessayez »).
+- **Sécurités** : chaque touche attend l'accusé de réception du spa. Avant chaque Warm/Cool, le module vérifie que le spa est **dans le menu attendu** (47 pour l'heure) ; sinon il s'arrête sans rien appuyer de plus et le menu se referme seul. Une valeur qui ne bouge pas, ou trop d'appuis, arrête aussi la séquence. Pendant la séquence, les autres commandes sont refusées (« réessayez »).
 - Le journal garde le détail (codes de menu et affichage à chaque étape).
 
 <img src="docs/ecrans/7-horloge.png" width="300" alt="Horloge du spa">
@@ -313,14 +316,19 @@ Le spa a sa propre horloge, qui commande ses **cycles de filtration**. Le module
 
 Les cycles sont exécutés **par le spa**, selon son horloge (2 cycles par jour : F1 et F2, début et fin, par pas de 5 min ; souvent 8:00–10:00 et 20:00–22:00 par défaut).
 
-- **Aujourd'hui :** bouton **« Relever les cycles de filtration »**. Le module parcourt les réglages (*Time*, puis *Mode/Prog* répété) **sans rien modifier** et note pour chaque étape le code de menu et l'affichage du spa. Le résultat s'affiche sous le bouton et dans le journal.
-- **Prochaine étape :** le réglage des cycles depuis la page. Le manuel décrit la séquence, mais pas ce que l'écran affiche dans ces menus ni le nombre exact d'appuis entre « fin F1 » et « début F2 ». Pour ne rien modifier à l'aveugle, ce réglage sera activé après **un relevé fait sur votre spa** (exporter le journal et me l'envoyer).
+Onglet **Programmes → Cycles de filtration** :
+
+- Les champs sont **pré-remplis avec les valeurs lues sur le spa** (bouton **« Relire depuis le spa »**), avec la durée totale par jour.
+- **« Envoyer au spa »** : le module ouvre les menus (*Time*, *Mode/Prog* ×3 jusqu'à « début F1 »), règle chaque valeur **en lisant l'écran à chaque appui** (menus 48 = début F1, 49 = fin F1, 4a = début F2, 4b = fin F2), enregistre par un dernier *Mode/Prog*, puis **relit tout** pour vérifier. Environ une minute ; ne touchez pas au clavier pendant ce temps.
+- Durée conseillée : **3 à 4 h par jour en deux cycles**. En Économie et en Veille, le spa ne chauffe que pendant ces cycles.
 
 ## Codes des touches et pompe 3
 
 **Réglages → Clavier du spa → Codes des touches** : code envoyé au spa pour chaque touche. Après une capture (Journal → « Capturer les touches du clavier du spa »), collez le code affiché avec la lettre **P**, puis **Enregistrer** ; **Tester** l'envoie une fois au spa. Un champ vide remet le code par défaut.
 
 La tuile **Pompe 3** apparaît dès que le code de **Jets 3** est renseigné (il n'a pas de valeur par défaut).
+
+**Attention, relevé du 2 décembre 2026 sur ce spa :** le code « Blower/Aux » (`…0a…`, accusé 0d) démarre en fait la **pompe 3**. Le vrai blower, commandé par son clavier séparé, envoie un autre code (accusé 0x10 probable), pas encore identifié. L'état de la pompe 3 et du blower est maintenant lu dans les trames (quartet haut de l'octet des pompes).
 
 ## Espion du bus (analyse des trames)
 
@@ -383,6 +391,9 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `GET /api/config` / `POST /api/config` | Réglages de la page (nom, fonctions affichées) |
 | `GET /api/history` | Température des dernières 24 h |
 | `GET /api/mqtt` / `POST /api/mqtt` | Réglages MQTT (le mot de passe n'est jamais renvoyé ; l'envoi redémarre le module) |
+| `GET /api/wifi` · `POST /api/wifi/scan` · `POST /api/wifi/connect` · `POST /api/wifi/strongest` | Réseau actuel, scan des réseaux et de leur force, changement de réseau (retour à l'ancien en cas d'échec), point d'accès le plus fort |
+| `GET /api/clock` · `POST /api/clock/sync` · `POST /api/clock/fread` | Horloge du spa et cycles de filtration lus, mise à l'heure, relevé |
+| `POST /api/filter/write?f1s=08:00&f1e=10:00&f2s=20:00&f2e=22:00` | Réglage des cycles de filtration (pas de 5 min) |
 | `POST /api/wifireset` | Efface le réseau Wi-Fi et redémarre en mode configuration |
 | WebSocket port 81 | État en temps réel |
 
@@ -390,15 +401,14 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 
 - Les commandes sont des appuis de touches simulés. L'état affiché est celui que renvoie la carte du spa : il change après confirmation par la carte.
 - Les codes des pompes viennent du projet d'origine et y sont signalés comme non vérifiés sur tous les modèles.
-- La **pompe 3** n'est pas gérée : son code de touche et son état ne sont pas connus (voir ci-dessous).
-- L'état du blower n'est pas lu dans les messages de la carte : la tuile ne fait que basculer.
+- Le **code de touche du blower** (clavier séparé) n'est pas encore connu : le code « Aux » par défaut commande la pompe 3.
 - La consigne n'est connue qu'après un passage de la carte dans le menu de réglage de la température.
 
-## Équipements non gérés (pompe 3, ozone, filtration)
+## Équipements non gérés (ozone)
 
 Le message d'état décodé ne contient que : température, pompes 1 et 2 (2 bits chacune), chauffe, éclairage, mode, heure et texte de l'afficheur. Pour ajouter un équipement, il faut :
 
 1. **Son code de touche** : à capturer avec la fonction « Capturer les touches » ci-dessus (pour la pompe 3 : touche Jets 3 du clavier).
 2. **Son état** : repérer quel octet du message change quand il démarre. Le journal affiche les messages bruts (lettre **R**) : notez l'heure, démarrez l'équipement, comparez.
 
-L'ozonateur et les cycles de filtration ne se commandent pas depuis le clavier : ils sont gérés par la carte. Seul leur état pourrait être affiché, une fois l'octet correspondant identifié.
+L'ozonateur ne se commande pas depuis le clavier : il est géré par la carte. Seul son état pourrait être affiché, une fois l'octet correspondant identifié.

@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.1.0
+- **Wi-Fi** (Réglages → Réseau et module) : liste des réseaux visibles avec leur force (dBm et barres), réseau actuel, bouton « Rejoindre le point d'accès le plus fort » ; changement de réseau depuis la page avec retour automatique à l'ancien réseau si la connexion échoue en 25 s. Au démarrage, le module choisit le point d'accès au meilleur signal parmi ceux qui portent le même nom (répéteurs, mesh). Routes `/api/wifi`, `/api/wifi/scan`, `/api/wifi/connect`, `/api/wifi/strongest`.
+- **Horloge du spa** : sur ce spa (ML700), les trames ne contiennent pas l'heure ; le module la lit sur l'écran après un appui sur Time, puis la règle au clavier en vérifiant la valeur affichée à chaque appui (heures puis minutes), et relit l'heure pour confirmer. Contrôle automatique 5 min après le démarrage et chaque nuit entre 3 h 05 et 3 h 30 (couvre les changements d'heure été/hiver), seulement si le spa est au repos.
+- **Filtration** : réglage de F1 et F2 depuis l'onglet Programmes (pas de 5 min), réglé au clavier en lisant l'écran à chaque appui, puis relu pour vérification. Champs pré-remplis avec les valeurs lues sur le spa, durée totale affichée. Route `/api/filter/write`.
+- Sécurité des séquences au clavier : avant chaque Warm/Cool, le module vérifie que le spa est bien dans le menu attendu (heure ou filtration) ; sinon il s'arrête sans rien appuyer d'autre.
+- État de la **pompe 3** et du **blower** lu dans les trames (quartet haut de l'octet des pompes) et affiché sur les tuiles ; champs `p3` et `bl` dans /api/status.
+
 ## 3.0.0
 Version « optimisation » : le fonctionnement et la page sont les mêmes, le module répond plus vite sur le bus et plusieurs défauts sont corrigés.
 
