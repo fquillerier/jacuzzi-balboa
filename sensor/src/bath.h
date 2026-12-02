@@ -1,0 +1,95 @@
+// Bath planned with "Prêt pour…" (4.0.2). Kept in the module, so every phone sees it and can cancel it.
+//   start: Standard, then the chosen set point (each step checked on the spa display, veille.h sequencer)
+//   back : set point of the frost-protection sleep (vSleepT, the lowest), then Sleep
+// Cancel before the start only removes it; after the start it puts the spa back to Sleep at once.
+// It does not depend on the weekly schedule ("Semaine type").
+
+#define BATH_RETRY_MS 5000UL
+#define BATH_GIVE_UP_S 1800UL   // a start or an end that cannot run for 30 min is dropped (logged)
+
+// struct Bath, bath and bathOn are declared in sensor.cpp (the live status reads them)
+unsigned long bathTickAt = 0;
+
+void bathSave() {
+  if (!bathOn) { prefs.putString("bath", ""); return; }
+  prefs.putString("bath", String(bath.start) + "," + String(bath.at) + "," + String(bath.back) + "," +
+                              String(bath.goal, 1) + "," + String(bath.phase));
+}
+
+void bathLoad() {
+  String s = prefs.getString("bath", "");
+  unsigned long a = 0, b = 0, c = 0;
+  float g = 0;
+  int p = 0;
+  bathOn = s.length() && sscanf(s.c_str(), "%lu,%lu,%lu,%f,%d", &a, &b, &c, &g, &p) == 5 && a < b && b < c;
+  if (bathOn) bath = {(uint32_t)a, (uint32_t)b, (uint32_t)c, g, (uint8_t)p};
+}
+
+void bathClear(const String& why) {
+  if (bathOn) logAdd('S', "Bain programmé : " + why);
+  bathOn = false;
+  bathSave();
+}
+
+// one sequence of the set-point rule; false while the module is busy (retried)
+bool bathRun(bool start) {
+  if (!panelDetected || otaTask || kbProc || seqProc || !sendBuffer.isEmpty() || faMenu == MENU_STANDBY) return false;
+  if (start) {
+    VStep st[2] = {{2, 0, MODE_IDX_STD, false}, {1, bath.goal, 0, false}};
+    vStart("Bain programmé : mise en route", st, 2);
+  } else {
+    VStep st[2] = {{1, vSleepT, 0, false}, {2, 0, MODE_IDX_SLP, false}};
+    vStart("Bain programmé : remise en veille", st, 2);
+  }
+  return true;
+}
+
+void bathTick() {
+  if (!bathOn || millis() - bathTickAt < BATH_RETRY_MS) return;
+  bathTickAt = millis();
+  uint32_t now = nowEpoch();
+  if (!now) return;
+  if (now >= bath.back) {
+    if (bath.phase == 0) { bathClear("heure de fin passée sans mise en route (module éteint ?)"); return; }
+    if (bathRun(false)) bathClear("terminé, remise en veille");
+    else if (now - bath.back > BATH_GIVE_UP_S) { logAdd('E', "Bain programmé : remise en veille impossible (module occupé)"); bathClear("abandonné"); }
+    return;
+  }
+  if (bath.phase == 0 && now >= bath.start) {
+    if (bathRun(true)) { bath.phase = 1; bathSave(); }
+    else if (now - bath.start > BATH_GIVE_UP_S) { logAdd('E', "Bain programmé : mise en route impossible (module occupé)"); bath.phase = 1; bathSave(); }
+  }
+}
+
+// GET /api/bath
+String bathJson() {
+  if (!bathOn) return "{\"on\":0}";
+  return "{\"on\":1,\"start\":" + String(bath.start) + ",\"at\":" + String(bath.at) + ",\"back\":" + String(bath.back) +
+         ",\"goal\":" + String(bath.goal, 1) + ",\"phase\":" + String(bath.phase) + ",\"sleepT\":" + String(vSleepT, 1) + "}";
+}
+void handleApiBathGet() { webserver.send(200, "application/json", bathJson()); }
+
+// POST /api/bath?start=&at=&back=&goal=   (epochs, °C) — replaces the planned bath
+void handleApiBathPost() {
+  uint32_t now = nowEpoch();
+  uint32_t a = strtoul(webserver.arg("start").c_str(), nullptr, 10), b = strtoul(webserver.arg("at").c_str(), nullptr, 10),
+           c = strtoul(webserver.arg("back").c_str(), nullptr, 10);
+  float g = round(webserver.arg("goal").toFloat() * 2) / 2.0;
+  if (!now) { sendApiResult(false, "time unknown"); return; }
+  if (!(a && a < b && b < c && b > now && c - b <= 72UL * 3600UL && g >= 26 && g <= 40)) { sendApiResult(false, "bad values"); return; }
+  bath = {a < now ? now : a, b, c, g, 0};
+  bathOn = true;
+  bathSave();
+  logAdd('W', "Bain programmé : prêt à " + String(g, 1) + " °C, mise en route " + String(bath.start) + ", fin " + String(c));
+  sendApiResult(true, "ok");
+}
+
+// POST /api/bath/cancel — after the start, back to Sleep at once
+void handleApiBathCancel() {
+  if (!bathOn) { sendApiResult(true, "none"); return; }
+  if (bath.phase == 0) { bathClear("annulé depuis la page"); sendApiResult(true, "cancelled"); return; }
+  bath.back = nowEpoch();      // bathTick ends it (set point then Sleep) within 5 s
+  bathSave();
+  logAdd('W', "Bain programmé : annulé pendant la chauffe, remise en veille");
+  sendApiResult(true, "sleep");
+}

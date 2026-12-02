@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.1"
+#define FW_VERSION "4.0.2"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -196,6 +196,16 @@ unsigned long faAt = 0;               // millis() of the last FA frame
 uint32_t cmdAckCount = 0;             // commands acknowledged by the controller since boot
 bool kbProc = false;                  // a key sequence (clock setting, filter read-out) is running
 bool seqProc = false;                 // a mode + set-point sequence is running (veille.h)
+struct Bath {                        // bath planned with "Prêt pour…" (bath.h)
+  uint32_t start, at, back;
+  float goal;
+  uint8_t phase;                     // 0 planned, 1 started
+};
+Bath bath = {0, 0, 0, 0, 0};
+bool bathOn = false;
+extern float vSleepT;                // veille.h
+bool spaFilt = false;                // filter cycle running: bit 3 of the mode nibble (byte 8), e.g. 0xC = Sleep + filter
+bool spaO3 = false;                  // ozonator on (O3 on the display): byte 12, bit 1 (seen 02/12/2026, to confirm)
 char faFull[5] = "";                  // last display showing 4 digits (clock or filter value, e.g. "2300")
 unsigned long faFullAt = 0;
 char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)
@@ -243,6 +253,7 @@ void logAdd(char type, const String& msg);
 #include "wifiscan.h"
 #include "histfile.h"
 #include "modesched.h"
+#include "bath.h"
 #include "spaclock.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
@@ -933,6 +944,7 @@ void setup() {
     logBegin(bootCount, rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT);
     keysLoad();   // button codes changed from the page
     schedLoad();  // heating mode schedule
+    bathLoad();   // bath planned with "Prêt pour…"
     logFrames = prefs.getBool("logfr", false);
     clockLoad();  // spa clock setting
     hist7Load();  // 7-day temperature history
@@ -1079,6 +1091,9 @@ void setup() {
     webserver.on("/api/clock/fread", HTTP_POST, handleApiFilterRead);
     webserver.on("/api/filter/write", HTTP_POST, handleApiFilterWrite);
     webserver.on("/api/veille", HTTP_GET, handleApiVeilleGet);
+    webserver.on("/api/bath", HTTP_GET, handleApiBathGet);
+    webserver.on("/api/bath", HTTP_POST, handleApiBathPost);
+    webserver.on("/api/bath/cancel", HTTP_POST, handleApiBathCancel);
     webserver.on("/api/veille", HTTP_POST, handleApiVeillePost);
     webserver.on("/manifest.webmanifest", handleManifest);
     webserver.on("/icon-180.png", handleIcon180);
@@ -1206,6 +1221,7 @@ void loop() {
     haSnapshot();
     historyTick();
     schedTick();
+    bathTick();
     clockTick();
     veilleTick();
     wifiTick();
@@ -1302,6 +1318,8 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         pump1Lvl = s.pump1Lvl;
         pump2Lvl = s.pump2Lvl;
         pump3Lvl = (b[6] >> 4) & 0x03;
+        spaFilt = (b[8] & 0x08) != 0;
+        spaO3 = (b[12] & 0x02) != 0;
         blowerLvl = (b[6] >> 6) & 0x03;
         pump1State = min<int>(pump1Lvl, PUMP1_STATE_HIGH);
         pump2State = min<int>(pump2Lvl, PUMP2_STATE_HIGH);

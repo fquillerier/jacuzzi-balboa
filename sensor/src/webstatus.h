@@ -72,7 +72,7 @@ struct JsonBuf {
 
 // Live status, sent over the WebSocket when it changes (and by /api/status). Only what changes while the
 // module runs: the fixed information (version, network, restarts) is in /api/info.
-#define STATUS_JSON_MAX 900
+#define STATUS_JSON_MAX 1100
 size_t statusJson(char* out, size_t cap) {
   JsonBuf j(out, cap);
   j.raw("{\"type\":\"status\",\"data\":{");
@@ -113,6 +113,14 @@ size_t statusJson(char* out, size_t cap) {
   j.num("otaPct", otaPct);
   j.boolean("sniff", sniffOn);
   j.boolean("lfr", logFrames);
+  j.boolean("filt", spaFilt);
+  j.boolean("o3", spaO3);
+  j.num("bS", bathOn ? (long)bath.start : 0);   // bath planned with "Prêt pour…" (bath.h)
+  j.num("bA", bathOn ? (long)bath.at : 0);
+  j.num("bB", bathOn ? (long)bath.back : 0);
+  j.num("bG", bathOn ? lround(bath.goal * 10) : 0);
+  j.num("bP", bathOn ? bath.phase : 0);
+  j.num("vST", lround(vSleepT * 10));
   j.num("spy", spyMode);
   j.boolean("jet3", COMMAND_JET3.length() > 0);
   j.raw("}}");
