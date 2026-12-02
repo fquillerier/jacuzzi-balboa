@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "3.3.0"
+#define FW_VERSION "3.4.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -199,6 +199,10 @@ char faFull[5] = "";                  // last display showing 4 digits (clock or
 unsigned long faFullAt = 0;
 char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)
 uint32_t fvalsAt = 0;
+double tubTempLast = -1;              // last water temperature read, kept when the spa stops showing it
+uint32_t tubTempAt = 0;               // ... and when (epoch; from the log file after a restart)
+bool peekWanted = false;              // one Warm press wanted to read the set point (page opened, start-up)
+unsigned long peekAt = 0;
 int ckSpaMin = -1;                    // spa clock read on its display (minutes of the day, spaclock.h) ...
 uint32_t ckSpaAt = 0;                 // ... and when (epoch)
 int ckSpaDiff = 9999;                 // spa minus real time at that moment, in minutes
@@ -1201,6 +1205,7 @@ void loop() {
     veilleTick();
     wifiTick();
     hfTick();
+    targetPeekTick();
     watchdogTick();
     logTick();
 
@@ -1211,6 +1216,7 @@ void loop() {
 // connection, and the module serves one per turn of its loop):
 // {"info":…, "config":…, "keys":…, "sched":…, "veille":…} (same content as /api/info, /api/config, …)
 void handleApiInit() {
+    if (tubTargetTemp < 0) peekWanted = true;   // the page opens without the set point: read it (Warm, once)
     webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
     webserver.send(200, "application/json", "{\"info\":" + infoJson());
     webserver.sendContent(",\"config\":" + configJson());
@@ -1307,6 +1313,9 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
                 tubTargetTemp = s.tempC;
             } else {
                 tubTemp = s.tempC;
+                tubTempLast = s.tempC;
+                static unsigned long tAtMs = 0;
+                if (!tubTempAt || millis() - tAtMs > 30000) { tAtMs = millis(); tubTempAt = nowEpoch(); }
             }
         } else {
             notePanelMsg(clean);  // "----"

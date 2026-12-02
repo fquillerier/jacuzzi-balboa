@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 3.4.0
+- **Température de l'eau toujours affichée** : quand le spa ne l'affiche pas (en Veille ou Économie il la mesure pendant la filtration, et après un redémarrage du module), la page montre la **dernière température lue, en gris, avec son heure**. Après un redémarrage, elle est reprise dans le fichier des températures. Champs `tempLast` et `tempAt` dans /api/status.
+- **Consigne lue automatiquement** à l'ouverture ou au rechargement de la page, et une fois 3 min après le démarrage : un seul appui sur Warm, qui affiche la consigne sans la modifier. Seulement si la consigne est inconnue, l'écran du spa au repos (pas de menu, pas de Standby), aucune autre commande en cours, et au plus une fois par minute (deux téléphones ne peuvent pas provoquer un second appui).
+- Dépannage → Touches : nouvel onglet **Codes non affectés** (05, 08, 0B, 0C, 0D, 0E, 0F du clavier ML700) : test un par un (10 s entre deux), **écho du spa** affiché (preuve que la touche est acceptée), note de ce qui a été vu, affectation d'un code à une touche, résumé à copier. Champs `ack` et `echo` dans /api/status.
+
 ## 3.3.0
 - **Fichier des températures** dans la mémoire flash du module : fichier circulaire de taille fixe (4 096 relevés, 32 Ko ; le plus ancien est remplacé), gardé après un redémarrage. Chaque relevé note l'heure, la température de l'eau, la chauffe, le mode et la consigne.
 - **Curseur « Relevé toutes les 1 à 30 min »** sous la courbe : à 1 min le fichier garde environ 68 h, à 5 min 14 jours, à 30 min 85 jours. Changer l'intervalle garde les relevés déjà faits.

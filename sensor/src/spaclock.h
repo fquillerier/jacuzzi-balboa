@@ -565,6 +565,20 @@ bool ckSafeForAuto() {
   return !(pump2Lvl > 0 || pump1Lvl == 2 || lightState) && ckIdle();
 }
 
+// Set point unknown (after a restart, or the spa never opened its menu): one Warm press only opens the
+// set-temperature menu, which shows the set point without changing it (a second press would change it).
+// So: never while anything else is queued or running, only on the idle display, at most once a minute.
+void targetPeekTick() {
+  if (tubTargetTemp >= 0) { peekWanted = false; return; }
+  if (!peekWanted && !(ckBootReadDone && millis() > 180000UL && !peekAt)) return;
+  if (ck.job != CJ_NONE || peekAt && millis() - peekAt < 60000UL) return;
+  if (!ckIdle() || COMMAND_UP.length() == 0) return;
+  peekAt = millis();
+  peekWanted = false;
+  logAdd('W', "Consigne inconnue : un appui sur Warm pour l'afficher (sans la modifier)");
+  queueKey(COMMAND_UP);
+}
+
 // After start-up: read the spa clock and the filter cycles (Time, then Mode/Prog only: nothing is changed),
 // once the bus has been seen idle for a while; up to 5 tries, 2 min apart.
 bool ckBootReadDone = false;

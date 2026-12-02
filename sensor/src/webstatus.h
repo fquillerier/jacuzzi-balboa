@@ -77,6 +77,12 @@ size_t statusJson(char* out, size_t cap) {
   JsonBuf j(out, cap);
   j.raw("{\"type\":\"status\",\"data\":{");
   j.key("temp"); j.fmt("\"%.1f\"", tubTemp);
+  if (tubTemp <= 0 && tubTempLast > 0) {   // not shown by the spa now: the last value read, and when
+    j.key("tempLast"); j.fmt("%.1f", tubTempLast);
+    j.num("tempAt", (long)tubTempAt);
+  }
+  j.num("ack", cmdAckCount);             // commands accepted, and the last echo (key tests)
+  j.str("echo", haRaw3);
   j.key("target"); j.fmt("\"%.1f\"", tubTargetTemp);
   j.boolean("heater", heaterState);
   j.num("heat", heaterVal);

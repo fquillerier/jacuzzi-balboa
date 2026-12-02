@@ -90,6 +90,18 @@ void hfBegin() {
   if (!good) good = hfCreate();
   hfOk = good;
   hfReadFrom();
+  if (hfOk && hfCount) {   // last temperature recorded: shown (dated) until the spa shows it again
+    File f2 = LittleFS.open(HF_PATH, "r");
+    HfRec r;
+    if (f2) {
+      f2.seek(HF_HDR + (size_t)((hfHead + HF_CAP - 1) % HF_CAP) * sizeof(HfRec));
+      if (f2.read((uint8_t*)&r, sizeof(r)) == sizeof(r) && r.c != INT16_MIN && tubTempLast < 0) {
+        tubTempLast = r.c / 10.0;
+        tubTempAt = r.t;
+      }
+      f2.close();
+    }
+  }
   if (hfOk) logAdd('S', "Fichier des températures : " + String(hfCount) + " relevés, un toutes les " + String(hfIv) + " min");
 }
 
