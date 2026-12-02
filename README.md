@@ -237,24 +237,24 @@ Si le réseau enregistré est indisponible au démarrage, le point d'accès Jacu
 - **Consigne :** appuyez sur + ou − ; la valeur est envoyée après 1,5 s sans appui. Si la consigne est « Inconnue », un appui la lit dans le spa.
 - **Pompes, blower, éclairage :** chaque appui équivaut à la touche correspondante du clavier.
 - **Mode :** Standard / Économie / Veille. Pour un spa peu utilisé : laissez-le en Économie et passez en Standard la veille du bain.
-- **Onglets** (en bas de l'écran sur téléphone) : **Spa** pour l'usage courant, **Programmes**, **Historique**, **Réglages** (personnalisation, clavier, réseau, mise à jour, Wi-Fi) et **Dépannage** (journal, espion du bus).
+- **Onglets** (en bas de l'écran sur téléphone) : **Accueil** pour l'usage courant, **Historique**, et **Plus** qui ouvre les pages Prêt pour…, Semaine type, Absence, Filtration, Horloge du spa, Touches du clavier, Réseau, Mise à jour, Application et Dépannage.
 
 ## Aperçu de la page web
 
-Captures de la page **http://jacuzzi.local** sur un téléphone, **avec des données simulées** (températures, trames et journal sont des exemples, pas des relevés de votre spa). Depuis la version 2.0, la page est organisée en **cinq onglets**, en bas de l'écran sur téléphone, en haut sur ordinateur. Chaque onglet a sa propre adresse, à mettre en favori : `http://jacuzzi.local/#programmes`, `#historique`, `#reglages`, `#journal`, `#espion`.
+Captures de la page **http://jacuzzi.local** sur un téléphone, **avec des données simulées** (températures, trames et journal sont des exemples, pas des relevés de votre spa). Depuis la version 4.0, la page a **trois onglets** (Accueil, Historique, Plus) et un **thème clair ou sombre** (Plus → Application : Auto suit le réglage du téléphone). Chaque page a sa propre adresse, à mettre en favori : `http://jacuzzi.local/#pret`, `#historique`, `#menu`, `#filtration`, `#horloge`, `#reseau`, `#journal`, `#espion`… Les adresses de la 3.x (`#programmes`, `#reglages`) mènent à la page correspondante.
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>Spa</b> : température, consigne, <b>courbe 24 h ou 7 jours</b> (bande jaune : filtration, barre orange : chauffe, pointillés : consigne), mode de chauffe, équipements. Un code d'erreur du spa s'affiche en bandeau en haut. En-tête : connexion, <b>heure du spa</b> (orange si elle est décalée) et choix <b>FR / EN</b>.<br><img src="docs/ecrans/onglet-1-spa.png" width="300" alt="Onglet Spa"></td>
-<td width="50%" valign="top"><b>Programmes</b>, deux sous-onglets : <b>Chauffe</b> (changements de mode, veille hors-gel) et <b>Spa</b> (horloge du spa, cycles de filtration).<br><img src="docs/ecrans/onglet-2-programmes.png" width="300" alt="Onglet Programmes"></td>
+<td width="50%" valign="top"><b>Accueil</b> : cadran de l'eau par rapport à la consigne (vert à ±1 °C, bleu en dessous, rouge au-dessus), prochain bain, bouton <b>Prêt pour…</b>, mode et consigne, équipements avec <b>Inverser l'écran</b>, météo. En-tête : connexion, <b>heure du spa</b> et <b>FR / EN</b>.<br><img src="docs/ecrans/v4-accueil.png" width="300" alt="Accueil"></td>
+<td width="50%" valign="top"><b>Prêt pour…</b> : un créneau en un appui (ou un autre jour et une autre heure), la température voulue, et la phrase « Votre spa commencera la mise en route … pour être prêt … ».<br><img src="docs/ecrans/v4-pret.png" width="300" alt="Prêt pour"></td>
 </tr>
 <tr>
-<td valign="top"><b>Réglages</b>, trois sous-onglets : <b>Page</b> (nom, ville, fonctions affichées), <b>Réseau</b> (Wi-Fi et force des réseaux, adresse IP et MAC, Home Assistant), <b>Module</b> (version, mise à jour, mémoire, redémarrage).<br><img src="docs/ecrans/onglet-3-reglages.png" width="300" alt="Onglet Réglages"></td>
-<td valign="top"><b>Dépannage</b>, trois sous-onglets : <b>Journal</b>, <b>Espion</b> du bus (bouton <b>Copier les trames</b>, prêtes à coller dans un message) et <b>Touches</b> (apprentissage guidé, codes des touches).<br><img src="docs/ecrans/onglet-4-espion.png" width="300" alt="Espion du bus"></td>
+<td valign="top"><b>Historique</b> : courbe 24 h / 48 h / 7 j (bande jaune : filtration, barre orange : chauffe, pointillés : consigne), mini, maxi, vitesse de chauffe mesurée, fréquence du relevé.<br><img src="docs/ecrans/v4-historique.png" width="300" alt="Historique"></td>
+<td valign="top"><b>Plus</b> : chaque page avec son état en un coup d'œil. Dépannage (journal, espion du bus) demande le code 0000.<br><img src="docs/ecrans/v4-plus.png" width="300" alt="Plus"></td>
 </tr>
 <tr>
-<td valign="top"><b>English</b> : FR / EN en haut de la page traduit les textes fixes (menus, titres, boutons, aides). Les messages du journal restent en français. Le choix est gardé sur chaque téléphone.<br><img src="docs/ecrans/onglet-5-anglais.png" width="300" alt="Page en anglais"></td>
-<td></td>
+<td valign="top"><b>Thème sombre</b> : Auto, Clair ou Sombre, gardé sur chaque téléphone.<br><img src="docs/ecrans/v4-accueil-sombre.png" width="300" alt="Accueil en thème sombre"></td>
+<td valign="top"><b>Dépannage</b> (thème sombre) : journal et espion du bus, avec <b>Copier les trames</b>.<br><img src="docs/ecrans/v4-depannage-sombre.png" width="300" alt="Dépannage"></td>
 </tr>
 </table>
 
@@ -316,7 +316,7 @@ Sur ce spa (GL8000 + ML700), les trames d'état **ne contiennent pas l'heure**. 
 
 Les cycles sont exécutés **par le spa**, selon son horloge (2 cycles par jour : F1 et F2, début et fin, par pas de 5 min ; souvent 8:00–10:00 et 20:00–22:00 par défaut).
 
-Onglet **Programmes → Cycles de filtration** :
+Page **Plus → Filtration** :
 
 - Les champs sont **pré-remplis avec les valeurs lues sur le spa** (bouton **« Relire depuis le spa »**), avec la durée totale par jour.
 - **« Envoyer au spa »** : le module ouvre les menus (*Time*, *Mode/Prog* ×3 jusqu'à « début F1 »), règle chaque valeur **en lisant l'écran à chaque appui** (menus 48 = début F1, 49 = fin F1, 4a = début F2, 4b = fin F2), enregistre par un dernier *Mode/Prog*, puis **relit tout** pour vérifier. Environ une minute ; ne touchez pas au clavier pendant ce temps.

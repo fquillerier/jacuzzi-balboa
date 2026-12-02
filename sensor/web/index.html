@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e7490">
+<meta name="theme-color" content="#f4f6f5" id="themeColor">
 <title>Spa</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -12,9 +12,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Spa" id="appTitle">
+<script>
+(function(){ var t='auto'; try{ t=localStorage.getItem('theme')||'auto'; }catch(e){}
+  var d=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark',d); })();
+</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
 <style>
-:root{--bg:#f3f5f7;--card:#ffffff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#0e7490;--accent-bg:#e0f2f7;--on:#0e7490;--warm:#c2410c;--warm-bg:#fff1e8;--warn:#92400e;--warn-bg:#fef3c7;--ok:#15803d}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1117;--card:#151d26;--text:#e5edf5;--muted:#8fa1b3;--line:#253241;--accent:#38bdf8;--accent-bg:#0c2a38;--on:#38bdf8;--warm:#fb923c;--warm-bg:#3a1d0c;--warn:#fbbf24;--warn-bg:#3a2a07;--ok:#4ade80}}
+:root{--bg:#f4f6f5;--card:#ffffff;--text:#10201f;--muted:#52625f;--line:#e1e8e6;--accent:#0f6b5f;--accent-bg:#dff0ec;--on:#0f6b5f;--on-acc:#ffffff;--warm:#c2561f;--warm-bg:#fdeee6;--warn:#8a5a00;--warn-bg:#fbf1d6;--ok:#1f8a4c;--lo:#2563c9;--hi:#c2362c;--seg:#e7edeb;--seg-on:#ffffff;--chip:#10201f;--chip-tx:#ffffff;--filt:#f2c94c;--shadow:0 1px 2px rgba(16,32,31,.06)}
+html.dark{--bg:#0f1615;--card:#18221f;--text:#e8efed;--muted:#9aaca7;--line:#283531;--accent:#4fc3ad;--accent-bg:#173a34;--on:#4fc3ad;--on-acc:#062019;--warm:#ff9a6b;--warm-bg:#3a1f12;--warn:#f0b14a;--warn-bg:#33270c;--ok:#4cc982;--lo:#7aa5ff;--hi:#ff7a6b;--seg:#1f2b28;--seg-on:#2c3b37;--chip:#e8efed;--chip-tx:#0f1615;--filt:#f2c94c;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;-webkit-tap-highlight-color:transparent}
 main{max-width:480px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
@@ -59,7 +66,7 @@ header{gap:8px}
 .ptitle{font-size:20px;font-weight:700;margin:4px 2px 12px}
 .grp{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:18px 4px 8px}
 .grp:first-of-type{margin-top:4px}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
 .tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;text-decoration:none;color:var(--muted);font-size:11px;font-weight:500}
 .tabs .ic{display:flex;padding:4px 14px;border-radius:999px}
 .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -130,7 +137,7 @@ header{gap:8px}
 .err.sev-warn{background:var(--warn-bg);border-color:#fcd34d}
 .err.sev-stop .errcode{color:#b91c1c}
 .err.sev-warn .errcode{color:var(--warn)}
-@media (prefers-color-scheme:dark){.err.sev-stop{background:#3b1414;border-color:#7f1d1d}.err.sev-stop .errcode{color:#fca5a5}}
+html.dark .err.sev-stop{background:#3b1414;border-color:#7f1d1d}html.dark .err.sev-stop .errcode{color:#fca5a5}
 .errcode{font-size:22px;font-weight:700;letter-spacing:1px}
 .errtxt{font-size:14px;margin-top:4px}
 .wx{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
@@ -201,8 +208,8 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
 .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--accent);font:inherit;font-size:12px;font-weight:600;padding:4px 10px;min-height:30px;cursor:pointer}
 .pill svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .grid.g3{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
-.t-ok{color:#15803d}.t-lo{color:#1d4ed8}.t-hi{color:#b91c1c}
-@media (prefers-color-scheme:dark){.t-ok{color:#86efac}.t-lo{color:#93c5fd}.t-hi{color:#fca5a5}}
+.t-ok{color:var(--ok)}.t-lo{color:var(--lo)}.t-hi{color:var(--hi)}
+
 .tc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
 .tc2 .big{font-size:52px}
 .tgt2{display:flex;align-items:center;gap:6px;margin-top:6px}
@@ -216,7 +223,7 @@ input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:
 .trow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .lv-cold{color:#1d4ed8;background:#eff6ff}.lv-up{color:#c2410c;background:#fff7ed}.lv-ok{color:#15803d;background:#f0fdf4}.lv-hi{color:#a16207;background:#fefce8}.lv-hot{color:#b91c1c;background:#fef2f2}.lv-na{color:var(--muted);background:var(--bg)}
 #temp.lv-cold,#temp.lv-up,#temp.lv-ok,#temp.lv-hi,#temp.lv-hot{background:none}
-@media (prefers-color-scheme:dark){.lv-cold{color:#93c5fd;background:#0b1b3a}.lv-up{color:#fdba74;background:#3a1d0c}.lv-ok{color:#86efac;background:#0b2a17}.lv-hi{color:#fde047;background:#2e2a07}.lv-hot{color:#fca5a5;background:#3b1414}}
+html.dark .lv-cold{color:#93c5fd;background:#0b1b3a}html.dark .lv-up{color:#fdba74;background:#3a1d0c}html.dark .lv-ok{color:#86efac;background:#0b2a17}html.dark .lv-hi{color:#fde047;background:#2e2a07}html.dark .lv-hot{color:#fca5a5;background:#3b1414}
 .wxcard{display:flex;align-items:center;gap:10px;padding:12px 16px;font-size:14px;color:var(--muted)}.wxcard.hide{display:none}
 .btn.wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:12px 0 0;min-height:44px;font-weight:600}
 .btn.wide svg{width:18px;height:18px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -239,6 +246,90 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
 .suRes b{font-weight:600}
 .ch-hbar{fill:var(--warm)}
 .ch-set{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3;fill:none}
+
+/* ---- 4.0 : design « Clair » (Manrope), thème clair / sombre ---- */
+body{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+html.dark body{background:var(--bg)}
+h1{font-size:22px;font-weight:800;letter-spacing:-.4px;white-space:normal;line-height:1.15}
+.conn{flex:none;max-width:52%}
+.card{border:0;border-radius:22px;box-shadow:var(--shadow)}
+.label{font-size:11px;font-weight:700;letter-spacing:1.2px}
+.tabs{background:var(--card)}
+.tabs .ic{padding:4px 16px}
+.seg{background:var(--seg);border:0;border-radius:14px}
+.seg button{border-radius:11px;color:var(--muted);font-weight:600;min-height:40px}
+.seg button.sel{background:var(--seg-on);box-shadow:0 1px 3px rgba(0,0,0,.12);color:var(--accent);font-weight:800}
+.seg.n2{grid-template-columns:repeat(2,1fr)}.seg.n3{grid-template-columns:repeat(3,1fr)}
+.btn{border-radius:14px;min-height:44px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-acc);font-weight:700}
+.btn.wide{display:flex;align-items:center;justify-content:center;width:100%;margin:12px 0 0;min-height:50px;font-size:15px}
+.btn.danger{color:var(--hi)}
+.btn2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.btn2 .btn{margin:0}.btn2 .btn.hide{display:none}
+.center{text-align:center}
+select,input[type=text],input[type=number],input[type=password]{border-radius:12px}
+/* accueil */
+.hero .hrow{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{width:132px;height:132px;transform:rotate(-90deg);display:block}
+.ring circle{fill:none;stroke-width:12}
+.rtrack{stroke:var(--seg)}
+.rarc{stroke:var(--muted);stroke-linecap:round;transition:stroke-dasharray .6s}
+.rarc.t-ok{stroke:var(--ok)}.rarc.t-lo{stroke:var(--lo)}.rarc.t-hi{stroke:var(--hi)}
+.rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rv{font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1}
+.rv .stale{color:var(--muted)}
+.rsub{font-size:11px;font-weight:700;color:var(--muted);margin-top:5px}
+.hinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hinfo .label{margin:0}
+.hnext{font-size:21px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
+.hero .tstat{margin-top:2px;font-size:13px;font-weight:700}
+.hero .trow{margin-top:10px}
+.hero .trow:has(#ttt:empty) #heater:not(.heat){display:none}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.seg.chips{display:flex;flex-wrap:wrap;gap:6px;background:none;padding:0}
+.seg.chips button{flex:none;min-height:38px;border:1px solid var(--line);border-radius:999px;padding:0 14px;font-size:14px;color:var(--text);font-weight:600}
+.seg.chips button.sel{background:var(--chip);border-color:var(--chip);color:var(--chip-tx);box-shadow:none}
+.tgt2{margin:0}
+.tgt2 .tval{font-size:20px;font-weight:800;min-width:72px;text-align:center}
+.round.sm{border-radius:12px;width:42px;height:44px;background:transparent}
+.round.acc{background:var(--accent);border-color:var(--accent);color:var(--on-acc)}
+.grid.g3{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+.grid.g3 .tile{border-radius:18px;min-height:72px}
+.grid.g3 .tile .name{font-weight:700}
+.tile.on{background:var(--accent);border-color:var(--accent);color:var(--on-acc)}
+.tile.on .st{color:var(--on-acc);font-weight:700}
+.wxcard{background:none;box-shadow:none;padding:4px 6px}
+/* sous-pages */
+.phead{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.phead h2{flex:1;margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px;min-width:0}
+.back{width:44px;height:44px;flex:none;border-radius:14px;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--text);box-shadow:var(--shadow)}
+.back svg,.lockrow svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.grp{font-size:11px;letter-spacing:1.2px;font-weight:700}
+.list{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);margin-bottom:6px}
+.list a{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 14px;text-decoration:none;color:var(--text);border-bottom:1px solid var(--line)}
+.list a:last-child{border-bottom:0}
+.lt{flex:1;font-size:15px;font-weight:600;min-width:0}
+.lv{font-size:13px;font-weight:700;color:var(--muted);text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv.ok{color:var(--ok)}.lv.warn{color:var(--warm)}
+.lockrow{display:flex;align-items:center;gap:10px;min-height:50px;margin-top:14px;padding:0 14px;border:1px dashed var(--line);border-radius:20px;color:var(--muted);text-decoration:none}
+.q{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.15;margin:2px 2px 12px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.slot{min-height:64px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--text);text-align:left;padding:9px 13px;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.slot span{font-size:12px;font-weight:700;color:var(--muted)}
+.slot b{font-size:23px;font-weight:800}
+.slot.sel{border:2px solid var(--accent);background:var(--accent-bg)}
+.slot.sel span{color:var(--accent)}
+.suRes{font-size:15px;margin:4px 4px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stat{margin:0;padding:11px 12px;display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:20px;font-weight:800}
+#hIv{width:100%;margin:8px 0 0;accent-color:var(--accent)}
+.fbar{width:100%;height:auto;display:block;margin:4px 0 12px}
+.ch-filt{fill:var(--filt);fill-opacity:.35}
+html.dark .ch-filt{fill-opacity:.18}
+.clock{align-items:center;text-align:center}
+.bigclk{font-size:60px;font-weight:800;letter-spacing:-2px;line-height:1.1}
+.bigver{font-size:34px;font-weight:800;letter-spacing:-1px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -248,54 +339,55 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">Connexion…</span><span id="spaClk" class="spaclk hide" title="Heure du spa"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="spaTime"></span></span><span class="lang" role="group" aria-label="Langue"><button data-l="fr">FR</button><button data-l="en">EN</button></span></div>
   </header>
   <nav class="tabs" id="tabs" aria-label="Onglets">
-    <a href="#spa" data-t="spa"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Spa</a>
+    <a href="#spa" data-t="spa"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Accueil</a>
     <a href="#historique" data-t="historique"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-6"/></svg></span>Historique</a>
-    <a href="#programmes" data-t="programmes"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>Programmes</a>
-    <a href="#reglages" data-t="reglages"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>Réglages<span class="tdot hide" id="updDot" title="Mise à jour disponible"></span></a>
-    <a href="#depannage" data-t="depannage"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>Dépannage</a>
+    <a href="#menu" data-t="menu"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>Plus<span class="tdot hide" id="updDot" title="Mise à jour disponible"></span></a>
   </nav>
 
   <div class="banner" id="noPanel">Aucune donnée reçue du spa. Vérifiez le fil du signal de sélection (circuit 2) et le câble RS485.</div>
 
+  <!-- ===================== Accueil ===================== -->
   <div class="panel" data-tab="spa">
   <section class="card err hide" id="errCard">
     <div class="label">Code d'erreur</div>
     <div class="errcode" id="errCode"></div>
     <div class="errtxt" id="errTxt"></div>
   </section>
-  <section class="card" id="modeCard">
-    <div class="chead"><div class="label" id="modeLabel">Mode de chauffe</div><span class="cst" id="state"></span></div>
-    <div class="seg" id="modes">
-      <button data-m="0">Standard</button>
-      <button data-m="1">Économie</button>
-      <button data-m="2">Veille</button>
-    </div>
-    <a class="nextlnk" href="#programmes"><span class="sub" id="schedNext" style="margin:0"></span><span class="chev" aria-hidden="true">›</span></a>
-  </section>
-  <section class="card">
-    <div class="tc2">
-      <div>
-        <div class="label">Eau</div>
-        <div class="big"><span id="temp">--</span><small>°C</small></div>
+  <section class="card hero">
+    <div class="hrow">
+      <div class="ring" role="img" id="ring" aria-label="Température de l'eau">
+        <svg viewBox="0 0 132 132" aria-hidden="true"><circle class="rtrack" cx="66" cy="66" r="56"/><circle class="rarc" id="ringArc" cx="66" cy="66" r="56" stroke-dasharray="0 352"/></svg>
+        <div class="rc"><span class="rv"><span id="temp">--</span>°</span><span class="rsub" id="ringSub"></span></div>
       </div>
-      <div>
-        <div class="label">Consigne</div>
-        <div class="tgt2">
-          <button class="round sm" id="minus" aria-label="Baisser la consigne">&minus;</button>
-          <span class="tval" id="target">--</span>
-          <button class="round sm" id="plus" aria-label="Monter la consigne">+</button>
-        </div>
+      <div class="hinfo">
+        <div class="label">Prochain bain</div>
+        <div class="hnext" id="heroNext">—</div>
+        <div class="small" id="heroSub"></div>
+        <div class="tstat" id="tStat"><span id="tStatTxt">Température pas encore lue</span></div>
       </div>
     </div>
-    <div class="tstat" id="tStat"><span id="tStatTxt">Température pas encore lue</span></div>
+    <a class="btn primary wide" href="#pret">Prêt pour…</a>
     <div class="trow"><span class="badge" id="heater">Chauffe arrêtée</span><span class="sub" id="ttt" style="margin:0"></span></div>
-    <div class="sub" id="targetHint"></div>
   </section>
-
-
-
+  <section class="card" id="modeCard">
+    <div class="chead"><div class="label" id="modeLabel">Mode et consigne</div><span class="cst" id="state"></span></div>
+    <div class="mrow">
+      <div class="seg chips" id="modes">
+        <button data-m="0">Standard</button>
+        <button data-m="1">Économie</button>
+        <button data-m="2">Veille</button>
+      </div>
+      <div class="tgt2">
+        <button class="round sm" id="minus" aria-label="Baisser la consigne">&minus;</button>
+        <span class="tval" id="target">--</span>
+        <button class="round sm acc" id="plus" aria-label="Monter la consigne">+</button>
+      </div>
+    </div>
+    <div class="sub" id="targetHint"></div>
+    <a class="nextlnk" href="#semaine"><span class="sub" id="schedNext" style="margin:0"></span><span class="chev" aria-hidden="true">›</span></a>
+  </section>
   <section class="card">
-    <div class="chead"><div class="label">Équipements</div><button class="pill" id="invBtn" title="Inverser l'affichage du spa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverser</button></div>
+    <div class="chead"><div class="label">Équipements</div><button class="pill" id="invBtn" title="Inverser l'affichage du spa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverser l'écran</button></div>
     <div class="grid g3" id="tiles">
     <button class="tile" id="jet1"><span class="name">Pompe 1</span><span class="st">Arrêtée</span></button>
     <button class="tile" id="jet2"><span class="name">Pompe 2</span><span class="st">Arrêtée</span></button>
@@ -305,49 +397,77 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     </div>
     <div class="small hide" id="invHint" style="margin-top:6px">Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.</div>
   </section>
-  <section class="card wxcard hide" id="wx"><span class="wxi" id="wxIcon"></span><span id="wxTxt"></span></section>
+  <section class="wxcard hide" id="wx"><span class="wxi" id="wxIcon"></span><span id="wxTxt"></span></section>
   </div>
 
+  <!-- ===================== Historique ===================== -->
   <div class="panel" data-tab="historique">
-    <h2 class="ptitle">Historique</h2>
   <section class="card" id="graphCard">
-    <div class="ghead"><div class="label" id="graphLabel" style="margin:0">Historique de température</div><div class="seg mini n3g" id="gSeg"><button data-g="24">24 h</button><button data-g="48">48 h</button><button data-g="168">7 j</button></div></div>
+    <div class="ghead"><div class="label" id="graphLabel" style="margin:0">Eau</div><div class="seg mini n3g" id="gSeg"><button data-g="24">24 h</button><button data-g="48">48 h</button><button data-g="168">7 j</button></div></div>
     <svg class="chart" id="chart" viewBox="0 0 320 150" role="img" aria-label="Température de l'eau dans le temps"></svg>
     <div class="sub" id="histHint"></div>
-    <div class="ivbox">
-      <div class="ivrow"><label for="hIv">Relevé toutes les</label><b id="hIvVal">5 min</b></div>
-      <input type="range" id="hIv" min="1" max="30" step="1" value="5">
-      <div class="ivtk"><span>1 min</span><span>10</span><span>20</span><span>30 min</span></div>
-      <div class="small" id="hIvHint"></div>
-      <button class="btn sm hide" id="hIvSave">Enregistrer</button>
-    </div>
   </section>
-    <p class="small hide" id="histOff">L'historique est désactivé dans Réglages → Application.</p>
+  <div class="stats">
+    <div class="card stat"><span class="small">Mini</span><b class="t-lo" id="hMin">--</b></div>
+    <div class="card stat"><span class="small">Maxi</span><b class="t-hi" id="hMax">--</b></div>
+    <div class="card stat"><span class="small">Chauffe</span><b id="hRate">--</b></div>
+  </div>
+  <section class="card">
+    <div class="chead"><div class="label">Relevé</div><span class="cst" id="hIvVal">5 min</span></div>
+    <label class="small" for="hIv">Relevé toutes les</label>
+    <input type="range" id="hIv" min="1" max="30" step="1" value="5">
+    <div class="ivtk"><span>1 min</span><span>10</span><span>20</span><span>30 min</span></div>
+    <div class="small" id="hIvHint"></div>
+    <button class="btn sm hide" id="hIvSave">Enregistrer</button>
+  </section>
+  <p class="small hide" id="histOff">L'historique est désactivé dans Plus → Application.</p>
   </div>
 
-  <div class="panel" data-tab="programmes" id="schedBox">
-    <h2 class="ptitle">Programmes</h2>
-    <div class="seg sseg n2" data-grp="p"><button data-s="chauffe">Chauffe</button><button data-s="spaprog">Spa</button></div>
-    <div class="sub-panel" data-grp="p" data-s="chauffe">
-    <section class="card" id="startCard">
-      <div class="chead"><div class="label">Mode automatique</div><span class="cst" id="suState">Désactivé</span></div>
-      <div class="small" style="margin:2px 0 6px">Je veux utiliser mon spa</div>
-      <div class="dtrow"><select class="tsel" id="suDay" aria-label="Jour"></select><select class="tsel" id="suTime" aria-label="Heure"></select></div>
-      <div class="dtrow" style="margin-top:6px"><select class="tsel" id="suT" aria-label="Température"></select><button class="btn primary" id="suProg" style="margin:0;flex:1">Activer</button></div>
+  <!-- ===================== Plus ===================== -->
+  <div class="panel" data-tab="menu">
+    <div class="grp">Programmes</div>
+    <div class="list">
+      <a href="#pret"><span class="lt">Prêt pour…</span><span class="lv" id="pPret"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#semaine"><span class="lt">Semaine type</span><span class="lv" id="pSem"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#absence"><span class="lt">Absence (veille hors-gel)</span><span class="lv" id="pAbs"></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>
+    <div class="grp">Le spa</div>
+    <div class="list">
+      <a href="#filtration"><span class="lt">Filtration</span><span class="lv" id="pFil"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#horloge"><span class="lt">Horloge du spa</span><span class="lv" id="pClk"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#touches"><span class="lt">Touches du clavier</span><span class="lv" id="pTk"></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>
+    <div class="grp">Module</div>
+    <div class="list">
+      <a href="#reseau"><span class="lt">Réseau</span><span class="lv" id="pNet"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#maj"><span class="lt">Mise à jour</span><span class="lv" id="pFw"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#application"><span class="lt">Application</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>
+    <a class="lockrow" href="#depannage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lt">Dépannage</span><span class="small">code d'accès</span></a>
+  </div>
+
+  <div id="schedBox">
+  <!-- ===================== Prêt pour… ===================== -->
+  <div class="panel" data-tab="pret" data-up="spa">
+    <div class="phead"><a class="back" href="#spa" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Prêt pour…</h2><span class="cst" id="suState">Désactivé</span></div>
+    <section id="startCard">
+      <div class="q">Quand voulez-vous votre bain ?</div>
+      <div class="slots" id="suSlots"></div>
+      <div class="card">
+        <div class="label">Autre moment</div>
+        <div class="dtrow"><select class="tsel" id="suDay" aria-label="Jour"></select><select class="tsel" id="suTime" aria-label="Heure"></select></div>
+        <div class="frow" style="margin-top:6px"><span style="flex:1;font-size:15px;font-weight:600">Eau à</span><select class="tsel" id="suT" aria-label="Température" style="width:auto"></select></div>
+      </div>
       <div class="suRes" id="suRes"></div>
+      <button class="btn primary wide" id="suProg">Activer</button>
+      <p class="small center">Calculé sur la chauffe mesurée de votre spa, avec 30 min de marge.</p>
     </section>
+  </div>
+
+  <!-- ===================== Semaine type ===================== -->
+  <div class="panel" data-tab="semaine" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Semaine type</h2><span class="cst" id="schedSt"></span></div>
     <section class="card">
-      <div class="chead"><div class="label">Veille hors-gel</div><span class="cst" id="vState"></span></div>
-      <div class="frow"><input type="checkbox" id="vOn"><label for="vOn" style="font-size:15px">En veille, abaisser la consigne</label></div>
-      <div class="frow"><label for="vSt" style="flex:1">Consigne en veille</label><input type="number" id="vSt" min="26" max="40" step="0.5" style="width:90px"> °C</div>
-      <div class="frow"><label for="vWt" style="flex:1">Consigne au retour de veille</label><input type="number" id="vWt" min="26" max="40" step="0.5" style="width:90px"> °C</div>
-      <div class="frow"><input type="checkbox" id="vFol"><label for="vFol" style="font-size:15px">Appliquer aussi quand le mode est changé au clavier du spa</label></div>
-      <div class="small" id="vHint"></div>
-      <button class="btn primary" id="vSave">Enregistrer</button>
-      <div class="small" id="vLast" style="margin-top:8px"></div>
-    </section>
-    <section class="card">
-      <div class="chead"><div class="label">Changements de mode</div><span class="cst" id="schedSt"></span></div>
       <div class="frow"><input type="checkbox" id="schedEn"><label for="schedEn" style="font-size:15px">Programmation active</label></div>
       <div class="small" id="schedClock"></div>
       <div class="label" style="margin-top:14px">Chaque semaine</div>
@@ -356,41 +476,90 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
       <div class="label" style="margin-top:14px">Une seule fois</div>
       <div id="schedO"></div>
       <button class="btn sm" id="schedAddO">+ Ajouter une date</button>
-      <div><button class="btn primary" id="schedSave">Enregistrer la programmation</button></div>
-      <p class="small">Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Exemple pour un spa peu utilisé : Standard le vendredi à 18:00, Économie le dimanche à 20:00. Prévoyez la montée en température (environ 12 à 24 h en hiver).</p>
-      <p class="small">Cette programmation est celle du <b>module</b> : il suit l'heure exacte d'Internet (changements d'heure été/hiver compris) et envoie les ordres au spa le moment venu.</p>
+      <button class="btn primary wide" id="schedSave">Enregistrer la programmation</button>
+      <p class="small">Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Il suit l'heure exacte d'Internet (changements d'heure compris).</p>
     </section>
-    </div>
-    <div class="sub-panel" data-grp="p" data-s="spaprog">
+  </div>
+
+  <!-- ===================== Absence ===================== -->
+  <div class="panel" data-tab="absence" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Absence</h2><span class="cst" id="vState"></span></div>
     <section class="card">
-      <div class="chead"><div class="label">Horloge du spa</div><span class="cst" id="ckSt"></span></div>
-      <div class="small" id="ckInfo"></div>
-      <div class="frow"><input type="checkbox" id="ckAuto"><label for="ckAuto" style="font-size:15px">Mise à l'heure automatique du spa</label></div>
-      <button class="btn" id="ckSync">Mettre le spa à l'heure maintenant</button>
-      <div class="small" id="ckLast" style="margin-top:8px"></div>
+      <div class="label">Veille hors-gel</div>
+      <div class="frow"><input type="checkbox" id="vOn"><label for="vOn" style="font-size:15px">En veille, abaisser la consigne</label></div>
+      <div class="frow"><label for="vSt" style="flex:1">Consigne en veille</label><input type="number" id="vSt" min="26" max="40" step="0.5" style="width:90px"> °C</div>
+      <div class="frow"><label for="vWt" style="flex:1">Consigne au retour de veille</label><input type="number" id="vWt" min="26" max="40" step="0.5" style="width:90px"> °C</div>
+      <div class="frow"><input type="checkbox" id="vFol"><label for="vFol" style="font-size:15px">Appliquer aussi quand le mode est changé au clavier du spa</label></div>
+      <div class="small" id="vHint"></div>
+      <button class="btn primary wide" id="vSave">Enregistrer</button>
+      <div class="small" id="vLast" style="margin-top:8px"></div>
     </section>
+  </div>
+
+  <!-- ===================== Filtration ===================== -->
+  <div class="panel" data-tab="filtration" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Filtration</h2><span class="cst" id="fvDur"></span></div>
     <section class="card">
-      <div class="chead"><div class="label">Filtration</div><span class="cst" id="fvDur"></span></div>
+      <div class="label">Sur 24 heures</div>
+      <svg class="fbar" id="fBar" viewBox="0 0 320 34" aria-hidden="true"></svg>
       <div class="fgrid">
-        <label>F1 début<select class="tsel" id="f1s"></select></label>
-        <label>F1 fin<select class="tsel" id="f1e"></select></label>
-        <label>F2 début<select class="tsel" id="f2s"></select></label>
-        <label>F2 fin<select class="tsel" id="f2e"></select></label>
+        <label>Cycle 1 · début<select class="tsel" id="f1s"></select></label>
+        <label>Cycle 1 · fin<select class="tsel" id="f1e"></select></label>
+        <label>Cycle 2 · début<select class="tsel" id="f2s"></select></label>
+        <label>Cycle 2 · fin<select class="tsel" id="f2e"></select></label>
       </div>
       <div class="sub" id="fvInfo"></div>
-      <div class="btnrow">
-        <button class="btn primary" id="fwSend">Envoyer au spa</button>
-        <button class="btn" id="frRead">Relire depuis le spa</button>
+      <div class="btn2">
+        <button class="btn" id="frRead">Relire sur le spa</button>
+        <button class="btn primary" id="fwSend">Enregistrer</button>
       </div>
       <details class="fdet"><summary>Détail du dernier relevé</summary><div class="log" id="frSteps" style="max-height:none"></div></details>
     </section>
-    </div>
   </div>
 
-  <div class="panel" data-tab="reglages">
-    <h2 class="ptitle">Réglages</h2>
-    <div class="seg sseg n3" data-grp="r"><button data-s="reseau">Réseau</button><button data-s="module">Module</button><button data-s="application">Application</button></div>
-    <div class="sub-panel" data-grp="r" data-s="reseau">
+  <!-- ===================== Horloge ===================== -->
+  <div class="panel" data-tab="horloge" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Horloge du spa</h2><span class="cst" id="ckSt"></span></div>
+    <section class="card clock">
+      <div class="bigclk" id="ckBig">--:--</div>
+      <div class="small" id="ckInfo"></div>
+    </section>
+    <section class="card">
+      <div class="frow"><input type="checkbox" id="ckAuto"><label for="ckAuto" style="font-size:15px">Mise à l'heure automatique du spa</label></div>
+      <button class="btn primary wide" id="ckSync">Mettre le spa à l'heure maintenant</button>
+      <div class="small" id="ckLast" style="margin-top:8px"></div>
+    </section>
+  </div>
+  </div>
+
+  <!-- ===================== Touches ===================== -->
+  <div class="panel" data-tab="touches" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Touches du clavier</h2></div>
+    <div class="seg n2 two" id="tkSeg" style="margin-bottom:12px"><button data-k="learn" class="sel">Apprentissage guidé</button><button data-k="free">Codes du clavier</button></div>
+    <section class="card" id="tkFree" hidden>
+      <div class="label">Codes du clavier</div>
+      <p class="small" style="margin:4px 0 8px">Les 15 codes possibles du clavier (01 à 0F). Testez-les un par un en regardant l'écran du spa, puis choisissez ce que fait chacun parmi les 12 touches du ML900. L'écho prouve que le spa a accepté le code. Les résultats déjà relevés sur votre spa sont pré-remplis.</p>
+      <div class="banner show" style="margin:0 0 8px">Un code peut ouvrir un menu ou changer un réglage. Un seul test à la fois, 10 s entre deux ; renvoyez le même code pour annuler un changement.</div>
+      <div id="tkRows"></div>
+      <div class="label" style="margin-top:14px">Combinaison retenue</div>
+      <div id="tkSum"></div>
+      <p class="small">Si une touche a deux codes, l'application garde celui qu'elle utilise déjà s'il en fait partie, sinon le premier. Option et Fiber n'ont pas de fonction dans l'application.</p>
+      <button class="btn primary" id="tkApply">Appliquer ces codes à l'application</button>
+      <button class="btn sm" id="tkCopy">Copier le résumé</button>
+      <button class="btn sm" id="tkReset">Revenir aux résultats relevés</button>
+    </section>
+    <section class="card" id="tkLearn">
+      <div class="label">Codes des touches (avancé)</div>
+      <p class="small" style="margin:4px 0 6px">Codes envoyés au spa pour chaque touche du clavier. Le plus simple : l'<b>apprentissage guidé</b>, qui vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste. Un champ vide remet le code par défaut.</p>
+      <button class="btn primary" id="lnStart">Apprentissage guidé des touches</button>
+      <div id="learn" class="learn" hidden></div>
+      <div id="keyRows"></div>
+    </section>
+  </div>
+
+  <!-- ===================== Réseau ===================== -->
+  <div class="panel" data-tab="reseau" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Réseau</h2></div>
     <section class="card" id="wifiCard">
       <div class="label">Wi-Fi</div>
       <div class="wcur" id="wCur">—</div>
@@ -400,7 +569,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
         <button class="btn hide" id="wBest">Passer au point d'accès le plus fort</button>
       </div>
       <div id="wList"></div>
-      <p class="small">Le signal est mesuré par le module, dans le boîtier du spa. Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Pour changer de réseau, il doit rester sur votre réseau local (même box) pour que la page reste accessible ; si la connexion échoue, le module revient seul à l'ancien réseau après 25 s.</p>
+      <p class="small">Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Si la connexion à un nouveau réseau échoue, le module revient seul à l'ancien après 25 s.</p>
     </section>
     <section class="card">
       <div class="label">Adresse du module</div>
@@ -420,38 +589,55 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
       <button class="btn primary" id="mqSave">Enregistrer et redémarrer</button>
       <p class="small">Le module redémarre pour appliquer les réglages (environ 10 secondes).</p>
     </section>
-    </div>
-    <div class="sub-panel" data-grp="r" data-s="module">
+  </div>
+
+  <!-- ===================== Mise à jour ===================== -->
+  <div class="panel" data-tab="maj" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Mise à jour</h2></div>
     <section class="card">
-      <div class="kv"><span>Firmware</span><span id="fw">-</span></div>
+      <div class="label">Version installée</div>
+      <div class="bigver" id="fw">-</div>
+      <div class="kv"><span>Mise à jour en ligne</span><span id="updTxt">-</span></div>
+      <div id="updPick" class="hide" style="margin-top:8px"><label class="small" for="updSel">Version à installer</label><br><select id="updSel" style="width:100%;margin-top:4px"></select></div>
+      <div id="updNotes" class="small hide" style="white-space:pre-wrap;margin-top:8px;padding:10px;background:var(--bg);border-radius:10px"></div>
+      <div id="updWarn" class="small hide" style="margin-top:8px;padding:10px;background:var(--warn-bg);color:var(--warn);border-radius:10px"></div>
+      <div class="btn2">
+        <button class="btn" id="updCheck">Rechercher</button>
+        <button class="btn primary hide" id="updInstall">Installer</button>
+      </div>
+      <a class="btn wide" id="otaLink" href="#">Depuis un fichier .bin</a>
+    </section>
+    <section class="card">
+      <div class="label">Module</div>
       <div class="kv"><span>Allumé depuis</span><span id="uptime">-</span></div>
       <div class="kv"><span>Commandes en attente</span><span id="queue">0</span></div>
       <div class="kv"><span>Dernier redémarrage</span><span id="boot">-</span></div>
       <div class="kv"><span>Redémarrages</span><span id="boots">-</span></div>
       <div class="kv"><span>Mémoire libre</span><span id="heap">-</span></div>
-      <div class="kv"><span>Mise à jour en ligne</span><span id="updTxt">-</span></div>
-      <div id="updPick" class="hide" style="margin-top:8px"><label class="small" for="updSel">Version à installer</label><br><select id="updSel" style="width:100%;margin-top:4px"></select></div>
-      <div id="updNotes" class="small hide" style="white-space:pre-wrap;margin-top:8px;padding:10px;background:var(--bg);border-radius:10px"></div>
-      <div id="updWarn" class="small hide" style="margin-top:8px;padding:10px;background:var(--warn-bg);color:var(--warn);border-radius:10px"></div>
-      <button class="btn" id="updCheck">Rechercher une mise à jour</button>
-      <button class="btn primary hide" id="updInstall">Installer</button>
-      <a class="btn" id="otaLink" href="#">Mise à jour manuelle (fichier)</a>
       <a class="btn" href="/raw">Ancienne page</a>
       <button class="btn" id="qClear">Vider la file d'attente</button>
-      <button class="btn" id="restart">Redémarrer le module</button>
+      <button class="btn danger" id="restart">Redémarrer le module</button>
       <button class="btn danger" id="wifiReset">Changer de réseau Wi-Fi</button>
       <p class="small">« Changer de réseau Wi-Fi » efface le réseau enregistré. Le module ouvre alors le point d'accès « Jacuzzi-Setup » : connectez-y votre téléphone pour choisir le nouveau réseau.</p>
     </section>
-    </div>
-    <div class="sub-panel" data-grp="r" data-s="application">
+  </div>
+
+  <!-- ===================== Application ===================== -->
+  <div class="panel" data-tab="application" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Application</h2></div>
     <section class="card">
-      <div class="label">Affichage</div>
-      <div class="frow" style="justify-content:space-between"><span style="font-size:15px">Format de l'heure</span><div class="seg mini" id="tfSeg"><button data-h="24">24 h</button><button data-h="12">12 h</button></div></div>
-      <div class="small" id="tfPrev"></div>
-      <div class="frow" style="justify-content:space-between"><span style="font-size:15px">Langue</span><div class="seg mini" id="lgSeg"><button data-l="fr">FR</button><button data-l="en">EN</button></div></div>
-      <p class="small">Format et langue s'appliquent à toute la page et sont gardés sur ce téléphone.</p>
+      <div class="label">Apparence</div>
+      <div class="seg n3" id="thSeg"><button data-th="auto">Auto</button><button data-th="light">Clair</button><button data-th="dark">Sombre</button></div>
+      <div class="small" id="thTxt" style="margin:6px 0 10px"></div>
+      <div class="label">Langue</div>
+      <div class="seg n2" id="lgSeg"><button data-l="fr">Français</button><button data-l="en">English</button></div>
+      <div class="label" style="margin-top:12px">Format des heures</div>
+      <div class="seg n2" id="tfSeg"><button data-h="24">24 h</button><button data-h="12">12 h</button></div>
+      <div class="small" id="tfPrev" style="margin-top:6px"></div>
+      <p class="small">Apparence, langue et format sont gardés sur ce téléphone.</p>
     </section>
     <section class="card">
+      <div class="label">Mon spa</div>
       <label class="fld">Nom affiché en haut<input type="text" id="cfgTitle" maxlength="30" autocomplete="off"></label>
       <label class="fld">Ville (pour la température extérieure)<input type="text" id="cfgLoc" maxlength="40" autocomplete="off" placeholder="par exemple Annecy"></label>
       <div class="small" id="cfgLocHint" style="margin:-6px 0 12px"></div>
@@ -462,11 +648,11 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
       <p class="small">Les réglages sont enregistrés dans le module et s'appliquent à tous les téléphones.</p>
       <p class="small">Icône sur l'écran du téléphone : sur Android, dans Chrome, menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone, dans Safari, bouton Partager → « Sur l'écran d'accueil ».</p>
     </section>
-    </div>
   </div>
 
-  <div class="panel" data-tab="depannage">
-    <h2 class="ptitle">Dépannage</h2>
+  <!-- ===================== Dépannage ===================== -->
+  <div class="panel" data-tab="depannage" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Dépannage</h2><button class="pill hide" id="depLockBtn">Verrouiller</button></div>
     <section class="card" id="depLock">
       <div class="label">Accès protégé</div>
       <p class="small" style="margin:0 0 10px">Cet onglet envoie des codes au spa : entrez le code d'accès.</p>
@@ -475,8 +661,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     </section>
     <div id="depBody" hidden>
     <section class="card selrow"><span class="dot" id="selDot"></span><span id="selTxt">Signal de sélection : en attente</span></section>
-    <p class="small" style="margin:-4px 4px 12px">Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.</p>
-    <div class="seg sseg n3" data-grp="d"><button data-s="journal">Journal</button><button data-s="espion">Espion</button><button data-s="touches">Touches</button></div>
+    <div class="seg sseg n2" data-grp="d"><button data-s="journal">Journal</button><button data-s="espion">Espion du bus</button></div>
     <div class="sub-panel" id="logBox" data-grp="d" data-s="journal">
     <section class="card">
       <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
@@ -530,28 +715,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
       <div class="small" style="margin-top:6px">N = notre tour (J70) · A = autre port · octets <span style="background:var(--warm-bg);color:var(--warm);font-weight:700;border-radius:3px">surlignés</span> = changés depuis la trame précédente du même type.</div>
     </section>
     </div>
-    <div class="sub-panel" data-grp="d" data-s="touches">
-    <div class="seg n2 two" id="tkSeg" style="margin-bottom:12px"><button data-k="learn" class="sel">Apprentissage guidé</button><button data-k="free">Codes du clavier</button></div>
-    <section class="card" id="tkFree" hidden>
-      <div class="label">Codes du clavier</div>
-      <p class="small" style="margin:4px 0 8px">Les 15 codes possibles du clavier (01 à 0F). Testez-les un par un en regardant l'écran du spa, puis choisissez ce que fait chacun parmi les 12 touches du ML900. L'écho prouve que le spa a accepté le code. Les résultats déjà relevés sur votre spa sont pré-remplis.</p>
-      <div class="banner show" style="margin:0 0 8px">Un code peut ouvrir un menu ou changer un réglage. Un seul test à la fois, 10 s entre deux ; renvoyez le même code pour annuler un changement.</div>
-      <div id="tkRows"></div>
-      <div class="label" style="margin-top:14px">Combinaison retenue</div>
-      <div id="tkSum"></div>
-      <p class="small">Si une touche a deux codes, l'application garde celui qu'elle utilise déjà s'il en fait partie, sinon le premier. Option et Fiber n'ont pas de fonction dans l'application.</p>
-      <button class="btn primary" id="tkApply">Appliquer ces codes à l'application</button>
-      <button class="btn sm" id="tkCopy">Copier le résumé</button>
-      <button class="btn sm" id="tkReset">Revenir aux résultats relevés</button>
-    </section>
-    <section class="card" id="tkLearn">
-      <div class="label">Codes des touches (avancé)</div>
-      <p class="small" style="margin:4px 0 6px">Codes envoyés au spa pour chaque touche du clavier. Le plus simple : l'<b>apprentissage guidé</b>, qui vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste. Un champ vide remet le code par défaut.</p>
-      <button class="btn primary" id="lnStart">Apprentissage guidé des touches</button>
-      <div id="learn" class="learn" hidden></div>
-      <div id="keyRows"></div>
-    </section>
-    </div>
+    <p class="small" style="margin:4px">Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.</p>
     </div>
   </div>
 </main>
@@ -605,6 +769,10 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
         else { lv='t-lo'; tx='En dessous de la consigne ('+ds+')'; } }
       $('tStat').className='tstat '+(lv==='lv-na'?'':lv); $('tStatTxt').textContent=tx;
       $('temp').className=(t===null&&tl!==null?'stale':(lv==='lv-na'?'':lv));
+      var wv=(w!==null?w:tl), C=2*Math.PI*56, pr=(wv!==null&&sp!==null&&sp>15)?Math.max(0.04,Math.min(1,(wv-15)/(sp-15))):0;
+      $('ringArc').setAttribute('stroke-dasharray',(C*pr).toFixed(1)+' '+C.toFixed(1)); $('ringArc').setAttribute('class','rarc '+(lv==='lv-na'?'':lv));
+      $('ringSub').textContent=sp!==null?'sur '+sp.toFixed(1).replace('.',',')+'°':'';
+      $('ring').setAttribute('aria-label','Eau '+(wv!==null?wv.toFixed(1)+' °C':'pas encore lue')+(sp!==null?', consigne '+sp.toFixed(1)+' °C':''));
     })();
     var heat = !!S.heater, hv = S.heat;
     var hb=$('heater'); hb.textContent = hv===2 ? 'Chauffe : contrôle de la température' : (heat ? 'Chauffe' : 'Chauffe arrêtée'); hb.className = 'badge'+(heat?' heat':'');
@@ -633,6 +801,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     if(S.bl!==undefined) setTile('aux', S.bl>0, S.bl>0?'En marche':'Arrêté');
 
     var m = parseInt(S.mode,10);
+    plusSum(); clockBig();
     var btns=$('modes').querySelectorAll('button');
     for (var i=0;i<btns.length;i++){ btns[i].classList.toggle('sel', parseInt(btns[i].getAttribute('data-m'),10)===m); }
     $('state').textContent = S.state ? (STATE_FR[S.state]||S.state) : '';
@@ -1663,7 +1832,9 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     flush();
     svg.innerHTML=out;
     var leg=[]; if(hasF) leg.push('jaune : filtration'); if(hasH) leg.push('orange : chauffe'); if(hasT) leg.push('pointillés : consigne');
-    $('histHint').textContent='Min '+Math.min.apply(null,vals).toFixed(1)+' °C · max '+Math.max.apply(null,vals).toFixed(1)+' °C'+(leg.length?' · '+leg.join(' · '):'');
+    $('histHint').textContent=leg.join(' · ');
+    $('hMin').textContent=Math.min.apply(null,vals).toFixed(1).replace('.',',')+'°'; $('hMax').textContent=Math.max.apply(null,vals).toFixed(1).replace('.',',')+'°';
+    var rr=rates(); $('hRate').textContent=rr.heat?'+'+rr.heat.toFixed(1).replace('.',',')+'°/h':'--';
     suCalc();
   }
   function loadHistory(){
@@ -1711,7 +1882,8 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
     return res;
   }
   var SU={init:false, prog:0};
-  function suCalc(){
+  function suCalc(){ suCalc0(); heroUpd(); }
+  function suCalc0(){
     if(!SU.init){
       SU.init=true; var d=new Date(Date.now()+86400000); d.setHours(18,0,0,0);
       setDay($('suDay'),d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime($('suTime'),'18:00');
@@ -1737,6 +1909,60 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
   // the activated start-up is remembered on this phone; it is a one-time "Standard" entry of the module's schedule
   function suActive(){ try{ var a=JSON.parse(localStorage.getItem('suAct')||'null'); if(a && a.start>Date.now()/1000) return a; }catch(e){} return null; }
   $('suDay').onchange=$('suTime').onchange=$('suT').onchange=suCalc;
+
+  // ---- 4.0: home card "Prochain bain", quick slots of Prêt pour…, summaries of Plus, big spa clock, filtration bar ----
+  function cap(x){ return x ? x.charAt(0).toUpperCase()+x.slice(1) : x; }
+  function heroUpd(){
+    var act=suActive();
+    if(act){ $('heroNext').textContent=cap(fmtWhen(act.at)); $('heroSub').textContent='Mise en route '+fmtWhen(act.start)+' · '+String(act.goal).replace('.',',')+' °C'; }
+    else { $('heroNext').textContent='Aucun bain prévu'; $('heroSub').textContent='Touchez « Prêt pour… » pour en programmer un'; }
+  }
+  function suSlots(){
+    var box=$('suSlots'); box.textContent=''; var now=new Date(), L=[];
+    function add(lbl,dd,h){ var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+dd,h,0,0); if(d.getTime()-now.getTime()<3600000) return;
+      var v=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); if(L.some(function(x){ return x.v===v&&x.h===h; })) return; L.push({l:lbl,v:v,h:h}); }
+    add('Ce soir',0,21); add('Demain',1,18);
+    var DL=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+    [[5,19],[6,10],[6,18],[0,10],[0,18]].forEach(function(x){ var dd=(x[0]-now.getDay()+7)%7; add(dd===0?'Aujourd\'hui':dd===1?'Demain':DL[x[0]],dd,x[1]); });
+    L.slice(0,6).forEach(function(x){
+      var b=document.createElement('button'); b.className='slot'; var a=document.createElement('span'); a.textContent=x.l; var h=document.createElement('b'); h.textContent=fmtHM(x.h,0);
+      b.appendChild(a); b.appendChild(h);
+      b.classList.toggle('sel', $('suDay').value===x.v && $('suTime').value===p2(x.h)+':00');
+      b.onclick=function(){ setDay($('suDay'),x.v); setTime($('suTime'),p2(x.h)+':00'); suCalc(); suSlots(); };
+      box.appendChild(b); });
+  }
+  $('suDay').addEventListener('change',function(){ suSlots(); }); $('suTime').addEventListener('change',function(){ suSlots(); });
+  function lvSet(id,src){ var a=$(id), b=$(src); if(!a||!b) return; a.textContent=b.textContent; a.className='lv'+(b.classList.contains('ok')?' ok':(b.classList.contains('warn')?' warn':'')); }
+  function plusSum(){
+    if(curTab!=='menu') return;
+    lvSet('pPret','suState'); lvSet('pSem','schedSt'); lvSet('pAbs','vState'); lvSet('pFil','fvDur'); lvSet('pClk','ckSt');
+    $('pNet').textContent=S.ip||''; $('pTk').textContent='';
+    $('pFw').textContent=(S.fw||'')+($('updDot').classList.contains('hide')?'':' · nouvelle version'); $('pFw').className='lv'+($('updDot').classList.contains('hide')?'':' ok');
+    $('pApp').textContent=({auto:'Auto',light:'Clair',dark:'Sombre'})[THEME]+' · '+LANG.toUpperCase()+' · '+(H12?'12 h':'24 h');
+  }
+  function clockBig(){ if(curTab==='horloge') $('ckBig').textContent=$('spaTime').textContent||'--:--'; }
+  function fBar(){
+    var svg=$('fBar'); if(!svg) return; var W=320, x=function(m){ return (m/1440*W).toFixed(1); }, o='<rect x="0" y="4" width="'+W+'" height="16" rx="8" class="ch-grid" style="fill:var(--seg)"></rect>';
+    [['f1s','f1e'],['f2s','f2e']].forEach(function(p){ var a=$(p[0]).value, b=$(p[1]).value; if(!a||!b) return;
+      var s=+a.substr(0,2)*60+(+a.substr(3,2)), e=+b.substr(0,2)*60+(+b.substr(3,2));
+      var seg=e>=s?[[s,e]]:[[s,1440],[0,e]]; seg.forEach(function(g){ if(g[1]>g[0]) o+='<rect x="'+x(g[0])+'" y="4" width="'+(x(g[1])-x(g[0])).toFixed(1)+'" height="16" style="fill:var(--filt)"></rect>'; }); });
+    [0,6,12,18,24].forEach(function(h){ o+='<text x="'+(h===0?0:h===24?W:x(h*60))+'" y="32" class="ch-txt" text-anchor="'+(h===0?'start':h===24?'end':'middle')+'">'+p2(h%24===0&&h?24:h)+'</text>'; });
+    svg.innerHTML=o;
+  }
+  ['f1s','f1e','f2s','f2e'].forEach(function(k){ $(k).addEventListener('change',fBar); });
+  setInterval(fBar,3000);
+  // theme: Auto (follows the phone), Clair, Sombre; kept on this phone
+  var THEME='auto'; try{ THEME=localStorage.getItem('theme')||'auto'; }catch(e){}
+  var MQ=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+  function themeApply(){
+    var d=THEME==='dark'||(THEME==='auto'&&MQ&&MQ.matches);
+    document.documentElement.classList.toggle('dark',d); $('themeColor').setAttribute('content',d?'#0f1615':'#f4f6f5');
+    [].forEach.call($('thSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',b.dataset.th===THEME); });
+    $('thTxt').textContent=THEME==='auto'?'Suit le réglage du téléphone':(THEME==='light'?'Toujours clair':'Toujours sombre');
+  }
+  if(MQ){ if(MQ.addEventListener) MQ.addEventListener('change',themeApply); else if(MQ.addListener) MQ.addListener(themeApply); }
+  $('thSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; THEME=b.dataset.th; try{ localStorage.setItem('theme',THEME); }catch(x){} themeApply(); };
+  themeApply();
   $('suProg').onclick=function(){
     var act=suActive();
     if(!act && !SU.prog) return;
@@ -1765,7 +1991,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
       off=Math.abs(S.spaD||0)>=2;
     }
     el.classList.remove('hide'); el.classList.toggle('off',off);
-    $('spaTime').textContent=txt||'--:--';
+    $('spaTime').textContent=txt||'--:--'; clockBig();
     el.title=(LANG==='en'?'Spa clock':'Heure du spa')+(txt?(off?' ('+(S.spaD>0?'+':'')+S.spaD+' min)':''):(LANG==='en'?': not read yet':' : pas encore lue (relevé automatique 1 min 30 après le démarrage)'));
   }
   setInterval(function(){ if(S.spaM!==undefined) spaClock(); },15000);
@@ -1830,45 +2056,53 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
   // ---- tabs (Spa, Programmes, Historique, Réglages, Dépannage) ----
   // The sections that load their data when opened (programmes, journal, spy) keep their 'toggle' listeners:
   // the tab manager sets el.open and fires 'toggle' when a section is shown or hidden.
-  var TABS=['spa','historique','programmes','reglages','depannage'], curTab='spa';
-  var SUB={p:'chauffe', r:'reseau', d:'journal'}, SUB_TAB={p:'programmes', r:'reglages', d:'depannage'};
-  try{ var sv=JSON.parse(localStorage.getItem('subTabs')||'{}'); for(var g in SUB) if(sv[g]) SUB[g]=sv[g]; if(SUB.r==='page') SUB.r='application'; }catch(e){}
+  // 4.0: three tabs (Accueil, Historique, Plus); Plus opens pages, each with a back button
+  var TABS=['spa','historique','menu','pret','semaine','absence','filtration','horloge','touches','reseau','maj','application','depannage'], curTab='spa';
+  var SCHED_PAGES=['pret','semaine','absence','filtration','horloge','menu'];
+  var SUB={d:'journal'}, SUB_TAB={d:'depannage'};
+  try{ var sv=JSON.parse(localStorage.getItem('subTabs')||'{}'); if(sv.d==='journal'||sv.d==='espion') SUB.d=sv.d; }catch(e){}
   // Dépannage behind an access code (0000): it keeps the key tests and raw codes away from casual use. This is not
   // a protection of the module: anyone on the local network can still reach its API (see README, Sécurité).
   var DEP_CODE='0000';
   function depOk(){ try{ return sessionStorage.getItem('depOk')==='1'; }catch(e){ return !!window.__depOk; } }
   function depOpen(){ if($('depPin').value===DEP_CODE){ try{ sessionStorage.setItem('depOk','1'); }catch(e){ window.__depOk=true; } $('depPin').value=''; $('depErr').textContent=''; syncPanels(); } else { $('depErr').textContent='Code incorrect'; $('depPin').select(); } }
+  $('depLockBtn').onclick=function(){ try{ sessionStorage.removeItem('depOk'); }catch(e){ window.__depOk=false; } location.hash='#menu'; syncPanels(); };
   function setOpen(el,on){ if(!!el.open!==on){ el.open=on; el.dispatchEvent(new Event('toggle')); } }
-  // memory figures: only while Réglages → Module is shown (they are not in the live status)
+  // memory figures: only while Plus → Mise à jour is shown (they are not in the live status)
   var memTimer=null;
   function loadMem(){ api('/api/mem').then(function(r){ if(r && r.heap) $('heap').textContent=Math.round(r.heap/1024)+' Ko (minimum '+Math.round((r.heapMin||0)/1024)+' Ko, plus grand bloc '+Math.round((r.heapBlock||0)/1024)+' Ko)'; }); }
   function syncPanels(){
-    if(curTab==='reglages' && SUB.r==='module'){ if(!memTimer){ loadMem(); memTimer=setInterval(loadMem,30000); } } else if(memTimer){ clearInterval(memTimer); memTimer=null; }
-    setOpen($('schedBox'), curTab==='programmes');
+    if(curTab==='maj'){ if(!memTimer){ loadMem(); memTimer=setInterval(loadMem,30000); } } else if(memTimer){ clearInterval(memTimer); memTimer=null; }
+    setOpen($('schedBox'), SCHED_PAGES.indexOf(curTab)>=0);
     var dep=curTab==='depannage' && depOk();
-    $('depLock').hidden=depOk(); $('depBody').hidden=!depOk();
+    $('depLock').hidden=depOk(); $('depBody').hidden=!depOk(); $('depLockBtn').classList.toggle('hide',!depOk());
     setOpen($('logBox'), dep && SUB.d==='journal');
     setOpen($('spyBox'), (dep && SUB.d==='espion') || SP.mode>0);   // a running spy keeps recording
   }
-  // address forms: #programmes, #reglages, #depannage, or a sub-tab: #journal, #espion, #touches, #reseau…
+  // address forms: #spa, #historique, #menu, a page (#filtration, #reseau…), or #journal / #espion; old 3.x addresses still work
+  var OLD_HASH={programmes:'pret', chauffe:'pret', spaprog:'filtration', reglages:'menu', module:'maj', touches:'touches'};
   function showTab(t){
-    for(var g in SUB){ if([].some.call(document.querySelectorAll('.sseg[data-grp="'+g+'"] button'),function(b){ return b.dataset.s===t; })){ SUB[g]=t; t=SUB_TAB[g]; } }
+    if(OLD_HASH[t]) t=OLD_HASH[t];
+    if(t==='journal'||t==='espion'){ SUB.d=t; t='depannage'; }
     if(TABS.indexOf(t)<0) t='spa';
     var changed=t!==curTab; curTab=t;
-    [].forEach.call(document.querySelectorAll('.panel'),function(p){ p.classList.toggle('act',p.dataset.tab===t); });
-    [].forEach.call(document.querySelectorAll('.tabs a'),function(a){ var on=a.dataset.t===t; a.classList.toggle('act',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+    var up=t; [].forEach.call(document.querySelectorAll('.panel'),function(p){ var on=p.dataset.tab===t; p.classList.toggle('act',on); if(on && p.dataset.up) up=p.dataset.up; });
+    [].forEach.call(document.querySelectorAll('.tabs a'),function(a){ var on=a.dataset.t===up; a.classList.toggle('act',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
     [].forEach.call(document.querySelectorAll('.sub-panel'),function(p){ p.classList.toggle('act',p.dataset.s===SUB[p.dataset.grp]); });
     [].forEach.call(document.querySelectorAll('.sseg button'),function(b){ b.classList.toggle('sel',b.dataset.s===SUB[b.parentNode.dataset.grp]); });
     syncPanels();
     if(changed) window.scrollTo(0,0);
-    if(t==='reglages' && SUB.r==='reseau') loadWifi();
+    if(t==='reseau') loadWifi();
     if(t==='historique'){ $('histOff').classList.toggle('hide', !!feat('graph').v); if(GR.data[GR.h]) drawChart(); }
+    if(t==='pret') suSlots();
+    if(t==='menu') plusSum();
+    if(t==='horloge') clockBig();
   }
   $('depGo').onclick=depOpen; $('depPin').onkeydown=function(e){ if(e.key==='Enter') depOpen(); };
   [].forEach.call(document.querySelectorAll('.sseg'),function(sg){ sg.onclick=function(e){
     var b=e.target.closest('button'); if(!b) return; SUB[sg.dataset.grp]=b.dataset.s;
     try{ localStorage.setItem('subTabs',JSON.stringify(SUB)); }catch(x){}
-    location.hash='#'+b.dataset.s;
+    showTab(b.dataset.s); history.replaceState(null,'','#'+b.dataset.s);
   }; });
   window.addEventListener('hashchange',function(){ showTab(location.hash.slice(1)); });
   showTab(location.hash.slice(1));
@@ -1967,7 +2201,7 @@ select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--
 
   // ---- language: English for the fixed texts of the page (menus, titles, buttons, help); messages built by
   // the page or the module stay in French. The choice is kept on each phone. ----
-  var I18N_EN={"Connexion…":"Connecting…","Heure du spa":"Spa clock","Langue":"Language","Onglets":"Tabs","Programmes":"Schedules","Réglages":"Settings","Mise à jour disponible":"Update available","Dépannage":"Troubleshoot","Aucune donnée reçue du spa. Vérifiez le fil du signal de sélection (circuit 2) et le câble RS485.":"No data from the spa. Check the panel-select wire (circuit 2) and the RS485 cable.","Code d'erreur":"Error code","Température de l'eau":"Water temperature","Chauffe arrêtée":"Heater off","Consigne":"Set point","Baisser la consigne":"Lower the set point","Monter la consigne":"Raise the set point","Historique de température":"Temperature history","7 j":"7 d","Température de l'eau sur les dernières 24 heures":"Water temperature over time","Mode de chauffe":"Heating mode","Économie":"Economy","Veille":"Sleep","Équipements":"Equipment","Pompe 1":"Pump 1","Arrêtée":"Off","Pompe 2":"Pump 2","Pompe 3":"Pump 3","Marche / arrêt":"On / off","Éclairage":"Light","Éteint":"Off","Chauffe":"Heating","Changements de mode":"Mode changes","Programmation active":"Schedule enabled","Chaque semaine":"Every week","+ Ajouter un horaire":"+ Add a time","Une seule fois":"Once","+ Ajouter une date":"+ Add a date","Enregistrer la programmation":"Save schedule","Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Exemple pour un spa peu utilisé : Standard le vendredi à 18:00, Économie le dimanche à 20:00. Prévoyez la montée en température (environ 12 à 24 h en hiver).":"The module changes the mode at the set time, as if you pressed the keys. Example for a spa used at weekends: Standard on Friday at 18:00, Economy on Sunday at 20:00. Allow time to heat up (about 12 to 24 h in winter).","Cette programmation est celle du":"This schedule is run by the","module":"module",": il suit l'heure exacte d'Internet (changements d'heure été/hiver compris) et envoie les ordres au spa le moment venu.":": it follows the exact Internet time (summer / winter time included) and sends the orders to the spa when due.","Veille hors-gel":"Frost-protection sleep","En veille, abaisser la consigne":"In Sleep, lower the set point","Consigne en veille":"Set point in Sleep","Consigne au retour de veille":"Set point after Sleep","Appliquer aussi quand le mode est changé au clavier du spa":"Also apply when the mode is changed on the spa keypad","Enregistrer":"Save","Horloge du spa":"Spa clock","Mise à l'heure automatique du spa":"Set the spa clock automatically","Le spa a sa propre horloge, qui commande ses cycles de filtration. Le module la lit en appuyant sur Time, puis la règle au clavier en vérifiant l'écran du spa à chaque appui. Contrôle automatique 5 min après le démarrage puis chaque nuit à 3 h 05 (changements d'heure compris), seulement après une":"The spa has its own clock, which runs its filter cycles. The module reads it by pressing Time, then sets it with the keys, checking the spa display at each press. Automatic check 5 min after start-up, then every night at 03:05 (summer / winter time included), only after a","première mise à l'heure réussie":"first successful setting","avec le bouton ci-dessous, et jamais pendant que la pompe 2, la pompe 1 en vitesse 2 ou l'éclairage sont en marche.":"with the button below, and never while pump 2, pump 1 at high speed or the light is on.","Mettre le spa à l'heure maintenant":"Set the spa clock now","Cycles de filtration du spa":"Spa filter cycles","F1 début":"F1 start","F1 fin":"F1 end","F2 début":"F2 start","F2 fin":"F2 end","Envoyer au spa":"Send to the spa","Relire depuis le spa":"Read from the spa","Les cycles sont exécutés par le spa, selon":"The cycles are run by the spa, following","son":"its","horloge, par pas de 5 min. En Économie et en Veille, le spa ne chauffe que pendant ces cycles. Le module règle chaque valeur au clavier en lisant l'écran du spa à chaque appui, puis relit tout pour vérifier. Durée totale conseillée : 3 à 4 h par jour, en deux cycles.":"own clock, in 5-minute steps. In Economy and Sleep, the spa only heats during these cycles. The module sets each value with the keys, reading the spa display at each press, then reads everything back to check. Recommended total: 3 to 4 h a day.","Détail du dernier relevé":"Details of the last read-out","Réseau":"Network","Nom affiché en haut":"Name shown at the top","Ville (pour la température extérieure)":"Town (for the outdoor temperature)","par exemple Annecy":"for example Annecy","Fonctions affichées (décochez celles que vous n'utilisez pas) et leur nom :":"Functions shown (untick those you don't use) and their names:","Codes d'erreur":"Error codes","(bandeau en haut de l'accueil quand le spa signale une erreur)":"(banner at the top of the home tab when the spa reports an error)","Les réglages sont enregistrés dans le module et s'appliquent à tous les téléphones.":"Settings are stored in the module and apply to every phone.","Icône sur l'écran du téléphone : sur Android, dans Chrome, menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone, dans Safari, bouton Partager → « Sur l'écran d'accueil ».":"Phone home-screen icon: on Android, in Chrome, menu ⋮ → \"Add to Home screen\". On iPhone, in Safari, Share button → \"Add to Home Screen\".","Rechercher les réseaux":"Scan networks","Passer au point d'accès le plus fort":"Switch to the strongest access point","Le signal est mesuré par le module, dans le boîtier du spa. Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Pour changer de réseau, il doit rester sur votre réseau local (même box) pour que la page reste accessible ; si la connexion échoue, le module revient seul à l'ancien réseau après 25 s.":"The signal is measured by the module, inside the spa cabinet. Above −67 dBm: good; below −80 dBm: unstable. A new network must be on the same local network (same router) for this page to stay reachable; if the connection fails, the module goes back to the previous network after 25 s.","Adresse du module":"Module address","Nom sur le réseau":"Network name","Adresse IP":"IP address","Adresse MAC":"MAC address","Pour une adresse IP fixe : dans votre box, réservez une adresse (« bail statique ») pour l'appareil":"For a fixed IP address: in your router, reserve an address (\"static lease\") for the device",", identifiable aussi par son adresse MAC.":", also identified by its MAC address.","État":"Status","Facultatif. Le spa envoie ses données à un serveur MQTT et apparaît tout seul dans Home Assistant. Serveur sur votre réseau : port":"Optional. The spa sends its data to an MQTT server and shows up by itself in Home Assistant. Server on your network: port",". Serveur en ligne (HiveMQ Cloud…) : port":". Online server (HiveMQ Cloud…): port",", la connexion est alors chiffrée.":", the connection is then encrypted.","Serveur (vide = désactivé)":"Server (empty = off)","ex. xxxx.s1.eu.hivemq.cloud":"e.g. xxxx.s1.eu.hivemq.cloud","Utilisateur":"User","Mot de passe":"Password","Enregistrer et redémarrer":"Save and restart","Le module redémarre pour appliquer les réglages (environ 10 secondes).":"The module restarts to apply the settings (about 10 seconds).","Allumé depuis":"Up for","Commandes en attente":"Queued commands","Dernier redémarrage":"Last restart","Redémarrages":"Restarts","Mémoire libre":"Free memory","Mise à jour en ligne":"Online update","Version à installer":"Version to install","Rechercher une mise à jour":"Check for updates","Installer":"Install","Mise à jour manuelle (fichier)":"Manual update (file)","Ancienne page":"Old page","Vider la file d'attente":"Clear the queue","Redémarrer le module":"Restart the module","Changer de réseau Wi-Fi":"Change Wi-Fi network","« Changer de réseau Wi-Fi » efface le réseau enregistré. Le module ouvre alors le point d'accès « Jacuzzi-Setup » : connectez-y votre téléphone pour choisir le nouveau réseau.":"\"Change Wi-Fi network\" erases the saved network. The module then opens the \"Jacuzzi-Setup\" access point: connect your phone to it to choose the new network.","Journal":"Log","Espion":"Bus spy","Touches":"Keys","Capturer les touches du clavier du spa":"Capture the spa keypad keys","Cochez, appuyez sur une touche du clavier du spa, puis notez ci-dessous ce que vous avez pressé. Le code apparaît dans le journal avec la lettre « P ».":"Tick, press a key on the spa keypad, then note below what you pressed. The code appears in the log with the letter \"P\".","appui une fois sur Jets 3":"pressed Jets 3 once","Ajouter la note":"Add the note","Filtre":"Filter","Tout":"All","Commandes et clavier":"Commands and keypad","Clavier et notes":"Keypad and notes","Erreurs seulement":"Errors only","Messages du spa":"Spa messages","Copier":"Copy","Exporter":"Export","Vider":"Clear","Le journal est conservé après un redémarrage. Après une coupure de courant, seules les 40 dernières lignes environ restent.":"The log is kept across restarts. After a power cut, only about the last 40 lines remain.","R reçu · T envoyé · P clavier du spa · W depuis la page · S système · E erreur · M note":"R received · T sent · P spa keypad · W from this page · S system · E error · M note","Arrêt":"Off","Avancé":"Advanced",": une trame n'est gardée que si elle diffère de la précédente du même type.":": a frame is kept only if it differs from the previous one of the same type.",": toutes les trames. Le module ne garde que les dernières trames ;":": every frame. The module only keeps the latest frames;","c'est ce téléphone qui accumule tout l'historique":"this phone keeps the whole history","tant que la page reste ouverte, même sur un autre onglet. Gardez l'écran allumé pendant l'enregistrement.":"as long as the page stays open, even on another tab. Keep the screen on while recording.","Espion arrêté.":"Spy stopped.","Filtre des trames":"Frame filter","Toutes les trames":"All frames","FA (état du spa)":"FA (spa status)","FB (touches des claviers)":"FB (keypad keys)","Notre tour seulement":"Our slot only","Autres ports seulement":"Other ports only","Pause affichage":"Pause display","Ajouter un repère":"Add a marker","Copier les trames":"Copy frames","Enregistrer sur le téléphone":"Save to the phone","Partager":"Share","Effacer":"Erase","N = notre tour (J70) · A = autre port · octets":"N = our slot (J70) · A = other port · bytes","surlignés":"highlighted","= changés depuis la trame précédente du même type.":"= changed since the previous frame of the same type.","Codes des touches (avancé)":"Key codes (advanced)","Codes envoyés au spa pour chaque touche du clavier. Le plus simple : l'":"Codes sent to the spa for each keypad key. The easiest way: the","apprentissage guidé":"guided learning",", qui vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste. Un champ vide remet le code par défaut.":", which asks you to press each key of the spa keypad, reads its code, compares it with the saved code and tests it. An empty field restores the default code.","Apprentissage guidé des touches":"Guided key learning","Signal de sélection : en attente":"Panel-select signal: waiting","Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.":"The panel-select signal comes on the brown wire (circuit 2 of the J70 connector). The spa board uses it to tell the module when it may talk on the bus. Without it, the module can read the spa but cannot send commands.","48 h":"48 h","Relevé toutes les":"Record every","Mise en route":"Start-up planner","Quand passer le spa en Standard pour qu'il soit chaud à votre arrivée, d'après la montée et la baisse de température mesurées sur votre spa.":"When to switch the spa to Standard so it is warm when you arrive, from the heating and cooling rates measured on your spa.","Je veux en profiter le":"I want to use it on","À la température":"At the temperature","Programmer":"Schedule","Température de l'eau dans le temps":"Water temperature over time","Apprentissage guidé":"Guided learning","Eau":"Water","Affichage":"Display","Format de l'heure":"Time format","Format et langue s'appliquent à toute la page et sont gardés sur ce téléphone.":"Time format and language apply to the whole page and are kept on this phone.","Inverser l'affichage du spa":"Flip the spa display","Envoyé : l'écran du spa se retourne. Rappuyez pour le remettre à l'endroit.":"Sent: the spa display turns upside down. Press again to turn it back.","Codes du clavier":"Keypad codes","Combinaison retenue":"Chosen combination","Appliquer ces codes à l'application":"Apply these codes to the app","Copier le résumé":"Copy the summary","Revenir aux résultats relevés":"Back to the recorded results","Les 15 codes possibles du clavier (01 à 0F). Testez-les un par un en regardant l'écran du spa, puis choisissez ce que fait chacun parmi les 12 touches du ML900. L'écho prouve que le spa a accepté le code. Les résultats déjà relevés sur votre spa sont pré-remplis.":"The 15 possible keypad codes (01 to 0F). Test them one at a time while watching the spa display, then choose what each does among the 12 keys of an ML900. The echo proves the spa accepted the code. Results already recorded on your spa are pre-filled.","Un code peut ouvrir un menu ou changer un réglage. Un seul test à la fois, 10 s entre deux ; renvoyez le même code pour annuler un changement.":"A code may open a menu or change a setting. One test at a time, 10 s apart; send the same code again to undo a change.","Si une touche a deux codes, l'application garde celui qu'elle utilise déjà s'il en fait partie, sinon le premier. Option et Fiber n'ont pas de fonction dans l'application.":"If a key has two codes, the app keeps the one it already uses if it is among them, else the first. Option and Fiber have no function in the app.","froid":"cold","Température pas encore lue":"Temperature not read yet","Historique":"History","Mode automatique":"Automatic start","Dites quand vous voulez utiliser le spa : le module le passe en Standard au bon moment pour que l'eau soit chaude.":"Say when you want to use the spa: the module switches it to Standard at the right time so the water is hot.","Je veux utiliser mon spa":"I want to use my spa","Activer":"Activate","Accès protégé":"Protected access","Cet onglet envoie des codes au spa : entrez le code d'accès.":"This tab sends codes to the spa: enter the access code.","Ouvrir":"Open","Code":"Code","Code d'accès":"Access code","L'historique est désactivé dans Réglages → Application.":"History is turned off in Settings → App.","Application":"App","Inverser":"Flip","Désactivé":"Off","Filtration":"Filtration","Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.":"Spa display flipped. Press again to turn it back."};
+  var I18N_EN={"Accueil": "Home", "Plus": "More", "Prochain bain": "Next bath", "Prêt pour…": "Ready for…", "Quand voulez-vous votre bain ?": "When do you want your bath?", "Autre moment": "Other time", "Eau à": "Water at", "Mode et consigne": "Mode and set point", "Le spa": "The spa", "Semaine type": "Weekly schedule", "Absence (veille hors-gel)": "Away (frost-protection sleep)", "Absence": "Away", "Touches du clavier": "Keypad keys", "Mise à jour": "Update", "Apparence": "Appearance", "Auto": "Auto", "Clair": "Light", "Sombre": "Dark", "Retour": "Back", "Français": "Français", "English": "English", "Format des heures": "Time format", "Mini": "Min", "Maxi": "Max", "Relevé": "Recording", "Module": "Module", "Mon spa": "My spa", "Inverser l'écran": "Flip display", "Sur 24 heures": "Over 24 hours", "Cycle 1 · début": "Cycle 1 · start", "Cycle 1 · fin": "Cycle 1 · end", "Cycle 2 · début": "Cycle 2 · start", "Cycle 2 · fin": "Cycle 2 · end", "Relire sur le spa": "Read from the spa", "Version installée": "Installed version", "Rechercher": "Check", "Depuis un fichier .bin": "From a .bin file", "Espion du bus": "Bus spy", "Verrouiller": "Lock", "code d'accès": "access code", "Calculé sur la chauffe mesurée de votre spa, avec 30 min de marge.": "Based on the heating rate measured on your spa, with a 30 min margin.", "Apparence, langue et format sont gardés sur ce téléphone.": "Appearance, language and format are kept on this phone.", "L'historique est désactivé dans Plus → Application.": "History is turned off in More → App.", "Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Il suit l'heure exacte d'Internet (changements d'heure compris).": "The module changes the mode at the set time, as if you pressed the keys. It follows the exact Internet time (summer / winter time included).", "Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Si la connexion à un nouveau réseau échoue, le module revient seul à l'ancien après 25 s.": "Above −67 dBm: good; below −80 dBm: unstable. If connecting to a new network fails, the module goes back to the previous one after 25 s.","Connexion…":"Connecting…","Heure du spa":"Spa clock","Langue":"Language","Onglets":"Tabs","Programmes":"Schedules","Réglages":"Settings","Mise à jour disponible":"Update available","Dépannage":"Troubleshoot","Aucune donnée reçue du spa. Vérifiez le fil du signal de sélection (circuit 2) et le câble RS485.":"No data from the spa. Check the panel-select wire (circuit 2) and the RS485 cable.","Code d'erreur":"Error code","Température de l'eau":"Water temperature","Chauffe arrêtée":"Heater off","Consigne":"Set point","Baisser la consigne":"Lower the set point","Monter la consigne":"Raise the set point","Historique de température":"Temperature history","7 j":"7 d","Température de l'eau sur les dernières 24 heures":"Water temperature over time","Mode de chauffe":"Heating mode","Économie":"Economy","Veille":"Sleep","Équipements":"Equipment","Pompe 1":"Pump 1","Arrêtée":"Off","Pompe 2":"Pump 2","Pompe 3":"Pump 3","Marche / arrêt":"On / off","Éclairage":"Light","Éteint":"Off","Chauffe":"Heating","Changements de mode":"Mode changes","Programmation active":"Schedule enabled","Chaque semaine":"Every week","+ Ajouter un horaire":"+ Add a time","Une seule fois":"Once","+ Ajouter une date":"+ Add a date","Enregistrer la programmation":"Save schedule","Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Exemple pour un spa peu utilisé : Standard le vendredi à 18:00, Économie le dimanche à 20:00. Prévoyez la montée en température (environ 12 à 24 h en hiver).":"The module changes the mode at the set time, as if you pressed the keys. Example for a spa used at weekends: Standard on Friday at 18:00, Economy on Sunday at 20:00. Allow time to heat up (about 12 to 24 h in winter).","Cette programmation est celle du":"This schedule is run by the","module":"module",": il suit l'heure exacte d'Internet (changements d'heure été/hiver compris) et envoie les ordres au spa le moment venu.":": it follows the exact Internet time (summer / winter time included) and sends the orders to the spa when due.","Veille hors-gel":"Frost-protection sleep","En veille, abaisser la consigne":"In Sleep, lower the set point","Consigne en veille":"Set point in Sleep","Consigne au retour de veille":"Set point after Sleep","Appliquer aussi quand le mode est changé au clavier du spa":"Also apply when the mode is changed on the spa keypad","Enregistrer":"Save","Horloge du spa":"Spa clock","Mise à l'heure automatique du spa":"Set the spa clock automatically","Le spa a sa propre horloge, qui commande ses cycles de filtration. Le module la lit en appuyant sur Time, puis la règle au clavier en vérifiant l'écran du spa à chaque appui. Contrôle automatique 5 min après le démarrage puis chaque nuit à 3 h 05 (changements d'heure compris), seulement après une":"The spa has its own clock, which runs its filter cycles. The module reads it by pressing Time, then sets it with the keys, checking the spa display at each press. Automatic check 5 min after start-up, then every night at 03:05 (summer / winter time included), only after a","première mise à l'heure réussie":"first successful setting","avec le bouton ci-dessous, et jamais pendant que la pompe 2, la pompe 1 en vitesse 2 ou l'éclairage sont en marche.":"with the button below, and never while pump 2, pump 1 at high speed or the light is on.","Mettre le spa à l'heure maintenant":"Set the spa clock now","Cycles de filtration du spa":"Spa filter cycles","F1 début":"F1 start","F1 fin":"F1 end","F2 début":"F2 start","F2 fin":"F2 end","Envoyer au spa":"Send to the spa","Relire depuis le spa":"Read from the spa","Les cycles sont exécutés par le spa, selon":"The cycles are run by the spa, following","son":"its","horloge, par pas de 5 min. En Économie et en Veille, le spa ne chauffe que pendant ces cycles. Le module règle chaque valeur au clavier en lisant l'écran du spa à chaque appui, puis relit tout pour vérifier. Durée totale conseillée : 3 à 4 h par jour, en deux cycles.":"own clock, in 5-minute steps. In Economy and Sleep, the spa only heats during these cycles. The module sets each value with the keys, reading the spa display at each press, then reads everything back to check. Recommended total: 3 to 4 h a day.","Détail du dernier relevé":"Details of the last read-out","Réseau":"Network","Nom affiché en haut":"Name shown at the top","Ville (pour la température extérieure)":"Town (for the outdoor temperature)","par exemple Annecy":"for example Annecy","Fonctions affichées (décochez celles que vous n'utilisez pas) et leur nom :":"Functions shown (untick those you don't use) and their names:","Codes d'erreur":"Error codes","(bandeau en haut de l'accueil quand le spa signale une erreur)":"(banner at the top of the home tab when the spa reports an error)","Les réglages sont enregistrés dans le module et s'appliquent à tous les téléphones.":"Settings are stored in the module and apply to every phone.","Icône sur l'écran du téléphone : sur Android, dans Chrome, menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone, dans Safari, bouton Partager → « Sur l'écran d'accueil ».":"Phone home-screen icon: on Android, in Chrome, menu ⋮ → \"Add to Home screen\". On iPhone, in Safari, Share button → \"Add to Home Screen\".","Rechercher les réseaux":"Scan networks","Passer au point d'accès le plus fort":"Switch to the strongest access point","Le signal est mesuré par le module, dans le boîtier du spa. Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Pour changer de réseau, il doit rester sur votre réseau local (même box) pour que la page reste accessible ; si la connexion échoue, le module revient seul à l'ancien réseau après 25 s.":"The signal is measured by the module, inside the spa cabinet. Above −67 dBm: good; below −80 dBm: unstable. A new network must be on the same local network (same router) for this page to stay reachable; if the connection fails, the module goes back to the previous network after 25 s.","Adresse du module":"Module address","Nom sur le réseau":"Network name","Adresse IP":"IP address","Adresse MAC":"MAC address","Pour une adresse IP fixe : dans votre box, réservez une adresse (« bail statique ») pour l'appareil":"For a fixed IP address: in your router, reserve an address (\"static lease\") for the device",", identifiable aussi par son adresse MAC.":", also identified by its MAC address.","État":"Status","Facultatif. Le spa envoie ses données à un serveur MQTT et apparaît tout seul dans Home Assistant. Serveur sur votre réseau : port":"Optional. The spa sends its data to an MQTT server and shows up by itself in Home Assistant. Server on your network: port",". Serveur en ligne (HiveMQ Cloud…) : port":". Online server (HiveMQ Cloud…): port",", la connexion est alors chiffrée.":", the connection is then encrypted.","Serveur (vide = désactivé)":"Server (empty = off)","ex. xxxx.s1.eu.hivemq.cloud":"e.g. xxxx.s1.eu.hivemq.cloud","Utilisateur":"User","Mot de passe":"Password","Enregistrer et redémarrer":"Save and restart","Le module redémarre pour appliquer les réglages (environ 10 secondes).":"The module restarts to apply the settings (about 10 seconds).","Allumé depuis":"Up for","Commandes en attente":"Queued commands","Dernier redémarrage":"Last restart","Redémarrages":"Restarts","Mémoire libre":"Free memory","Mise à jour en ligne":"Online update","Version à installer":"Version to install","Rechercher une mise à jour":"Check for updates","Installer":"Install","Mise à jour manuelle (fichier)":"Manual update (file)","Ancienne page":"Old page","Vider la file d'attente":"Clear the queue","Redémarrer le module":"Restart the module","Changer de réseau Wi-Fi":"Change Wi-Fi network","« Changer de réseau Wi-Fi » efface le réseau enregistré. Le module ouvre alors le point d'accès « Jacuzzi-Setup » : connectez-y votre téléphone pour choisir le nouveau réseau.":"\"Change Wi-Fi network\" erases the saved network. The module then opens the \"Jacuzzi-Setup\" access point: connect your phone to it to choose the new network.","Journal":"Log","Espion":"Bus spy","Touches":"Keys","Capturer les touches du clavier du spa":"Capture the spa keypad keys","Cochez, appuyez sur une touche du clavier du spa, puis notez ci-dessous ce que vous avez pressé. Le code apparaît dans le journal avec la lettre « P ».":"Tick, press a key on the spa keypad, then note below what you pressed. The code appears in the log with the letter \"P\".","appui une fois sur Jets 3":"pressed Jets 3 once","Ajouter la note":"Add the note","Filtre":"Filter","Tout":"All","Commandes et clavier":"Commands and keypad","Clavier et notes":"Keypad and notes","Erreurs seulement":"Errors only","Messages du spa":"Spa messages","Copier":"Copy","Exporter":"Export","Vider":"Clear","Le journal est conservé après un redémarrage. Après une coupure de courant, seules les 40 dernières lignes environ restent.":"The log is kept across restarts. After a power cut, only about the last 40 lines remain.","R reçu · T envoyé · P clavier du spa · W depuis la page · S système · E erreur · M note":"R received · T sent · P spa keypad · W from this page · S system · E error · M note","Arrêt":"Off","Avancé":"Advanced",": une trame n'est gardée que si elle diffère de la précédente du même type.":": a frame is kept only if it differs from the previous one of the same type.",": toutes les trames. Le module ne garde que les dernières trames ;":": every frame. The module only keeps the latest frames;","c'est ce téléphone qui accumule tout l'historique":"this phone keeps the whole history","tant que la page reste ouverte, même sur un autre onglet. Gardez l'écran allumé pendant l'enregistrement.":"as long as the page stays open, even on another tab. Keep the screen on while recording.","Espion arrêté.":"Spy stopped.","Filtre des trames":"Frame filter","Toutes les trames":"All frames","FA (état du spa)":"FA (spa status)","FB (touches des claviers)":"FB (keypad keys)","Notre tour seulement":"Our slot only","Autres ports seulement":"Other ports only","Pause affichage":"Pause display","Ajouter un repère":"Add a marker","Copier les trames":"Copy frames","Enregistrer sur le téléphone":"Save to the phone","Partager":"Share","Effacer":"Erase","N = notre tour (J70) · A = autre port · octets":"N = our slot (J70) · A = other port · bytes","surlignés":"highlighted","= changés depuis la trame précédente du même type.":"= changed since the previous frame of the same type.","Codes des touches (avancé)":"Key codes (advanced)","Codes envoyés au spa pour chaque touche du clavier. Le plus simple : l'":"Codes sent to the spa for each keypad key. The easiest way: the","apprentissage guidé":"guided learning",", qui vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste. Un champ vide remet le code par défaut.":", which asks you to press each key of the spa keypad, reads its code, compares it with the saved code and tests it. An empty field restores the default code.","Apprentissage guidé des touches":"Guided key learning","Signal de sélection : en attente":"Panel-select signal: waiting","Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.":"The panel-select signal comes on the brown wire (circuit 2 of the J70 connector). The spa board uses it to tell the module when it may talk on the bus. Without it, the module can read the spa but cannot send commands.","48 h":"48 h","Relevé toutes les":"Record every","Mise en route":"Start-up planner","Quand passer le spa en Standard pour qu'il soit chaud à votre arrivée, d'après la montée et la baisse de température mesurées sur votre spa.":"When to switch the spa to Standard so it is warm when you arrive, from the heating and cooling rates measured on your spa.","Je veux en profiter le":"I want to use it on","À la température":"At the temperature","Programmer":"Schedule","Température de l'eau dans le temps":"Water temperature over time","Apprentissage guidé":"Guided learning","Eau":"Water","Affichage":"Display","Format de l'heure":"Time format","Format et langue s'appliquent à toute la page et sont gardés sur ce téléphone.":"Time format and language apply to the whole page and are kept on this phone.","Inverser l'affichage du spa":"Flip the spa display","Envoyé : l'écran du spa se retourne. Rappuyez pour le remettre à l'endroit.":"Sent: the spa display turns upside down. Press again to turn it back.","Codes du clavier":"Keypad codes","Combinaison retenue":"Chosen combination","Appliquer ces codes à l'application":"Apply these codes to the app","Copier le résumé":"Copy the summary","Revenir aux résultats relevés":"Back to the recorded results","Les 15 codes possibles du clavier (01 à 0F). Testez-les un par un en regardant l'écran du spa, puis choisissez ce que fait chacun parmi les 12 touches du ML900. L'écho prouve que le spa a accepté le code. Les résultats déjà relevés sur votre spa sont pré-remplis.":"The 15 possible keypad codes (01 to 0F). Test them one at a time while watching the spa display, then choose what each does among the 12 keys of an ML900. The echo proves the spa accepted the code. Results already recorded on your spa are pre-filled.","Un code peut ouvrir un menu ou changer un réglage. Un seul test à la fois, 10 s entre deux ; renvoyez le même code pour annuler un changement.":"A code may open a menu or change a setting. One test at a time, 10 s apart; send the same code again to undo a change.","Si une touche a deux codes, l'application garde celui qu'elle utilise déjà s'il en fait partie, sinon le premier. Option et Fiber n'ont pas de fonction dans l'application.":"If a key has two codes, the app keeps the one it already uses if it is among them, else the first. Option and Fiber have no function in the app.","froid":"cold","Température pas encore lue":"Temperature not read yet","Historique":"History","Mode automatique":"Automatic start","Dites quand vous voulez utiliser le spa : le module le passe en Standard au bon moment pour que l'eau soit chaude.":"Say when you want to use the spa: the module switches it to Standard at the right time so the water is hot.","Je veux utiliser mon spa":"I want to use my spa","Activer":"Activate","Accès protégé":"Protected access","Cet onglet envoie des codes au spa : entrez le code d'accès.":"This tab sends codes to the spa: enter the access code.","Ouvrir":"Open","Code":"Code","Code d'accès":"Access code","L'historique est désactivé dans Réglages → Application.":"History is turned off in Settings → App.","Application":"App","Inverser":"Flip","Désactivé":"Off","Filtration":"Filtration","Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.":"Spa display flipped. Press again to turn it back."};
   function applyLang(){
     document.documentElement.lang=LANG;
     var skip={SCRIPT:1,STYLE:1};

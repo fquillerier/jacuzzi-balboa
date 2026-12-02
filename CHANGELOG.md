@@ -2,6 +2,18 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.0
+Nouvelle interface, d'après la maquette C validée le 2 décembre 2026. Toutes les fonctions de la 3.8 sont gardées.
+- **Trois onglets** : **Accueil**, **Historique**, **Plus**. Plus ouvre des pages avec un bouton retour : Prêt pour…, Semaine type, Absence (veille hors-gel), Filtration, Horloge du spa, Touches du clavier, Réseau, Mise à jour, Application, Dépannage. Les anciennes adresses (`#programmes`, `#reglages`…) mènent à la bonne page.
+- **Accueil** : cadran de l'eau par rapport à la consigne, coloré (vert à ±1 °C, bleu en dessous, rouge au-dessus) ; **prochain bain** programmé ; bouton **Prêt pour…** ; mode en pastilles et consigne − / + sur une ligne ; équipements avec **Inverser l'écran** ; météo.
+- **Prêt pour…** (ancien mode automatique) : six créneaux en un appui (ce soir, demain, vendredi, samedi, dimanche), ou un autre jour et une autre heure, puis Activer.
+- **Historique** : mini, maxi et vitesse de chauffe mesurée sous la courbe.
+- **Filtration** : frise des cycles sur 24 h. **Horloge du spa** : heure du spa en grand.
+- **Plus** affiche l'état de chaque page (programmation active, horloge à l'heure, durée de filtration, version…).
+- **Thème clair ou sombre** (Plus → Application) : Auto suit le réglage du téléphone, ou toujours Clair, ou toujours Sombre. Gardé sur chaque téléphone.
+- Police **Manrope** (chargée depuis Google Fonts ; sans Internet, la police du téléphone est utilisée).
+- Dépannage : bouton **Verrouiller** ; sous-onglets Journal et Espion du bus (les touches ont leur propre page).
+
 ## 3.8.0
 - **Onglet Spa** compacté pour tenir sur un écran de téléphone : mode de chauffe en haut avec l'état en haut à droite, prochain changement sur une ligne ; eau et consigne sans échelle, la **température et la phrase d'état en couleur** (vert à ±1 °C de la consigne, bleu en dessous, rouge au-dessus) ; équipements avec un bouton **Inverser** en haut à droite ; météo.
 - **Mode automatique** condensé : jour, heure, température et bouton Activer / Annuler côte à côte, état en haut à droite, et une phrase de conclusion (« Votre spa commencera la mise en route … pour être prêt … »).

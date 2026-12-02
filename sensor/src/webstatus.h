@@ -457,7 +457,7 @@ void handleApiMqttPost() {
 void handleManifest() {
   String t = jsonEscape(uiTitle());
   String j = "{\"name\": \"" + t + "\", \"short_name\": \"" + t + "\", \"start_url\": \"/\", \"scope\": \"/\", "
-             "\"display\": \"standalone\", \"background_color\": \"#f3f5f7\", \"theme_color\": \"#0e7490\", "
+             "\"display\": \"standalone\", \"background_color\": \"#f4f6f5\", \"theme_color\": \"#0f6b5f\", "
              "\"icons\": [{\"src\": \"/icon-192.png\", \"sizes\": \"192x192\", \"type\": \"image/png\"}, "
              "{\"src\": \"/icon-512.png\", \"sizes\": \"512x512\", \"type\": \"image/png\"}]}";
   webserver.send(200, "application/manifest+json", j);
