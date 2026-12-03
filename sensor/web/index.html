@@ -285,7 +285,7 @@ select,input[type=text],input[type=number],input[type=password]{border-radius:12
 .hnext{font-size:21px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
 .hero .tstat{margin-top:2px;font-size:13px;font-weight:700}
 .hero .trow{margin-top:10px}
-.hero .trow:has(#ttt:empty) #heater:not(.heat){display:none}
+.hero #ttt{display:none}.hero #heater:not(.heat){display:none}.hero .trow:not(:has(.badge:not(.hide):not(#heater))):not(:has(#heater.heat)){display:none}
 .badge.filt{background:var(--warn-bg);color:var(--warn);font-weight:700}.badge.o3{background:var(--accent-bg);color:var(--accent);font-weight:800}
 .mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .seg.chips{display:flex;flex-wrap:wrap;gap:6px;background:none;padding:0}
@@ -2006,7 +2006,7 @@ html.dark .ch-filt{fill-opacity:.18}
     if(!feat('graph').v) return;
     var h=GR.h;
     apiFetch('/api/hist?h='+h+'&max=600').then(function(r){
-      if(r && r.p && r.iv){ GR.iv=r.iv; GR.cap=r.cap; ivShow(); }
+      if(r && r.p && r.iv){ GR.iv=r.iv; GR.cap=r.cap; if(r.from) GR.from=r.from; ivShow(); }
       if(r && r.p && r.p.length>=2){ GR.data[h]={pts:fromFile(r), now:r.now, fv:r.fv, diff:r.diff, file:1}; drawChart(); return; }
       // the file has no data yet: older stores (24 h in memory, 7 days by half hour)
       apiFetch(h===24?'/api/history':'/api/history7').then(function(o){ if(o && o.t){ GR.data[h]={pts:fromOld(o), now:o.now, fv:o.fv, diff:o.diff}; drawChart(); } });
@@ -2019,7 +2019,7 @@ html.dark .ch-filt{fill-opacity:.18}
   function ivShow(){ if(document.activeElement!==$('hIv') && $('hIvSave').classList.contains('hide')) $('hIv').value=GR.iv; ivHint(); }
   function ivHint(){
     var m=+$('hIv').value; $('hIvVal').textContent=m+' min';
-    $('hIvHint').textContent='Le fichier du module garde les '+GR.cap.toLocaleString('fr-FR')+' derniers relevés (32 Ko, le plus ancien est remplacé) : environ '+ivSpan(m)+' d\'historique'+(m*GR.cap/60<48?' (moins de 48 h : choisissez au moins '+Math.ceil(48*60/GR.cap)+' min)':'')+'. Gardé après un redémarrage.';
+    $('hIvHint').textContent=GR.from?'Premier relevé : '+fmtWhen(GR.from):'';
     $('hIvSave').classList.toggle('hide', m===GR.iv);
   }
   $('hIv').oninput=ivHint;

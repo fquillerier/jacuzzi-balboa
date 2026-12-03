@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.10
+- **Accueil** : le texte sous « Prêt pour… » est retiré (il répétait la dernière mesure ou le temps de chauffe), l'écran tient à nouveau sur une page. Les pastilles Chauffe, Filtration et O3 restent ; leur ligne disparaît quand aucune n'est allumée.
+- **Historique → Relevé** : la carte indique seulement la date du premier relevé conservé (« Premier relevé : … »).
+
 ## 4.0.9
 - **Accueil** : quand le spa affiche `----` (pas de mesure en cours, en Veille ou Économie hors filtration), le cercle affiche aussi `----`, sans arc. La dernière mesure reste dans le texte à côté, avec son heure : « Dernière mesure : 23,0 °C · aujourd'hui à 04:00 ».
 - **Absence** : texte corrigé, l'eau est gardée vers 16 °C (en Veille, le spa chauffe jusqu'à 10 °C sous la consigne, pendant la filtration), et non 15 °C.
