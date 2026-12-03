@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.7"
+#define FW_VERSION "4.0.8"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -205,7 +205,7 @@ Bath bath = {0, 0, 0, 0, 0};
 bool bathOn = false;
 extern float vSleepT;                // veille.h
 bool spaFilt = false;                // filter cycle running: bit 3 of the mode nibble (byte 8), e.g. 0xC = Sleep + filter
-bool spaO3 = false;                  // ozonator on (O3 on the display): byte 12, bit 1 (bit 0 = mode menu open); to confirm
+bool spaO3 = false;                  // ozonator on (O3 on the display): byte 12, bit 1 (bit 0 = mode menu open); ends with the filter cycle (03/12/2026)
 char faFull[5] = "";                  // last display showing 4 digits (clock or filter value, e.g. "2300")
 unsigned long faFullAt = 0;
 char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)

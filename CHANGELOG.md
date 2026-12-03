@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.8
+- **Pompe 1 pendant la filtration** : la tuile affiche « Filtration » au lieu de « Vitesse 1 » (la petite vitesse est alors la filtration elle-même), et « Vitesse 2 · filtration suspendue » après un appui (le spa suspend la filtration tant que la pompe est en grande vitesse ; journal du 3 décembre).
+- **Journal exporté** : l'en-tête indique « eau inconnue (dernière : 23.0 °C) » au lieu de « -1.0 °C » quand le spa affiche `----`.
+- Pastilles Filtration et O3 confirmées : les deux s'éteignent à la fin du cycle (04:00:39 dans le journal du 3 décembre).
+
 ## 4.0.7
 - **Correction : pompes et lumière restaient orange « Envoi… » jusqu'à 15–20 s.** La page ne retirait l'orange qu'au message d'état suivant, qui, sans autre changement, n'arrivait qu'avec la mise à jour de la durée de marche (toutes les 15 s). L'orange est maintenant retiré dès que le spa affiche le changement, et l'état est redemandé 1 s et 3 s après chaque commande.
 - Pompe 1 (deux vitesses) : le passage de la vitesse 1 à la vitesse 2 est aussi détecté (avant, seul marche / arrêt l'était).

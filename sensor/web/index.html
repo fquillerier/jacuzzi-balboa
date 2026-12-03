@@ -895,7 +895,10 @@ html.dark .ch-filt{fill-opacity:.18}
       $('targetHint').textContent='';
     }
 
-    setTile('jet1', lvl(S.p1l,S.pump1)>0, lvlTxt(lvl(S.p1l,S.pump1)));
+    // pump 1 at low speed during a filter cycle is the filter cycle itself; high speed suspends it (seen 03/12/2026)
+    var l1=lvl(S.p1l,S.pump1);
+    if(S.filt) FSUSP=true; else if(l1!==2) FSUSP=false;
+    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)));
     setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2)));
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
     if(S.p3!==undefined) setTile('jet3', S.p3>0, S.p3>0?'En marche':'Arrêtée');
@@ -930,6 +933,7 @@ html.dark .ch-filt{fill-opacity:.18}
   }
 
   function lvl(l,p){ var n=parseInt(l,10); return isNaN(n) ? (p>0?1:0) : n; }
+  var FSUSP=false;
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
@@ -1228,7 +1232,7 @@ html.dark .ch-filt{fill-opacity:.18}
     var S=St||{};
     var head=['Journal '+CFG.title+' · '+new Date().toLocaleString('fr-FR'),
       'Firmware '+(S.fw||'-')+' · allumé depuis '+fmtUptime(S.uptime)+' · dernier redémarrage : '+(S.boot||'-')+' · redémarrages : '+(S.boots||'-'),
-      'Sélection (circuit 2) : '+(S.panel?'détectée':'non détectée')+(S.p5!==undefined?' ('+S.p5+' impulsions/s)':'')+' · file : '+(S.queue||0)+' · état : '+(S.state||'-')+' · eau '+(S.temp||'-')+' °C',
+      'Sélection (circuit 2) : '+(S.panel?'détectée':'non détectée')+(S.p5!==undefined?' ('+S.p5+' impulsions/s)':'')+' · file : '+(S.queue||0)+' · état : '+(S.state||'-')+' · eau '+((S.temp!==undefined&&S.temp!==null&&+S.temp>-1)?S.temp+' °C':'inconnue'+(+S.tempLast>-1?' (dernière : '+S.tempLast+' °C)':'')),
       ''];
     return head.concat(LG.lines.map(function(l){ return l.when+' '+l.ty+' '+l.text; })).join('\n')+'\n';
   }
