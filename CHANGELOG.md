@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.9
+- **Accueil** : quand le spa affiche `----` (pas de mesure en cours, en Veille ou Économie hors filtration), le cercle affiche aussi `----`, sans arc. La dernière mesure reste dans le texte à côté, avec son heure : « Dernière mesure : 23,0 °C · aujourd'hui à 04:00 ».
+- **Absence** : texte corrigé, l'eau est gardée vers 16 °C (en Veille, le spa chauffe jusqu'à 10 °C sous la consigne, pendant la filtration), et non 15 °C.
+
 ## 4.0.8
 - **Pompe 1 pendant la filtration** : la tuile affiche « Filtration » au lieu de « Vitesse 1 » (la petite vitesse est alors la filtration elle-même), et « Vitesse 2 · filtration suspendue » après un appui (le spa suspend la filtration tant que la pompe est en grande vitesse ; journal du 3 décembre).
 - **Journal exporté** : l'en-tête indique « eau inconnue (dernière : 23.0 °C) » au lieu de « -1.0 °C » quand le spa affiche `----`.
