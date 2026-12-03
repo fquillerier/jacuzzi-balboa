@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.11
+- **Correction : température affichée alors que le spa montre `----`.** Quand l'écran du spa passait à `----` (Veille ou Économie hors filtration), le module gardait la dernière température lue comme si elle était actuelle : elle apparaissait dans le cercle, était enregistrée dans l'historique et envoyée à Home Assistant. Elle devient maintenant « inconnue » : le cercle affiche `----`, la dernière mesure reste dans le texte avec son heure, l'historique n'enregistre que de vraies mesures (trous en dehors des filtrations), et Home Assistant garde sa dernière valeur sans la renouveler.
+
 ## 4.0.10
 - **Accueil** : le texte sous « Prêt pour… » est retiré (il répétait la dernière mesure ou le temps de chauffe), l'écran tient à nouveau sur une page. Les pastilles Chauffe, Filtration et O3 restent ; leur ligne disparaît quand aucune n'est allumée.
 - **Historique → Relevé** : la carte indique seulement la date du premier relevé conservé (« Premier relevé : … »).

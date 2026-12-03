@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.10"
+#define FW_VERSION "4.0.11"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -1341,6 +1341,10 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             }
         } else {
             notePanelMsg(clean);  // "----"
+            // 4.0.11: "----" on the normal display means no current reading (Sleep or Economy outside a filter
+            // cycle): the water temperature becomes unknown, the last reading stays in tubTempLast / tubTempAt.
+            // Before, the last value stayed in tubTemp and was shown, recorded and sent to Home Assistant as current.
+            if (s.menu == MENU_IDLE && strcmp(clean, "----") == 0) tubTemp = -1;
         }
 
         // mode and menu, only when they changed (bytes 8 low nibble to 21, as before)
