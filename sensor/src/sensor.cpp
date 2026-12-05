@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.11"
+#define FW_VERSION "4.0.12"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"

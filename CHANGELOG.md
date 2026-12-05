@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.12
+- **Bouton + de la consigne** : il n'est plus coloré en permanence (c'était un choix de couleur, pas un état, et il paraissait « allumé »). − et + ont la même présentation ; l'éclair orange à l'appui reste.
+- **Affichage de l'accueil** : page à part dans Plus → Module (avant, repliée dans Application). Nom du spa, ville de la météo, et un interrupteur par élément : pompes, blower, éclairage, météo, historique, carte Réglage du spa, bandeau des erreurs.
+- **Nouveau** : les boutons des modes (Standard, Économie, Veille) peuvent être masqués ; la consigne et « Inverser l'affichage » restent.
+
 ## 4.0.11
 - **Correction : température affichée alors que le spa montre `----`.** Quand l'écran du spa passait à `----` (Veille ou Économie hors filtration), le module gardait la dernière température lue comme si elle était actuelle : elle apparaissait dans le cercle, était enregistrée dans l'historique et envoyée à Home Assistant. Elle devient maintenant « inconnue » : le cercle affiche `----`, la dernière mesure reste dans le texte avec son heure, l'historique n'enregistre que de vraies mesures (trous en dehors des filtrations), et Home Assistant garde sa dernière valeur sans la renouveler.
 
