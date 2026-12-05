@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.14
+- **Carte « Réglage du spa » remaniée** : la consigne est au centre, en grand, avec de gros boutons − et + faciles à toucher même les mains mouillées.
+  - Le mode est affiché dans une pastille en haut à droite. Elle passe à l'orange pendant un changement de mode.
+  - Les boutons Standard, Économie et Veille, s'ils sont affichés, sont sur une seule ligne.
+  - « Inverser l'affichage du spa » est un lien discret en bas de la carte.
+- La consigne s'écrit avec une virgule (26,0 °C), comme le reste de la page. Le texte « consigne hors-gel » apparaît quand le spa est en Veille à cette consigne.
+
 ## 4.0.13
 - **Nouveau : bouton « J'ai fini »** sur l'accueil, à côté de « Prêt pour… ». Après confirmation, le module :
   - arrête ce qui est en marche : pompes, blower, éclairage. La pompe 1 en petite vitesse pendant la filtration ou la chauffe n'est pas touchée, car c'est le spa qui la fait tourner ;
