@@ -388,6 +388,7 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `GET /api/bath` | Bain programmé avec « Prêt pour… » : début de la mise en route, heure du bain, remise en veille, température, étape |
 | `POST /api/bath?start=&at=&back=&goal=` | Programme le bain (heures en secondes Unix, température en °C) |
 | `POST /api/bath/cancel` | Annule le bain ; après la mise en route, remet le spa en Veille |
+| `POST /api/finish` | « J'ai fini » : arrête pompes et éclairage, annule le bain programmé, Veille à la consigne hors-gel |
 | `POST /api/log/frames?on=1` | Enregistre aussi les trames du spa (lignes R) dans le journal |
 | `GET /api/init` | Ce que la page charge à l'ouverture, en une requête (info, config, keys, sched, veille) |
 | `GET /api/cmd?a=up\|down\|light\|jet1\|jet2\|aux\|mode\|time` | Un appui de touche |

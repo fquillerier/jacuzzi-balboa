@@ -2,6 +2,14 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.13
+- **Nouveau : bouton « J'ai fini »** sur l'accueil, à côté de « Prêt pour… ». Après confirmation, le module :
+  - arrête ce qui est en marche : pompes, blower, éclairage. La pompe 1 en petite vitesse pendant la filtration ou la chauffe n'est pas touchée, car c'est le spa qui la fait tourner ;
+  - annule le bain programmé s'il y en a un ;
+  - passe le spa en Veille, puis règle la consigne hors-gel (26 °C par défaut).
+- La fenêtre de confirmation liste ce qui sera fait. Le bouton reste orange (« Mise en veille… ») jusqu'à la fin de la séquence, en général une dizaine de secondes.
+- Le journal indique ce qui a été arrêté et le résultat. Nouvelle commande `POST /api/finish` ; l'état contient `fin` pendant la séquence.
+
 ## 4.0.12
 - **Bouton + de la consigne** : il n'est plus coloré en permanence (c'était un choix de couleur, pas un état, et il paraissait « allumé »). − et + ont la même présentation ; l'éclair orange à l'appui reste.
 - **Affichage de l'accueil** : page à part dans Plus → Module (avant, repliée dans Application). Nom du spa, ville de la météo, et un interrupteur par élément : pompes, blower, éclairage, météo, historique, carte Réglage du spa, bandeau des erreurs.

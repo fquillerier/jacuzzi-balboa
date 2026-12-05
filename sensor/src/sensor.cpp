@@ -36,7 +36,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.12"
+#define FW_VERSION "4.0.13"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -245,6 +245,7 @@ void logAdd(char type, const String& msg);
 #include "telnet.h"
 #include "weblog.h"
 #include "webui.h"
+extern bool finPend, finSeq;          // finish.h
 #include "webstatus.h"
 #include "ota_online.h"
 #include "spy.h"
@@ -254,6 +255,7 @@ void logAdd(char type, const String& msg);
 #include "histfile.h"
 #include "modesched.h"
 #include "bath.h"
+#include "finish.h"
 #include "spaclock.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
@@ -1053,6 +1055,7 @@ void setup() {
     webserver.on("/api/cmd", handleApiCmd);
     webserver.on("/api/target", handleApiTarget);
     webserver.on("/api/mode", handleApiMode);
+    webserver.on("/api/finish", HTTP_POST, handleApiFinish);
     webserver.on("/api/wifireset", HTTP_POST, handleApiWifiReset);
     webserver.on("/api/wifi", HTTP_GET, handleApiWifiGet);
     webserver.on("/api/wifi/scan", HTTP_POST, handleApiWifiScan);
@@ -1221,6 +1224,7 @@ void loop() {
     historyTick();
     schedTick();
     bathTick();
+    finishTick();
     clockTick();
     veilleTick();
     wifiTick();

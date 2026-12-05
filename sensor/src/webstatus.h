@@ -121,6 +121,7 @@ size_t statusJson(char* out, size_t cap) {
   j.num("bG", bathOn ? lround(bath.goal * 10) : 0);
   j.num("bP", bathOn ? bath.phase : 0);
   j.num("vST", lround(vSleepT * 10));
+  j.boolean("fin", finPend || finSeq);   // "J'ai fini" running (finish.h)
   j.num("spy", spyMode);
   j.boolean("jet3", COMMAND_JET3.length() > 0);
   j.raw("}}");
