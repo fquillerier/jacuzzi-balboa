@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.15
+- **Correction du journal après une coupure de courant.** La copie du journal en mémoire flash échouait sans le dire depuis le 28.11 : la mémoire des réglages (20 Ko) n'avait plus de page libre pour un bloc de 3,9 Ko. Après chaque coupure, le journal repartait donc de la copie du 28.11, et ce qui précédait un blocage était perdu.
+  - Le journal est maintenant copié dans un fichier du système de fichiers, avec les 200 lignes au lieu d'une partie.
+  - L'ancienne copie est récupérée une fois, puis effacée de la mémoire des réglages, ce qui libère environ 4 Ko pour les autres réglages.
+  - Si la copie échoue, une erreur apparaît dans le journal.
+- **Ligne de vie toutes les heures** (et 1 min après le démarrage) : durée de marche, mémoire libre, signal Wi-Fi, remplissage de la mémoire des réglages. Elle passe en erreur si la mémoire des réglages est presque pleine.
+
 ## 4.0.14
 - **Carte « Réglage du spa » remaniée** : la consigne est au centre, en grand, avec de gros boutons − et + faciles à toucher même les mains mouillées.
   - Le mode est affiché dans une pastille en haut à droite. Elle passe à l'orange pendant un changement de mode.

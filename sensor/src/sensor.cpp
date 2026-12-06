@@ -13,6 +13,7 @@
 #include <WiFi.h>
 #include <WiFiAP.h>
 #include <esp_task_wdt.h>
+#include <nvs.h>
 #include <esp_system.h>
 #include <driver/uart.h>
 #include <freertos/queue.h>
@@ -36,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.14"
+#define FW_VERSION "4.0.15"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -475,6 +476,26 @@ void sniffRead() {
             notePanelButton(snBuf, "bus");
         }
     }
+}
+
+// 4.0.15: one line per hour in the journal, so that after a freeze we know until when the module was
+// alive and in what state (memory, Wi-Fi, settings memory)
+String nvsUsage(bool* low) {
+    nvs_stats_t st;
+    if (nvs_get_stats(NULL, &st) != ESP_OK) { if (low) *low = false; return "?"; }
+    if (low) *low = st.free_entries < 130;   // about one page: a large setting may no longer fit
+    return String(st.used_entries) + "/" + String(st.total_entries);
+}
+void heartbeatTick(bool now = false) {
+    static unsigned long last = 0;
+    if (!now && (last ? millis() - last < 3600000UL : millis() < 60000UL)) return;   // 1 min after start, then hourly
+    last = millis() ? millis() : 1;
+    bool low = false;
+    String nv = nvsUsage(&low);
+    logAdd(low ? 'E' : 'S', "En marche depuis " + String(millis() / 3600000UL) + " h · mémoire libre " + String(ESP.getFreeHeap() / 1024) +
+                 " Ko (min " + String(ESP.getMinFreeHeap() / 1024) + ", bloc " + String(ESP.getMaxAllocHeap() / 1024) + ") · Wi-Fi " +
+                 (WiFi.status() == WL_CONNECTED ? String(WiFi.RSSI()) + " dBm" : String("déconnecté")) + " · réglages " + nv +
+                 (low ? " : mémoire des réglages presque pleine" : ""));
 }
 
 void watchdogTick() {
@@ -1231,6 +1252,7 @@ void loop() {
     hfTick();
     targetPeekTick();
     watchdogTick();
+    heartbeatTick();
     logTick();
 
     esp_task_wdt_reset();

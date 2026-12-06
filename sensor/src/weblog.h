@@ -17,6 +17,8 @@
 // Each line keeps the restart number and, once the clock is known (internet time), the date and time.
 
 #include <time.h>
+#include <LittleFS.h>
+#include <nvs.h>
 #include <sys/time.h>
 
 #define LOG_N 200
@@ -82,47 +84,82 @@ void logClear() {
   for (int i = 0; i < LOG_N; i++) logBuf[i].seq = 0;
 }
 
-// Flash copy: lines "epoch|boot|ms|type|text\n", oldest first, newest that fit in LOG_FLASH_BYTES
+// Flash copy (4.0.15): the whole ring, lines "epoch|boot|ms|type|text\n", oldest first, in a LittleFS file.
+// Up to 4.0.14 it went to the settings memory (NVS, key "logbak", 3.9 KB). That memory is small (20 KB) and a
+// 3.9 KB string must fit in one free page: once the other settings had grown, the write failed without a
+// word, and the journal kept showing the copy from 28.11 after every power cut.
+#define LOG_FILE "/journal.txt"
+#define LOG_FILE_TMP "/journal.tmp"
+bool logFsOk = false;
+bool logSaveFailed = false;
+
+bool logFsBegin() {
+  if (!logFsOk) logFsOk = LittleFS.begin(true, "/littlefs", 4, "spiffs");
+  return logFsOk;
+}
+
 void logSaveFlash() {
   if (logSeq == logFlashSeq) return;
-  String out;
-  out.reserve(LOG_FLASH_BYTES + 200);
-  uint32_t first = logSeq > LOG_N ? logSeq - LOG_N + 1 : 1;
-  // walk back from the newest line until the budget is used
-  uint32_t start = logSeq + 1;
-  size_t total = 0;
-  for (uint32_t s = logSeq; s >= first && s > 0; s--) {
-    LogLine& l = logBuf[s % LOG_N];
-    if (l.seq != s) break;
-    size_t len = strlen(l.text) + 32;
-    if (total + len > LOG_FLASH_BYTES) break;
-    total += len;
-    start = s;
-  }
-  for (uint32_t s = start; s <= logSeq; s++) {
-    LogLine& l = logBuf[s % LOG_N];
-    if (l.seq != s) continue;
-    out += String(l.epoch) + "|" + String(l.boot) + "|" + String(l.ms) + "|" + String(l.type) + "|" + l.text + "\n";
-  }
-  prefs.putString("logbak", out);
-  logFlashSeq = logSeq;
   logFlashAt = millis();
   logFlashUrgent = false;
+  bool ok = false;
+  if (logFsBegin()) {
+    File f = LittleFS.open(LOG_FILE_TMP, "w");
+    if (f) {
+      ok = true;
+      uint32_t first = logSeq > LOG_N ? logSeq - LOG_N + 1 : 1;
+      char head[48];
+      for (uint32_t s = first; s <= logSeq && ok; s++) {
+        LogLine& l = logBuf[s % LOG_N];
+        if (l.seq != s) continue;
+        int n = snprintf(head, sizeof(head), "%lu|%u|%lu|%c|", (unsigned long)l.epoch, (unsigned)l.boot, (unsigned long)l.ms, l.type);
+        ok = f.write((const uint8_t*)head, n) == (size_t)n;
+        size_t tl = strlen(l.text);
+        if (ok) ok = f.write((const uint8_t*)l.text, tl) == tl && f.write('\n') == 1;
+      }
+      f.close();
+      if (ok) {
+        LittleFS.remove(LOG_FILE);
+        ok = LittleFS.rename(LOG_FILE_TMP, LOG_FILE);
+      }
+    }
+  }
+  if (ok) {
+    logFlashSeq = logSeq;
+    if (logSaveFailed) { logSaveFailed = false; logAdd('S', "Journal : copie en mémoire flash rétablie"); }
+  } else if (!logSaveFailed) {
+    logSaveFailed = true;   // said once, not every 10 minutes
+    logAdd('E', "Journal : copie en mémoire flash impossible");
+  }
+}
+
+void logLoadLine(const String& line) {
+  int a = line.indexOf('|'), b = line.indexOf('|', a + 1), c = line.indexOf('|', b + 1), d = line.indexOf('|', c + 1);
+  if (a < 0 || b < 0 || c < 0 || d < 0 || d != c + 2) return;
+  logStore(line[c + 1], line.substring(d + 1).c_str(), strtoul(line.substring(0, a).c_str(), NULL, 10),
+           (uint16_t)line.substring(a + 1, b).toInt(), strtoul(line.substring(b + 1, c).c_str(), NULL, 10));
 }
 
 void logLoadFlash() {
-  String in = prefs.getString("logbak", "");
-  int pos = 0;
-  while (pos < (int)in.length()) {
-    int nl = in.indexOf('\n', pos);
-    if (nl < 0) break;
-    String line = in.substring(pos, nl);
-    pos = nl + 1;
-    int a = line.indexOf('|'), b = line.indexOf('|', a + 1), c = line.indexOf('|', b + 1), d = line.indexOf('|', c + 1);
-    if (a < 0 || b < 0 || c < 0 || d < 0 || d != c + 2) continue;
-    logStore(line[c + 1], line.substring(d + 1).c_str(), strtoul(line.substring(0, a).c_str(), NULL, 10),
-             (uint16_t)line.substring(a + 1, b).toInt(), strtoul(line.substring(b + 1, c).c_str(), NULL, 10));
+  if (logFsBegin() && LittleFS.exists(LOG_FILE)) {
+    File f = LittleFS.open(LOG_FILE, "r");
+    while (f && f.available()) {
+      String line = f.readStringUntil('\n');
+      logLoadLine(line);
+    }
+    if (f) f.close();
+  } else {
+    // first start after the update: take the old copy from the settings memory once
+    String in = prefs.getString("logbak", "");
+    int pos = 0;
+    while (pos < (int)in.length()) {
+      int nl = in.indexOf('\n', pos);
+      if (nl < 0) break;
+      logLoadLine(in.substring(pos, nl));
+      pos = nl + 1;
+    }
   }
+  if (prefs.isKey("logbak")) prefs.remove("logbak");   // frees about 4 KB of settings memory
 }
 
 // Called once at boot, before the first logAdd()
