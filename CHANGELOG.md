@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.17
+- **Contrôle réseau espacé** : toutes les 15 minutes au lieu de chaque minute, avec un seul ping. Le premier contrôle a lieu 1 min après le démarrage.
+- Après 2 échecs de suite, soit environ 30 min, le module redémarre et note la raison dans le journal. Il n'y a plus d'étape de reconnexion du Wi-Fi.
+- La vérification des connexions libres est interne au module et n'envoie rien sur le réseau. Elle suit le même rythme.
+
 ## 4.0.16
 - **Nouveau contrôle réseau, toutes les minutes.** Le 06.12, la page ne répondait plus alors que le module tournait et se croyait connecté au Wi-Fi. Aucune sécurité ne s'était déclenchée, car celle de la page vérifie seulement que le programme appelle le serveur web.
   - Le module ping la box. Si elle ne répond plus pendant 3 min, il reconnecte le Wi-Fi ; si elle ne répond toujours pas 3 min plus tard, il redémarre. Ce contrôle ne s'active qu'après une première réponse de la box, au cas où elle ne répondrait jamais au ping.

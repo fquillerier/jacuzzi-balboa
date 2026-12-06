@@ -1,17 +1,15 @@
 // 4.0.16: "Wi-Fi connected but the module no longer answers".
 // On 06.12 the page stopped answering while the program kept running and the Wi-Fi looked connected:
 // none of the watchdogs fired (the page watchdog only checks that the loop still calls the web server).
-// Every minute, two checks that look at the network itself:
-//  - a free network socket: if none can be opened, nothing can connect to the module any more;
-//  - a ping to the box (gateway), armed only once the box has answered at least once.
-// Box silent for 3 min: reconnect the Wi-Fi. Still silent 3 min later, or no socket twice: restart,
-// with the reason in the journal (kept across the restart).
+// Every 15 minutes (4.0.17, was every minute), two checks that look at the network itself:
+//  - a free network socket (inside the module, nothing sent): if none can be opened, nothing can connect;
+//  - one ping to the gateway given by the network, armed only once it has answered at least once.
+// Two failures in a row (about 30 min): restart, with the reason in the journal (kept across the restart).
 #include "ping/ping_sock.h"
 #include "lwip/sockets.h"
 
-const unsigned long NC_EVERY_MS = 60000UL;
-const uint8_t NC_RECONNECT_AFTER = 3;   // failed minutes
-const uint8_t NC_RESTART_AFTER = 6;
+const unsigned long NC_EVERY_MS = 900000UL;   // 15 min
+const uint8_t NC_RESTART_AFTER = 2;           // failed checks in a row
 
 volatile int ncReplies = 0;
 volatile bool ncDone = true;
@@ -36,9 +34,8 @@ void ncStartPing() {
   if (ncPing) { esp_ping_delete_session(ncPing); ncPing = NULL; }
   esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
   IP_ADDR4(&cfg.target_addr, gw[0], gw[1], gw[2], gw[3]);
-  cfg.count = 3;
-  cfg.interval_ms = 300;
-  cfg.timeout_ms = 1000;
+  cfg.count = 1;
+  cfg.timeout_ms = 2000;
   cfg.task_stack_size = 3072;
   esp_ping_callbacks_t cbs = {};
   cbs.on_ping_success = ncOnSuccess;
@@ -51,6 +48,7 @@ void ncStartPing() {
 
 void netCheckTick() {
   static unsigned long last = 0;
+  static bool first = true;   // first check 1 min after start, to see at once that the box answers
   static bool waiting = false;
   if (WiFi.status() != WL_CONNECTED) { waiting = false; ncFails = 0; return; }   // the Wi-Fi watchdog handles that
 
@@ -59,23 +57,19 @@ void netCheckTick() {
     waiting = false;
     if (ncReplies > 0) {
       if (!ncArmed) logAdd('S', "Contrôle réseau : la box " + WiFi.gatewayIP().toString() + " répond");
-      else if (ncFails) logAdd('S', "Contrôle réseau : la box répond de nouveau après " + String(ncFails) + " min");
+      else if (ncFails) logAdd('S', "Contrôle réseau : la box répond de nouveau");
       ncArmed = true;
       ncFails = 0;
     } else if (ncArmed) {
       ncFails++;
-      logAdd('E', "Contrôle réseau : la box ne répond pas (" + String(ncFails) + " min) · Wi-Fi " + String(WiFi.RSSI()) + " dBm");
-      if (ncFails == NC_RECONNECT_AFTER) {
-        logAdd('E', "Contrôle réseau : reconnexion du Wi-Fi");
-        WiFi.disconnect(false);
-        WiFi.reconnect();
-      } else if (ncFails >= NC_RESTART_AFTER) {
-        restartWith("watchdog : réseau injoignable depuis " + String(ncFails) + " min (Wi-Fi " + String(WiFi.RSSI()) + " dBm)");
-      }
+      logAdd('E', "Contrôle réseau : la box ne répond pas (" + String(ncFails) + "/" + String(NC_RESTART_AFTER) + ") · Wi-Fi " +
+                      String(WiFi.RSSI()) + " dBm");
+      if (ncFails >= NC_RESTART_AFTER) restartWith("watchdog : réseau injoignable depuis environ 30 min (Wi-Fi " + String(WiFi.RSSI()) + " dBm)");
     }
   }
 
-  if (millis() - last < NC_EVERY_MS) return;
+  if (first ? millis() < 60000UL : millis() - last < NC_EVERY_MS) return;
+  first = false;
   last = millis();
 
   if (!ncSocketFree()) {
