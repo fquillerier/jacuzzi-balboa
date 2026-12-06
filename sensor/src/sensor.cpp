@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.15"
+#define FW_VERSION "4.0.16"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -258,6 +258,7 @@ extern bool finPend, finSeq;          // finish.h
 #include "bath.h"
 #include "finish.h"
 #include "spaclock.h"
+#include "netcheck.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
 void handleApiInit();
@@ -494,7 +495,7 @@ void heartbeatTick(bool now = false) {
     String nv = nvsUsage(&low);
     logAdd(low ? 'E' : 'S', "En marche depuis " + String(millis() / 3600000UL) + " h · mémoire libre " + String(ESP.getFreeHeap() / 1024) +
                  " Ko (min " + String(ESP.getMinFreeHeap() / 1024) + ", bloc " + String(ESP.getMaxAllocHeap() / 1024) + ") · Wi-Fi " +
-                 (WiFi.status() == WL_CONNECTED ? String(WiFi.RSSI()) + " dBm" : String("déconnecté")) + " · réglages " + nv +
+                 (WiFi.status() == WL_CONNECTED ? String(WiFi.RSSI()) + " dBm" : String("déconnecté")) + " · pages ouvertes " + String(webSocket.connectedClients()) + " · réglages " + nv +
                  (low ? " : mémoire des réglages presque pleine" : ""));
 }
 
@@ -1253,6 +1254,7 @@ void loop() {
     targetPeekTick();
     watchdogTick();
     heartbeatTick();
+    netCheckTick();
     logTick();
 
     esp_task_wdt_reset();

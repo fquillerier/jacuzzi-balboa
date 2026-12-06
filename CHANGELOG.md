@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.16
+- **Nouveau contrôle réseau, toutes les minutes.** Le 06.12, la page ne répondait plus alors que le module tournait et se croyait connecté au Wi-Fi. Aucune sécurité ne s'était déclenchée, car celle de la page vérifie seulement que le programme appelle le serveur web.
+  - Le module ping la box. Si elle ne répond plus pendant 3 min, il reconnecte le Wi-Fi ; si elle ne répond toujours pas 3 min plus tard, il redémarre. Ce contrôle ne s'active qu'après une première réponse de la box, au cas où elle ne répondrait jamais au ping.
+  - Le module vérifie qu'il lui reste une connexion réseau libre. Après deux échecs de suite, il redémarre.
+  - Chaque étape est notée dans le journal, qui est conservé au redémarrage.
+- La ligne de vie horaire indique aussi le nombre de pages ouvertes.
+
 ## 4.0.15
 - **Correction du journal après une coupure de courant.** La copie du journal en mémoire flash échouait sans le dire depuis le 28.11 : la mémoire des réglages (20 Ko) n'avait plus de page libre pour un bloc de 3,9 Ko. Après chaque coupure, le journal repartait donc de la copie du 28.11, et ce qui précédait un blocage était perdu.
   - Le journal est maintenant copié dans un fichier du système de fichiers, avec les 200 lignes au lieu d'une partie.
