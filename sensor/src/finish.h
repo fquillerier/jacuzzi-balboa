@@ -4,41 +4,72 @@
 //   status "fin": 1 while the keys or the Sleep sequence are running
 // Pump 1 at low speed while the spa filters or heats is the spa's own circulation: it is left alone.
 
-bool finPend = false;          // keys queued, Sleep sequence not started yet
+bool finPend = false;          // devices being stopped, Sleep sequence not started yet
 bool finSeq = false;           // our Sleep sequence is running
 unsigned long finAt = 0;
-const unsigned long FIN_SETTLE_MS = 2500;   // let the spa report the pumps after the last key
-const unsigned long FIN_GIVEUP_MS = 30000;
+unsigned long finKeyAt = 0;    // last key sent to stop a device
+const unsigned long FIN_SETTLE_MS = 2500;   // let the spa report the new level after the last key
+const unsigned long FIN_GIVEUP_MS = 60000;  // up to 3 presses per device, about 3 s each
+const uint8_t FIN_TRIES = 3;                // presses per device: enough for any off / speed 1 / speed 2 cycle
 
-// what "J'ai fini" stops now (same rules as finStop): names, comma separated
-String finWhat(bool doIt) {
+// 4.0.18: the devices are stopped in a closed loop, one press at a time, reading the level back after each
+// press (like the sleep set-point sequence). Up to 4.0.17 the number of presses was computed from the level:
+// a running pump reports level 2 on the bus, which with single-speed settings gave 0 presses, so pump 1 at
+// speed 2, pump 2 and the blower were reported as stopped but kept running.
+enum FinDev : uint8_t { FD_P1, FD_P2, FD_P3, FD_AUX, FD_LIGHT, FD_N };
+const char* const FIN_NAME[FD_N] = {"pompe 1", "pompe 2", "pompe 3", "blower", "lumière"};
+uint8_t finTries[FD_N];
+
+// does this device still need stopping? (pump 1 at low speed while the spa filters or heats is its own circulation)
+bool finRunning(uint8_t d) {
+  switch (d) {
+    case FD_P1: return pump1Lvl > 0 && !(pump1Lvl == 1 && (spaFilt || heaterState));
+    case FD_P2: return pump2Lvl > 0;
+    case FD_P3: return pump3Lvl > 0 && COMMAND_JET3.length();
+    case FD_AUX: return blowerLvl > 0 && COMMAND_AUX.length();
+    case FD_LIGHT: return lightState;
+  }
+  return false;
+}
+
+const String& finKey(uint8_t d) {
+  switch (d) {
+    case FD_P1: return COMMAND_JET1;
+    case FD_P2: return COMMAND_JET2;
+    case FD_P3: return COMMAND_JET3;
+    case FD_AUX: return COMMAND_AUX;
+    default: return COMMAND_LIGHT;
+  }
+}
+
+// what "J'ai fini" stops now: names, comma separated
+String finWhat() {
   String w;
-  auto add = [&](const char* n) {
+  for (uint8_t d = 0; d < FD_N; d++) {
+    if (!finRunning(d)) continue;
     if (w.length()) w += ", ";
-    w += n;
-  };
-  bool p1sys = pump1Lvl == 1 && (spaFilt || heaterState);
-  if (pump1Lvl > 0 && !p1sys) {
-    add("pompe 1");
-    if (doIt) setOption(pump1Lvl, 0, PUMP1_STATE_HIGH + 1, COMMAND_JET1);
-  }
-  if (pump2Lvl > 0) {
-    add("pompe 2");
-    if (doIt) setOption(pump2Lvl, 0, PUMP2_STATE_HIGH + 1, COMMAND_JET2);
-  }
-  if (pump3Lvl > 0 && COMMAND_JET3.length()) {
-    add("pompe 3");
-    if (doIt) queueKey(COMMAND_JET3);
-  }
-  if (blowerLvl > 0 && COMMAND_AUX.length()) {
-    add("blower");
-    if (doIt) setOption(blowerLvl, 0, AUX_STATE_HIGH + 1, COMMAND_AUX);
-  }
-  if (lightState) {
-    add("lumière");
-    if (doIt) queueKey(COMMAND_LIGHT);
+    w += FIN_NAME[d];
   }
   return w;
+}
+
+// one press for the first device still running; false when nothing is left to stop
+bool finStopStep() {
+  for (uint8_t d = 0; d < FD_N; d++) {
+    if (!finRunning(d)) continue;
+    if (finTries[d] >= FIN_TRIES) {
+      if (finTries[d] == FIN_TRIES) {   // said once
+        finTries[d]++;
+        logAdd('E', String("J'ai fini : ") + FIN_NAME[d] + " toujours en marche après " + String(FIN_TRIES) + " appuis");
+      }
+      continue;
+    }
+    finTries[d]++;
+    queueKey(finKey(d));
+    finKeyAt = millis();
+    return true;
+  }
+  return false;
 }
 
 void handleApiFinish() {
@@ -55,10 +86,12 @@ void handleApiFinish() {
   }
   bool hadBath = bathOn;
   if (bathOn) bathClear("annulé (J'ai fini)");
-  String stop = finWhat(true);
+  String stop = finWhat();
   logAdd('W', "Page : J'ai fini" + (stop.length() ? " · arrêt " + stop : String("")) + " · mise en veille");
+  memset(finTries, 0, sizeof(finTries));
   finPend = true;
   finAt = millis();
+  finKeyAt = 0;
   String j = "{\"ok\":true,\"stop\":\"" + stop + "\",\"bath\":" + String(hadBath ? 1 : 0) + "}";
   webserver.send(200, "application/json", j);
 }
@@ -71,8 +104,9 @@ void finishTick() {
     logAdd('E', "J'ai fini : mise en veille abandonnée (spa occupé)");
     return;
   }
-  if (!sendBuffer.isEmpty() || millis() - finAt < FIN_SETTLE_MS) return;
+  if (!sendBuffer.isEmpty() || (finKeyAt && millis() - finKeyAt < FIN_SETTLE_MS)) return;
   if (otaTask || kbProc || seqProc || faMenu == MENU_STANDBY) return;
+  if (finStopStep()) return;   // a key was sent: read the levels again after FIN_SETTLE_MS
   finPend = false;
   bool modeOk = modeIdx == MODE_IDX_SLP;
   bool tOk = vTargetKnown() && fabs(tubTargetTemp - vSleepT) <= 0.2;

@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.0.18
+- **Correction de « J'ai fini »** : la pompe 1 en vitesse 2, la pompe 2 et le blower restaient en marche alors que le journal indiquait leur arrêt. Une pompe en marche remonte le niveau 2 sur le bus, et le nombre d'appuis calculé valait alors 0. Le module appuie maintenant une fois, relit l'état du spa, et recommence si l'équipement tourne encore (3 appuis au plus par équipement, échec noté dans le journal).
+- **Signal de sélection bloqué** : quand le circuit 2 ne donne plus d'impulsion pendant 5 s, les commandes sont suspendues et la file est vidée, jusqu'au retour du signal. Avant, un signal bloqué à l'état bas faisait lire tout le bus comme notre tour : le module pouvait parler en même temps que la carte, et la page ne répondait plus jusqu'au redémarrage.
+
 ## 4.0.17
 - **Contrôle réseau espacé** : toutes les 15 minutes au lieu de chaque minute, avec un seul ping. Le premier contrôle a lieu 1 min après le démarrage.
 - Après 2 échecs de suite, soit environ 30 min, le module redémarre et note la raison dans le journal. Il n'y a plus d'étape de reconnexion du Wi-Fi.

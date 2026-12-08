@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.17"
+#define FW_VERSION "4.0.18"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -553,14 +553,20 @@ void watchdogTick() {
             logAdd(rate > 20000 ? 'E' : 'S', "Sélection (circuit 2) : " + String(rate) + " impulsions/s" + (rate > 20000 ? " (trop, signal parasité ?)" : ""));
         }
         pin5Rate = rate;
-        if (panelDetected) {
-            if (e == 0 && !p5Lost) {
-                p5Lost = true;
-                logAdd('E', "Sélection (circuit 2) : signal absent");
-            } else if (e > 0 && p5Lost) {
-                p5Lost = false;
-                logAdd('S', "Sélection (circuit 2) : signal revenu");
-            }
+        // 4.0.18: no pulse for 5 s means the signal is stuck. Stuck low, the loop took every byte on the bus for
+        // ours, could send over the controller and never served the page (restart after 60 s with a misleading
+        // reason). The panel counts as not detected again until the signal is seen high (loop()), and the
+        // waiting commands are dropped.
+        if (e == 0 && panelDetected && !p5Lost) {
+            p5Lost = true;
+            panelDetected = false;
+            int n = queueClear();
+            String msg = "Sélection (circuit 2) : signal absent, commandes suspendues";
+            if (n) msg += ", file vidée (" + String(n) + ")";
+            logAdd('E', msg);
+        } else if (e > 0 && p5Lost) {
+            p5Lost = false;
+            logAdd('S', "Sélection (circuit 2) : signal revenu");
         }
     }
 
