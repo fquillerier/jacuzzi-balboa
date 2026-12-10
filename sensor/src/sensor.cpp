@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.0.18"
+#define FW_VERSION "4.1.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -102,31 +102,33 @@ SwitchClient mqttNet;
 bool mqttTlsOn = false;
 
 HADevice device(mac, sizeof(mac));
-HAMqtt mqtt(mqttNet, device, 30);
-HASensorNumber temp("temp", HANumber::PrecisionP1);
-HASensorNumber targetTemp("targetTemp", HANumber::PrecisionP1);
+HAMqtt mqtt(mqttNet, device, 32);
+// 4.1.0: everything the page shows is published, so a Home Assistant dashboard can replace it.
+// Object ids "spa_…" give stable entity ids (sensor.spa_temperature…) for the spa card (ha-test spa-carte).
+HASensorNumber temp("temp", HANumber::PrecisionP1);                  // water temperature (last reading)
+HASensorNumber targetTemp("targetTemp", HANumber::PrecisionP1);      // set point
 HASensorNumber timeToTemp("timeToTemp");
-HASensor currentState("status");
-HASensor haTime("time");
-HASensor rawData("raw");
-HASensor rawData2("raw2");
-HASensor rawData3("raw3");
-HASensor fbData("fb");
+HASensorNumber tubpower("tubpower", HANumber::PrecisionP1);
+HASensor currentState("status", HASensor::JsonAttributesFeature);    // state in French, attributes: code, menu
+HASensor haDisplay("display");                                       // last non-temperature text (error codes)
+HASensor haLastRead("lastRead");                                     // timestamp of the last water reading
+HASensor haBath("bath", HASensor::JsonAttributesFeature);            // planned bath + rates + command topic
+HASensor haFilt("filtCycles", HASensor::JsonAttributesFeature);      // filter cycles and spa clock
+HASensor haModule("module", HASensor::JsonAttributesFeature);        // firmware, network, memory, update
+HABinarySensor heater("heater");
+HABinarySensor haFiltOn("filtration");
+HABinarySensor haO3("ozone");
+HABinarySensor haTempRead("tempRead");                               // the spa shows the water temperature now
+HABinarySensor haBusy("busy");                                       // keys or a sequence still running
 HASelect tubMode("mode");
-HASensorNumber uptime("uptime");
 HASelect pump1("pump1");
 HASelect pump2("pump2");
 HASelect aux("aux");
-HABinarySensor heater("heater");
 HASwitch light("light");
-HASensorNumber tubpower("tubpower", HANumber::PrecisionP1);
-HASensorNumber commandQueueSize("commandQueueSize", HANumber::PrecisionP0);
-HASensorNumber timeSinceMsgStartSensor("timeSinceMsgStart", HANumber::PrecisionP0);
-
-HAButton btnUp("up");
-HAButton btnDown("down");
-HAButton btnMode("btnMode");
-HAButton btnTime("btnTime");
+HANumber haSleepT("sleepT", HANumber::PrecisionP1);                  // frost-protection set point (vSleepT)
+HAButton btnFinish("finish");
+HAButton btnFlip("flip");
+HAButton btnBathCancel("bathCancel");
 
 // Not really HVAC device, but only way to get controls to set
 HAHVAC hvac("temp", HAHVAC::TargetTemperatureFeature);
@@ -645,51 +647,112 @@ struct HaSnap {
     float temp;
     float target;
     float power;
+    float sleepT;
     int ttt;
-    int cmdTime;
-    uint32_t uptime;
     int8_t pump1, pump2, mode;
-    uint8_t queue;
-    bool heater, light;
+    bool heater, light, filt, o3, tempRead, busy;
+    // text sensors and attributes, built by the loop once a second (haTexts)
     char state[40];
-    char time[8];
-    char raw[28];
-    char raw2[25];
-    char raw3[11];
-    char fb[19];
+    char stateAttr[64];
+    char display[24];
+    char lastRead[28];
+    char bath[16];
+    char bathAttr[420];
+    char filt2[40];
+    char filtAttr[220];
+    char module[16];
+    char moduleAttr[300];
+    char result[40];
+    char resultAttr[200];
 };
 HaSnap haSnap;
 portMUX_TYPE haMux = portMUX_INITIALIZER_UNLOCKED;
+char haCmdTopic[48] = "";      // aha/<device id>/spa_cmd (JSON commands from the spa card)
 
-enum HaCmdKind : uint8_t { HA_LIGHT, HA_PUMP1, HA_PUMP2, HA_AUX, HA_MODE, HA_KEY_UP, HA_KEY_DOWN, HA_KEY_MODE, HA_KEY_TIME, HA_TARGET };
+enum HaCmdKind : uint8_t { HA_LIGHT, HA_PUMP1, HA_PUMP2, HA_AUX, HA_MODE, HA_TARGET, HA_SLEEPT, HA_FINISH, HA_FLIP,
+                           HA_BATH_CANCEL, HA_BATH, HA_OTA };
 struct HaCmd {
     HaCmdKind kind;
     int8_t idx;     // option / mode / switch state
     int8_t cur;     // current option, for the aux select (its state is not read from the bus)
-    float val;      // target temperature
+    float val;      // temperature
+    uint32_t a, b, c;   // bath: start, ready, back (epochs; 0 = computed by the module)
 };
 QueueHandle_t haCmdQ = NULL;
+// update request from the card (url, sha, version, force): too big for the queue, kept here until the loop reads it
+char haOtaUrl[160] = "", haOtaSha[65] = "", haOtaVer[16] = "";
+bool haOtaForce = false;
 
-void haPost(HaCmdKind k, int8_t idx, int8_t cur, float val) {
-    HaCmd c = {k, idx, cur, val};
-    if (haCmdQ) xQueueSend(haCmdQ, &c, 0);
+void haPost(HaCmdKind k, int8_t idx = 0, int8_t cur = 0, float val = 0, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0) {
+    HaCmd m = {k, idx, cur, val, a, b, c};
+    if (haCmdQ) xQueueSend(haCmdQ, &m, 0);
 }
 
 // HA callbacks (MQTT task)
-void onSwitchStateChanged(bool st, HASwitch* sender) { haPost(HA_LIGHT, st ? 1 : 0, 0, 0); }
+void onSwitchStateChanged(bool st, HASwitch* sender) { haPost(HA_LIGHT, st ? 1 : 0); }
 void onPumpSwitchStateChanged(int8_t index, HASelect* sender) {
-    if (sender == &pump2) haPost(HA_PUMP2, index, 0, 0);
-    else if (sender == &aux) haPost(HA_AUX, index, sender->getCurrentState(), 0);
-    else haPost(HA_PUMP1, index, 0, 0);
+    if (sender == &pump2) haPost(HA_PUMP2, index);
+    else if (sender == &aux) haPost(HA_AUX, index, sender->getCurrentState());
+    else haPost(HA_PUMP1, index);
 }
-void onModeSwitchStateChanged(int8_t index, HASelect* sender) { haPost(HA_MODE, index, 0, 0); }
+void onModeSwitchStateChanged(int8_t index, HASelect* sender) { haPost(HA_MODE, index); }
 void onButtonPress(HAButton* sender) {
-    if (sender == &btnUp) haPost(HA_KEY_UP, 0, 0, 0);
-    else if (sender == &btnDown) haPost(HA_KEY_DOWN, 0, 0, 0);
-    else if (sender == &btnMode) haPost(HA_KEY_MODE, 0, 0, 0);
-    else if (sender == &btnTime) haPost(HA_KEY_TIME, 0, 0, 0);
+    if (sender == &btnFinish) haPost(HA_FINISH);
+    else if (sender == &btnFlip) haPost(HA_FLIP);
+    else if (sender == &btnBathCancel) haPost(HA_BATH_CANCEL);
 }
 void onTargetTemperatureCommand(HANumeric temperature, HAHVAC* sender) { haPost(HA_TARGET, 0, 0, temperature.toFloat()); }
+void onSleepTCommand(HANumeric number, HANumber* sender) { if (number.isSet()) haPost(HA_SLEEPT, 0, 0, number.toFloat()); }
+
+// tiny readers for the flat JSON of the spa card: {"cmd":"bath","at":1765000000,"goal":38}
+String haJsonStr(const String& j, const char* key) {
+    int k = j.indexOf(String("\"") + key + "\"");
+    if (k < 0) return "";
+    int c = j.indexOf(':', k);
+    int q = c < 0 ? -1 : j.indexOf('"', c);
+    if (q < 0) return "";
+    int e = j.indexOf('"', q + 1);
+    return e < 0 ? "" : j.substring(q + 1, e);
+}
+double haJsonNum(const String& j, const char* key) {
+    int k = j.indexOf(String("\"") + key + "\"");
+    if (k < 0) return 0;
+    int c = j.indexOf(':', k);
+    return c < 0 ? 0 : atof(j.c_str() + c + 1);
+}
+void onMqttMessage(const char* topic, const uint8_t* payload, uint16_t length) {
+    if (!haCmdTopic[0] || strcmp(topic, haCmdTopic) != 0 || length > 600) return;
+    String j;
+    j.reserve(length);
+    for (uint16_t i = 0; i < length; i++) j += (char)payload[i];
+    String cmd = haJsonStr(j, "cmd");
+    if (cmd == "bath") haPost(HA_BATH, 0, 0, haJsonNum(j, "goal"), (uint32_t)haJsonNum(j, "start"), (uint32_t)haJsonNum(j, "at"), (uint32_t)haJsonNum(j, "back"));
+    else if (cmd == "bath_cancel") haPost(HA_BATH_CANCEL);
+    else if (cmd == "finish") haPost(HA_FINISH);
+    else if (cmd == "flip") haPost(HA_FLIP);
+    else if (cmd == "ota") {
+        portENTER_CRITICAL(&haMux);
+        strlcpy(haOtaUrl, haJsonStr(j, "url").c_str(), sizeof(haOtaUrl));
+        strlcpy(haOtaSha, haJsonStr(j, "sha").c_str(), sizeof(haOtaSha));
+        strlcpy(haOtaVer, haJsonStr(j, "ver").c_str(), sizeof(haOtaVer));
+        haOtaForce = haJsonNum(j, "force") != 0;
+        portEXIT_CRITICAL(&haMux);
+        haPost(HA_OTA);
+    }
+}
+void onMqttConnected() { if (haCmdTopic[0]) mqtt.subscribe(haCmdTopic); }
+
+// result of the last command, shown to the card (sensor.spa_derniere_commande)
+String haResCmd, haResMsg, haResExtra;
+bool haResOk = false;
+uint32_t haResAt = 0;
+void haResult(const char* cmd, const String& why, const String& extra = "") {
+    haResCmd = cmd;
+    haResOk = why.length() == 0;
+    haResMsg = haResOk ? "ok" : why;
+    haResExtra = extra;
+    haResAt = nowEpoch();
+}
 
 // Run the Home Assistant commands (loop task)
 void haCmdTick() {
@@ -703,12 +766,48 @@ void haCmdTick() {
                 what = "mode " + String(c.idx);
                 r = requestModeV(c.idx, "Home Assistant");
                 if (r == "ok" || r == "no change") r = "";
+                haResult("mode", r);
                 break;
             case HA_TARGET:
                 what = "consigne " + String(c.val, 1);
                 r = requestTarget(c.val, "Home Assistant");
                 if (r == "ok") r = "";
+                haResult("target", r);
                 break;
+            case HA_SLEEPT: {
+                float st = round(c.val * 2) / 2.0;
+                what = "consigne hors-gel " + String(st, 1);
+                if (st < 26 || st > 40) r = "out of range";
+                else { vSleepT = st; veilleSave(); }
+                haResult("sleep_t", r);
+                break;
+            }
+            case HA_FINISH: {
+                String stop;
+                bool hadBath = false;
+                r = finishStart("Home Assistant", stop, hadBath);
+                haResult("finish", r, stop);
+                continue;   // finishStart wrote the journal
+            }
+            case HA_BATH:
+                r = bathPlan(c.a, c.b, c.c, c.val, "Home Assistant");
+                haResult("bath", r);
+                if (r.length()) logAdd('W', "Home Assistant : bain refusé (" + r + ")");
+                continue;
+            case HA_BATH_CANCEL:
+                haResult("bath_cancel", "", bathCancel("Home Assistant"));
+                continue;
+            case HA_OTA: {
+                String url, sha, ver;
+                bool force;
+                portENTER_CRITICAL(&haMux);
+                url = haOtaUrl; sha = haOtaSha; ver = haOtaVer; force = haOtaForce;
+                portEXIT_CRITICAL(&haMux);
+                r = otaStart(url, sha, ver, force, "Home Assistant");
+                haResult("ota", r, ver);
+                if (r.length()) logAdd('W', "Home Assistant : mise à jour refusée (" + r + ")");
+                continue;
+            }
             default: {
                 r = cmdGuard();
                 if (r.length()) {
@@ -727,71 +826,146 @@ void haCmdTick() {
                 } else if (c.kind == HA_AUX) {
                     what = "blower";
                     setOption(c.cur < 0 ? 0 : c.cur, c.idx, AUX_STATE_HIGH + 1, COMMAND_AUX);
-                } else if (c.kind == HA_KEY_UP) {
-                    what = "Warm";
-                    queueKey(COMMAND_UP);
-                } else if (c.kind == HA_KEY_DOWN) {
-                    what = "Cool";
-                    queueKey(COMMAND_DOWN);
-                } else if (c.kind == HA_KEY_MODE) {
-                    what = "Mode";
-                    queueKey(COMMAND_CHANGE_MODE);
-                } else if (c.kind == HA_KEY_TIME) {
-                    what = "Time";
-                    queueKey(COMMAND_TIME);
+                } else if (c.kind == HA_FLIP) {
+                    what = "inverser l'affichage";
+                    if (COMMAND_INVERT.length() == 0) r = "no code";
+                    else if (!queueKey(COMMAND_INVERT)) r = "busy";
                 }
             }
         }
+        if (c.kind == HA_LIGHT || c.kind == HA_PUMP1 || c.kind == HA_PUMP2 || c.kind == HA_AUX) haResult("key", r, what);
+        else if (c.kind == HA_FLIP) haResult("flip", r);
         if (r.length()) logAdd('W', "Home Assistant : " + what + " refusé (" + r + ")");
         else logAdd('W', "Home Assistant : " + what);
     }
 }
 
+// "2026-12-11T09:30:00+00:00" (UTC), "" for 0
+void haIso(uint32_t t, char* out, size_t n) {
+    out[0] = 0;
+    if (!t) return;
+    time_t tt = t;
+    struct tm g;
+    gmtime_r(&tt, &g);
+    strftime(out, n, "%Y-%m-%dT%H:%M:%S+00:00", &g);
+}
+
+const char* haStateFr(const String& st) {
+    static const char* const K[][2] = {{"Standard", "Standard"}, {"Economy", "Économie"}, {"Sleep", "Veille"},
+        {"Circulation", "Circulation"}, {"Circulation in sleep", "Circulation (veille)"}, {"Cleaning", "Nettoyage"},
+        {"Std in Eco", "Standard temporaire"}, {"Set Mode", "Changement de mode"}, {"Set Temperature", "Réglage de la consigne"},
+        {"Temp Up", "Consigne +"}, {"Temp Down", "Consigne −"}, {"Standby", "Arrêt temporaire (Standby)"},
+        {"Standby?", "Arrêt temporaire"}, {"unknown", "Inconnu"}, {"Panel select (pin5) not detected", "Sélection non détectée"}};
+    for (auto& k : K) if (st == k[0]) return k[1];
+    return st.c_str();
+}
+
+// Text sensors and attributes: rebuilt once a second (loop task)
+void haTexts(HaSnap& s) {
+    uint32_t now = nowEpoch();
+    char t1[28], t2[28], t3[28];
+    strlcpy(s.state, haStateFr(state), sizeof(s.state));
+    snprintf(s.stateAttr, sizeof(s.stateAttr), "{\"code\":\"%s\",\"standby\":%s}", jsonEscape(state).c_str(),
+             faMenu == MENU_STANDBY ? "true" : "false");
+    strlcpy(s.display, panelMsg.length() ? panelMsg.c_str() : "-", sizeof(s.display));
+    haIso(tubTempAt, s.lastRead, sizeof(s.lastRead));
+    // planned bath
+    String topic = haCmdTopic;
+    if (!bathOn) strlcpy(s.bath, "aucun", sizeof(s.bath));
+    else if (bath.phase == 0) strlcpy(s.bath, "prévu", sizeof(s.bath));
+    else if (now < bath.at) strlcpy(s.bath, "en chauffe", sizeof(s.bath));
+    else strlcpy(s.bath, "prêt", sizeof(s.bath));
+    haIso(bathOn ? bath.start : 0, t1, sizeof(t1));
+    haIso(bathOn ? bath.at : 0, t2, sizeof(t2));
+    haIso(bathOn ? bath.back : 0, t3, sizeof(t3));
+    snprintf(s.bathAttr, sizeof(s.bathAttr),
+             "{\"start\":\"%s\",\"ready\":\"%s\",\"back\":\"%s\",\"start_ts\":%lu,\"ready_ts\":%lu,\"back_ts\":%lu,\"goal\":%.1f,"
+             "\"heat_rate\":%.2f,\"cool_rate\":%.2f,\"heat_runs\":%u,\"cool_runs\":%u,\"last_temp\":%.1f,\"sleep_t\":%.1f,\"cmd_topic\":\"%s\"}",
+             t1, t2, t3, (unsigned long)(bathOn ? bath.start : 0), (unsigned long)(bathOn ? bath.at : 0),
+             (unsigned long)(bathOn ? bath.back : 0), bathOn ? bath.goal : 0.0, rateHeat, rateCool, rateHeatN, rateCoolN,
+             tubTempLast > 0 ? tubTempLast : 0.0, vSleepT, topic.c_str());
+    // filter cycles and spa clock
+    if (ckFv(1).length()) snprintf(s.filt2, sizeof(s.filt2), "%s–%s · %s–%s", ckFv(1).c_str(), ckFv(2).c_str(), ckFv(3).c_str(), ckFv(4).c_str());
+    else strlcpy(s.filt2, "inconnus", sizeof(s.filt2));
+    haIso(fvalsAt, t1, sizeof(t1));
+    haIso(ckSpaAt, t2, sizeof(t2));
+    char clk[8] = "";
+    if (ckSpaMin >= 0) snprintf(clk, sizeof(clk), "%02d:%02d", ckSpaMin / 60, ckSpaMin % 60);
+    snprintf(s.filtAttr, sizeof(s.filtAttr),
+             "{\"f1_start\":\"%s\",\"f1_end\":\"%s\",\"f2_start\":\"%s\",\"f2_end\":\"%s\",\"read_at\":\"%s\",\"spa_clock\":\"%s\","
+             "\"spa_clock_at\":\"%s\",\"spa_clock_diff\":%d}",
+             ckFv(1).c_str(), ckFv(2).c_str(), ckFv(3).c_str(), ckFv(4).c_str(), t1, clk, t2, ckSpaDiff == 9999 ? 0 : ckSpaDiff);
+    // module
+    strlcpy(s.module, FW_VERSION, sizeof(s.module));
+    snprintf(s.moduleAttr, sizeof(s.moduleAttr),
+             "{\"variant\":\"full\",\"ip\":\"%s\",\"rssi\":%d,\"uptime_h\":%.1f,\"heap_kb\":%u,\"heap_min_kb\":%u,\"boots\":%lu,"
+             "\"boot_reason\":\"%s\",\"panel\":%s,\"pulses\":%lu,\"ota\":\"%s\",\"ota_pct\":%d}",
+             WiFi.localIP().toString().c_str(), (int)WiFi.RSSI(), millis() / 3600000.0, (unsigned)(ESP.getFreeHeap() / 1024),
+             (unsigned)(ESP.getMinFreeHeap() / 1024), (unsigned long)bootCount, jsonEscape(bootReason).c_str(),
+             panelDetected ? "true" : "false", (unsigned long)pin5Rate, jsonEscape(otaState).c_str(), (int)otaPct);
+    // last command
+    if (haResCmd.length()) {
+        snprintf(s.result, sizeof(s.result), "%s : %s", haResCmd.c_str(), haResMsg.c_str());
+        haIso(haResAt, t1, sizeof(t1));
+        snprintf(s.resultAttr, sizeof(s.resultAttr), "{\"cmd\":\"%s\",\"ok\":%s,\"msg\":\"%s\",\"detail\":\"%s\",\"at\":\"%s\"}",
+                 haResCmd.c_str(), haResOk ? "true" : "false", jsonEscape(haResMsg).c_str(), jsonEscape(haResExtra).c_str(), t1);
+    } else {
+        strlcpy(s.result, "-", sizeof(s.result));
+        strlcpy(s.resultAttr, "{}", sizeof(s.resultAttr));
+    }
+}
+
 // Copy what Home Assistant shows (loop task)
 void haSnapshot() {
-    static unsigned long at = 0;
+    static unsigned long at = 0, textsAt = 0;
+    static HaSnap s;   // keeps the texts between two rebuilds
     if (!mqttEnabled || millis() - at < 200) return;
     at = millis();
-    HaSnap s;
     s.temp = tubTemp;
     s.target = tubTargetTemp;
     s.power = tubpowerCalc;
+    s.sleepT = vSleepT;
     s.ttt = timeToTempMin();
-    s.cmdTime = cmdTimeUs;
-    s.uptime = lastUptime;
     s.pump1 = pump1State;
     s.pump2 = pump2State;
     s.mode = modeIdx;
-    s.queue = sendBuffer.itemCount();
     s.heater = heaterState;
     s.light = lightState;
-    strlcpy(s.state, state.c_str(), sizeof(s.state));
-    strlcpy(s.time, timeString.c_str(), sizeof(s.time));
-    strlcpy(s.raw, haRaw, sizeof(s.raw));
-    strlcpy(s.raw2, haRaw2, sizeof(s.raw2));
-    strlcpy(s.raw3, haRaw3, sizeof(s.raw3));
-    strlcpy(s.fb, haFb, sizeof(s.fb));
+    s.filt = spaFilt;
+    s.o3 = spaO3;
+    s.tempRead = tubTemp > 0;
+    s.busy = !sendBuffer.isEmpty() || seqProc || kbProc || finPend || finSeq;
+    if (millis() - textsAt >= 1000) {
+        textsAt = millis();
+        haTexts(s);
+    }
     portENTER_CRITICAL(&haMux);
     haSnap = s;
     portEXIT_CRITICAL(&haMux);
 }
 
-// Text sensors: the library sends them every time, so only send what changed (and retry until sent)
+// Text sensors and attributes: the library sends them every time, so only send what changed (and retry until sent)
 void haText(HASensor& sensor, char* last, size_t lastSize, const char* value) {
     if (!value[0] || strcmp(last, value) == 0) return;
     if (sensor.setValue(value)) strlcpy(last, value, lastSize);
 }
+void haAttr(HASensor& sensor, char* last, size_t lastSize, const char* value) {
+    if (!value[0] || strcmp(last, value) == 0) return;
+    if (sensor.setJsonAttributes(value)) strlcpy(last, value, lastSize);
+}
 
 // Publish the snapshot (MQTT task)
+HASensor haResultS("lastCommand", HASensor::JsonAttributesFeature);
 void haSync() {
-    HaSnap s;
+    static HaSnap s;
     portENTER_CRITICAL(&haMux);
     s = haSnap;
     portEXIT_CRITICAL(&haMux);
-    static char lState[40] = "", lTime[8] = "", lRaw[28] = "", lRaw2[25] = "", lRaw3[11] = "", lFb[19] = "";
+    static HaSnap l;   // what was sent (texts)
+    static bool first = true;
+    if (first) { memset(&l, 0, sizeof(l)); first = false; }
     if (!mqtt.isConnected()) {
-        // after a reconnection, send the text sensors again
-        lState[0] = lTime[0] = lRaw[0] = lRaw2[0] = lRaw3[0] = lFb[0] = 0;
+        memset(&l, 0, sizeof(l));   // after a reconnection, send the text sensors again
         return;
     }
     if (s.temp > 0) {
@@ -800,25 +974,33 @@ void haSync() {
     }
     if (s.target > 0) {
         targetTemp.setValue(s.target);
-        if (s.queue == 0) hvac.setTargetTemperature(s.target);  // not while we are changing it
+        if (!s.busy) hvac.setTargetTemperature(s.target);  // not while we are changing it
     }
     timeToTemp.setValue((float)s.ttt);
     tubpower.setValue(s.power);
-    uptime.setValue(s.uptime);
-    commandQueueSize.setValue(s.queue);
-    timeSinceMsgStartSensor.setValue(s.cmdTime);
+    haSleepT.setState(s.sleepT);
     pump1.setState(s.pump1);
     pump2.setState(s.pump2);
     heater.setState(s.heater);
+    haFiltOn.setState(s.filt);
+    haO3.setState(s.o3);
+    haTempRead.setState(s.tempRead);
+    haBusy.setState(s.busy);
     light.setState(s.light);
     if (s.mode >= 0) tubMode.setState(s.mode);
     hvac.setMode(s.heater ? HAHVAC::HeatMode : (s.mode == MODE_IDX_STD ? HAHVAC::AutoMode : HAHVAC::OffMode));
-    haText(currentState, lState, sizeof(lState), s.state);
-    haText(haTime, lTime, sizeof(lTime), s.time);
-    haText(rawData, lRaw, sizeof(lRaw), s.raw);
-    haText(rawData2, lRaw2, sizeof(lRaw2), s.raw2);
-    haText(rawData3, lRaw3, sizeof(lRaw3), s.raw3);
-    haText(fbData, lFb, sizeof(lFb), s.fb);
+    haAttr(currentState, l.stateAttr, sizeof(l.stateAttr), s.stateAttr);
+    haText(currentState, l.state, sizeof(l.state), s.state);
+    haText(haDisplay, l.display, sizeof(l.display), s.display);
+    haText(haLastRead, l.lastRead, sizeof(l.lastRead), s.lastRead);
+    haAttr(haBath, l.bathAttr, sizeof(l.bathAttr), s.bathAttr);
+    haText(haBath, l.bath, sizeof(l.bath), s.bath);
+    haAttr(haFilt, l.filtAttr, sizeof(l.filtAttr), s.filtAttr);
+    haText(haFilt, l.filt2, sizeof(l.filt2), s.filt2);
+    haAttr(haModule, l.moduleAttr, sizeof(l.moduleAttr), s.moduleAttr);
+    haText(haModule, l.module, sizeof(l.module), s.module);
+    haAttr(haResultS, l.resultAttr, sizeof(l.resultAttr), s.resultAttr);
+    haText(haResultS, l.result, sizeof(l.result), s.result);
 }
 
 void MQTTUpdate(void* pvParameters) {
@@ -830,17 +1012,21 @@ void MQTTUpdate(void* pvParameters) {
 }
 
 void setupHomeAssistant() {
-    device.setName("Hottub");
+    device.setName("Spa");
     device.setSoftwareVersion(FW_VERSION);
     device.setManufacturer("Balboa");
-    device.setModel("GL2000");
+    device.setModel("GL8000 · ML700");
+    device.enableSharedAvailability();   // entities "unavailable" in HA when the module is off
+    device.enableLastWill();
 
+    temp.setObjectId("spa_temperature");
+    temp.setName("Température de l'eau");
     temp.setDeviceClass("temperature");
-    temp.setName("Tub temperature");
-
+    temp.setStateClass("measurement");    // long-term statistics in HA
+    targetTemp.setObjectId("spa_consigne");
+    targetTemp.setName("Consigne");
     targetTemp.setDeviceClass("temperature");
-    targetTemp.setName("Target Tub temp");
-
+    targetTemp.setStateClass("measurement");
 #ifndef USE_FAHRENHEIT
     temp.setUnitOfMeasurement("°C");
     targetTemp.setUnitOfMeasurement("°C");
@@ -848,84 +1034,127 @@ void setupHomeAssistant() {
     temp.setUnitOfMeasurement("°F");
     targetTemp.setUnitOfMeasurement("°F");
 #endif
-
-    timeToTemp.setName("Time to temp");
+    timeToTemp.setObjectId("spa_temps_de_chauffe");
+    timeToTemp.setName("Temps de chauffe restant");
     timeToTemp.setUnitOfMeasurement("min");
     timeToTemp.setDeviceClass("duration");
     timeToTemp.setIcon("mdi:clock");
+    tubpower.setObjectId("spa_puissance");
+    tubpower.setName("Puissance estimée");
+    tubpower.setUnitOfMeasurement("kW");
+    tubpower.setDeviceClass("power");
+    tubpower.setStateClass("measurement");
 
-    currentState.setName("Status");
+    currentState.setObjectId("spa_etat");
+    currentState.setName("État");
+    currentState.setIcon("mdi:hot-tub");
+    haDisplay.setObjectId("spa_affichage");
+    haDisplay.setName("Message du spa");
+    haDisplay.setIcon("mdi:message-alert-outline");
+    haLastRead.setObjectId("spa_derniere_mesure");
+    haLastRead.setName("Dernière mesure");
+    haLastRead.setDeviceClass("timestamp");
+    haBath.setObjectId("spa_bain");
+    haBath.setName("Bain programmé");
+    haBath.setIcon("mdi:calendar-clock");
+    haFilt.setObjectId("spa_cycles_filtration");
+    haFilt.setName("Cycles de filtration");
+    haFilt.setIcon("mdi:filter-outline");
+    haModule.setObjectId("spa_module");
+    haModule.setName("Module");
+    haModule.setIcon("mdi:chip");
+    haResultS.setObjectId("spa_derniere_commande");
+    haResultS.setName("Dernière commande");
+    haResultS.setIcon("mdi:console");
 
-    pump1.setName("Pump1");
+    heater.setObjectId("spa_chauffe");
+    heater.setName("Chauffe");
+    heater.setDeviceClass("heat");
+    haFiltOn.setObjectId("spa_filtration");
+    haFiltOn.setName("Filtration");
+    haFiltOn.setDeviceClass("running");
+    haO3.setObjectId("spa_ozone");
+    haO3.setName("Ozonateur");
+    haO3.setDeviceClass("running");
+    haTempRead.setObjectId("spa_temperature_lue");
+    haTempRead.setName("Température affichée");
+    haTempRead.setIcon("mdi:thermometer-check");
+    haBusy.setObjectId("spa_commande_en_cours");
+    haBusy.setName("Commande en cours");
+    haBusy.setIcon("mdi:timer-sand");
+
+    tubMode.setObjectId("spa_mode");
+    tubMode.setName("Mode");
+    tubMode.setOptions("Standard;Économie;Veille");
+    tubMode.setIcon("mdi:tune-variant");
+    tubMode.onCommand(onModeSwitchStateChanged);
+    pump1.setObjectId("spa_pompe_1");
+    pump1.setName("Pompe 1");
 #ifdef PUMP1_DUAL_SPEED
-    pump1.setOptions("Off;Medium;High");
+    pump1.setOptions("Arrêt;Petite vitesse;Grande vitesse");
 #else
-    pump1.setOptions("Off;High");
+    pump1.setOptions("Arrêt;Marche");
 #endif
     pump1.setIcon("mdi:chart-bubble");
     pump1.onCommand(onPumpSwitchStateChanged);
-
-    pump2.setName("Pump2");
+    pump2.setObjectId("spa_pompe_2");
+    pump2.setName("Pompe 2");
 #ifdef PUMP2_DUAL_SPEED
-    pump2.setOptions("Off;Medium;High");
+    pump2.setOptions("Arrêt;Petite vitesse;Grande vitesse");
 #else
-    pump2.setOptions("Off;High");
+    pump2.setOptions("Arrêt;Marche");
 #endif
     pump2.setIcon("mdi:chart-bubble");
     pump2.onCommand(onPumpSwitchStateChanged);
-
-    aux.setName("Aux");
+    aux.setObjectId("spa_blower");
+    aux.setName("Blower");
 #ifdef AUX_DUAL_SPEED
-    aux.setOptions("Off;Medium;High");
+    aux.setOptions("Arrêt;Petite vitesse;Grande vitesse");
 #else
-    aux.setOptions("Off;High");
+    aux.setOptions("Arrêt;Marche");
 #endif
-    aux.setIcon("mdi:chart-bubble");
+    aux.setIcon("mdi:weather-windy");
     aux.onCommand(onPumpSwitchStateChanged);
-
-    heater.setName("Heater");
-    heater.setIcon("mdi:radiator");
-    light.setName("Light");
+    light.setObjectId("spa_eclairage");
+    light.setName("Éclairage");
+    light.setIcon("mdi:lightbulb");
     light.onCommand(onSwitchStateChanged);
 
-    haTime.setName("Time");
+    haSleepT.setObjectId("spa_consigne_hors_gel");
+    haSleepT.setName("Consigne hors-gel (veille)");
+    haSleepT.setUnitOfMeasurement("°C");
+    haSleepT.setMin(26);
+    haSleepT.setMax(40);
+    haSleepT.setStep(0.5);
+    haSleepT.setMode(HANumber::ModeBox);
+    haSleepT.setIcon("mdi:snowflake-thermometer");
+    haSleepT.onCommand(onSleepTCommand);
 
-    rawData.setName("Raw data");
-    rawData2.setName("Non-Temp");
-    rawData3.setName("CMD");
-    fbData.setName("FB");
-    commandQueueSize.setName("Command Queue");
-    timeSinceMsgStartSensor.setName("Command Time");
+    btnFinish.setObjectId("spa_j_ai_fini");
+    btnFinish.setName("J'ai fini");
+    btnFinish.setIcon("mdi:weather-night");
+    btnFlip.setObjectId("spa_inverser_affichage");
+    btnFlip.setName("Inverser l'affichage du spa");
+    btnFlip.setIcon("mdi:swap-vertical");
+    btnBathCancel.setObjectId("spa_annuler_bain");
+    btnBathCancel.setName("Annuler le bain");
+    btnBathCancel.setIcon("mdi:calendar-remove");
+    btnFinish.onCommand(onButtonPress);
+    btnFlip.onCommand(onButtonPress);
+    btnBathCancel.onCommand(onButtonPress);
 
-    tubMode.setName("Mode");
-    tubMode.setOptions("Standard;Economy;Sleep");
-    tubMode.onCommand(onModeSwitchStateChanged);
-
-    uptime.setName("Uptime");
-    uptime.setUnitOfMeasurement("seconds");
-    uptime.setDeviceClass("duration");
-
-    tubpower.setName("Tub Power");
-    tubpower.setUnitOfMeasurement("kW");
-    tubpower.setDeviceClass("power");
-
-    btnUp.setName("Up");
-    btnDown.setName("Down");
-    btnMode.setName("Mode");
-    btnTime.setName("Time");
-
-    btnUp.onCommand(onButtonPress);
-    btnDown.onCommand(onButtonPress);
-    btnMode.onCommand(onButtonPress);
-    btnTime.onCommand(onButtonPress);
-
+    hvac.setObjectId("spa_thermostat");
     hvac.onTargetTemperatureCommand(onTargetTemperatureCommand);
     hvac.setModes(HAHVAC::AutoMode);
     hvac.setMode(HAHVAC::AutoMode, true);
-    hvac.setName("Target Temp");
+    hvac.setName("Spa");
     hvac.setMinTemp(26);
     hvac.setMaxTemp(40);
     hvac.setTempStep(0.5);
+
+    snprintf(haCmdTopic, sizeof(haCmdTopic), "aha/%s/spa_cmd", device.getUniqueId());
+    mqtt.onMessage(onMqttMessage);
+    mqtt.onConnected(onMqttConnected);
 
     uint16_t port = atoi(mqttPort);
     if (port == 0) port = 1883;

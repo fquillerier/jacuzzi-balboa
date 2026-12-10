@@ -72,7 +72,8 @@ bool finStopStep() {
   return false;
 }
 
-void handleApiFinish() {
+// "" when started (stop: what is stopped, hadBath: a planned bath was cancelled), else the reason (page and HA)
+String finishStart(const char* who, String& stop, bool& hadBath) {
   String why;
   if (!panelDetected) why = "nopanel";
   else if (otaTask || kbProc || seqProc || finPend) why = "busy";
@@ -80,20 +81,26 @@ void handleApiFinish() {
   else if (modeIdx < 0) why = "mode unknown";
   else if (!sendBuffer.isEmpty()) why = "busy";
   if (why.length()) {
-    logAdd('W', "Page : J'ai fini refusé (" + why + ")");
-    sendApiResult(false, why);
-    return;
+    logAdd('W', String(who) + " : J'ai fini refusé (" + why + ")");
+    return why;
   }
-  bool hadBath = bathOn;
+  hadBath = bathOn;
   if (bathOn) bathClear("annulé (J'ai fini)");
-  String stop = finWhat();
-  logAdd('W', "Page : J'ai fini" + (stop.length() ? " · arrêt " + stop : String("")) + " · mise en veille");
+  stop = finWhat();
+  logAdd('W', String(who) + " : J'ai fini" + (stop.length() ? " · arrêt " + stop : String("")) + " · mise en veille");
   memset(finTries, 0, sizeof(finTries));
   finPend = true;
   finAt = millis();
   finKeyAt = 0;
-  String j = "{\"ok\":true,\"stop\":\"" + stop + "\",\"bath\":" + String(hadBath ? 1 : 0) + "}";
-  webserver.send(200, "application/json", j);
+  return "";
+}
+
+void handleApiFinish() {
+  String stop;
+  bool hadBath = false;
+  String why = finishStart("Page", stop, hadBath);
+  if (why.length()) { sendApiResult(false, why); return; }
+  webserver.send(200, "application/json", "{\"ok\":true,\"stop\":\"" + stop + "\",\"bath\":" + String(hadBath ? 1 : 0) + "}");
 }
 
 void finishTick() {
