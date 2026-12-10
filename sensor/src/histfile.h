@@ -30,6 +30,9 @@ uint8_t hfPendN = 0;
 uint32_t hfLastSlot = 0, hfLastFlush = 0, hfFrom = 0;
 uint8_t hfIv = 5;   // minutes between records
 void hfRates();
+float rateHeat = 0, rateCool = 0;     // °C/h, see hfRates
+uint8_t rateHeatN = 0, rateCoolN = 0;
+unsigned long ratesAt = 0;
 
 bool hfWriteHdr(File& f) {
   uint8_t h[HF_HDR] = {0};
@@ -190,9 +193,6 @@ void hfForEach(File& f, F fn) {
 // 4.1.0: heating and cooling rates (°C/h) from the last 7 days of the file, the same rule as the page had:
 // heating = runs with the heater on of at least 40 min that gain more than 0.2 °C; cooling = runs without
 // heating of at least 2 h. Used to plan a bath from Home Assistant and shown to it. 0 = not measured yet.
-float rateHeat = 0, rateCool = 0;
-uint8_t rateHeatN = 0, rateCoolN = 0;
-unsigned long ratesAt = 0;
 
 struct HfRun {
   bool want;
