@@ -29,6 +29,7 @@ HfRec hfPend[HF_PEND_MAX];
 uint8_t hfPendN = 0;
 uint32_t hfLastSlot = 0, hfLastFlush = 0, hfFrom = 0;
 uint8_t hfIv = 5;   // minutes between records
+void hfRates();
 
 bool hfWriteHdr(File& f) {
   uint8_t h[HF_HDR] = {0};
@@ -151,6 +152,7 @@ void hfFlush() {
 
 void hfTick() {
   if (!hfOk) return;
+  if (!ratesAt ? millis() > 90000UL : millis() - ratesAt > 1800000UL) hfRates();   // 1.5 min after start, then every 30 min
   uint32_t now = nowEpoch();
   if (!now || tubTemp <= 0) return;
   uint32_t slot = now / (hfIv * 60UL);
@@ -182,6 +184,60 @@ void hfForEach(File& f, F fn) {
     pos = (pos + run) % HF_CAP;
     yield();
   }
+}
+
+
+// 4.1.0: heating and cooling rates (°C/h) from the last 7 days of the file, the same rule as the page had:
+// heating = runs with the heater on of at least 40 min that gain more than 0.2 °C; cooling = runs without
+// heating of at least 2 h. Used to plan a bath from Home Assistant and shown to it. 0 = not measured yet.
+float rateHeat = 0, rateCool = 0;
+uint8_t rateHeatN = 0, rateCoolN = 0;
+unsigned long ratesAt = 0;
+
+struct HfRun {
+  bool want;
+  uint32_t minS;
+  bool open = false;
+  HfRec a, last;
+  double sumD = 0, sumH = 0;
+  uint8_t n = 0;
+  void close() {
+    if (open && last.t - a.t >= minS) {
+      double d = want ? (last.c - a.c) / 10.0 : (a.c - last.c) / 10.0;
+      if ((want && d > 0.2) || (!want && d >= 0)) { sumD += d; sumH += (last.t - a.t) / 3600.0; n++; }
+    }
+    open = false;
+  }
+  void add(const HfRec& r, uint32_t gap) {
+    bool match = (r.f & 1) == (want ? 1 : 0);
+    if (match && open && r.t - last.t < gap) { last = r; return; }
+    close();
+    if (match) { open = true; a = last = r; }
+  }
+};
+
+void hfRates() {
+  ratesAt = millis();
+  uint32_t now = nowEpoch();
+  if (!hfOk || !now) return;
+  uint32_t since = now > 168UL * 3600 ? now - 168UL * 3600 : 0, gap = max<uint32_t>(hfIv * 60UL * 3, 1800);
+  HfRun h, c;
+  h.want = true; h.minS = 2400;
+  c.want = false; c.minS = 7200;
+  auto feed = [&](const HfRec& r) {
+    if (r.t < since || r.t > now + 60 || r.c == INT16_MIN) return;
+    h.add(r, gap);
+    c.add(r, gap);
+  };
+  File f = LittleFS.open(HF_PATH, "r");
+  if (f) { hfForEach(f, feed); f.close(); }
+  for (uint8_t i = 0; i < hfPendN; i++) feed(hfPend[i]);
+  h.close();
+  c.close();
+  rateHeat = h.sumH > 0 ? h.sumD / h.sumH : 0;
+  rateCool = c.sumH > 0 ? c.sumD / c.sumH : 0;
+  rateHeatN = h.n;
+  rateCoolN = c.n;
 }
 
 // GET /api/hist?h=48&max=600 -> records of the last h hours, at most max points (averaged by groups)

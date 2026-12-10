@@ -69,27 +69,53 @@ String bathJson() {
 }
 void handleApiBathGet() { webserver.send(200, "application/json", bathJson()); }
 
-// POST /api/bath?start=&at=&back=&goal=   (epochs, °C) — replaces the planned bath
-void handleApiBathPost() {
+// Plan a bath (page and Home Assistant). start 0: computed here from the water temperature and the rates
+// measured in the history file (histfile.h hfRates), same rule as the page: the water keeps cooling until
+// the start, heating at the measured rate, 30 min of margin, rounded down to the quarter of an hour.
+uint32_t bathStartFor(uint32_t at, float goal) {
   uint32_t now = nowEpoch();
-  uint32_t a = strtoul(webserver.arg("start").c_str(), nullptr, 10), b = strtoul(webserver.arg("at").c_str(), nullptr, 10),
-           c = strtoul(webserver.arg("back").c_str(), nullptr, 10);
-  float g = round(webserver.arg("goal").toFloat() * 2) / 2.0;
-  if (!now) { sendApiResult(false, "time unknown"); return; }
-  if (!(a && a < b && b < c && b > now && c - b <= 72UL * 3600UL && g >= 26 && g <= 40)) { sendApiResult(false, "bad values"); return; }
+  float heat = rateHeat > 0 ? rateHeat : 60.0 / 45.0, cool = rateCool > 0 ? rateCool : 0;
+  double T0 = tubTempLast > 0 ? tubTempLast : goal;
+  double start = at;
+  for (int i = 0; i < 8; i++) {
+    double Ts = T0 - cool * max(0.0, start - (double)now) / 3600.0;
+    start = at - max(0.0, goal - Ts) / heat * 3600.0 - 1800.0;
+  }
+  uint32_t s = start <= now ? now : ((uint32_t)start / 900) * 900;
+  return s < now ? now : s;
+}
+
+// "" when planned, else the reason (time unknown, bad values)
+String bathPlan(uint32_t a, uint32_t b, uint32_t c, float g, const char* who) {
+  uint32_t now = nowEpoch();
+  g = round(g * 2) / 2.0;
+  if (!now) return "time unknown";
+  if (b && !c) c = b + 48UL * 3600UL;
+  if (b && !a) a = bathStartFor(b, g);
+  if (!(a && a < b && b < c && b > now && c - b <= 72UL * 3600UL && g >= 26 && g <= 40)) return "bad values";
   bath = {a < now ? now : a, b, c, g, 0};
   bathOn = true;
   bathSave();
-  logAdd('W', "Bain programmé : prêt à " + String(g, 1) + " °C, mise en route " + String(bath.start) + ", fin " + String(c));
-  sendApiResult(true, "ok");
+  logAdd('W', String(who) + " : bain programmé, prêt à " + String(g, 1) + " °C, mise en route " + String(bath.start) + ", fin " + String(c));
+  return "";
+}
+
+// POST /api/bath?start=&at=&back=&goal=   (epochs, °C) — replaces the planned bath
+void handleApiBathPost() {
+  String r = bathPlan(strtoul(webserver.arg("start").c_str(), nullptr, 10), strtoul(webserver.arg("at").c_str(), nullptr, 10),
+                      strtoul(webserver.arg("back").c_str(), nullptr, 10), webserver.arg("goal").toFloat(), "Page");
+  sendApiResult(r.length() == 0, r.length() ? r : "ok");
+}
+
+// Cancel: before the start only removes it; after the start, back to Sleep at once. Returns none, cancelled, sleep.
+String bathCancel(const char* who) {
+  if (!bathOn) return "none";
+  if (bath.phase == 0) { bathClear(String("annulé (") + who + ")"); return "cancelled"; }
+  bath.back = nowEpoch();      // bathTick ends it (set point then Sleep) within 5 s
+  bathSave();
+  logAdd('W', String("Bain programmé : annulé pendant la chauffe (") + who + "), remise en veille");
+  return "sleep";
 }
 
 // POST /api/bath/cancel — after the start, back to Sleep at once
-void handleApiBathCancel() {
-  if (!bathOn) { sendApiResult(true, "none"); return; }
-  if (bath.phase == 0) { bathClear("annulé depuis la page"); sendApiResult(true, "cancelled"); return; }
-  bath.back = nowEpoch();      // bathTick ends it (set point then Sleep) within 5 s
-  bathSave();
-  logAdd('W', "Bain programmé : annulé pendant la chauffe, remise en veille");
-  sendApiResult(true, "sleep");
-}
+void handleApiBathCancel() { sendApiResult(true, bathCancel("page")); }

@@ -2,6 +2,18 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.1.0
+- **Home Assistant : tout ce que montre la page est maintenant publié par MQTT**, en vue d'un tableau de bord HA qui la remplace. Les entités ont des noms français et des identifiants stables (`sensor.spa_temperature`, `select.spa_mode`…) :
+  - mesures : température de l'eau, consigne, temps de chauffe, puissance estimée. Elles sont déclarées comme mesures, pour que HA garde un historique long. S'y ajoutent l'heure de la dernière mesure et « Température affichée » (éteint quand le spa affiche ----) ;
+  - état en français, message du spa (codes d'erreur), chauffe, filtration, ozonateur, commande en cours ;
+  - commandes : mode, pompes, blower, éclairage, thermostat, consigne hors-gel, « J'ai fini », « Inverser l'affichage du spa », « Annuler le bain » ;
+  - bain programmé : état (aucun, prévu, en chauffe, prêt), heures, objectif. Les attributs donnent aussi les vitesses de chauffe et de refroidissement mesurées et le sujet MQTT des commandes ;
+  - cycles de filtration, horloge du spa, état du module (version, Wi-Fi, mémoire, mise à jour), résultat de la dernière commande.
+- **Commandes JSON** sur `aha/<id>/spa_cmd` pour la carte HA : programmer un bain (`{"cmd":"bath","at":…,"goal":38}`, la mise en route est calculée par le module), l'annuler, J'ai fini, inverser l'affichage, installer une mise à jour (`{"cmd":"ota","url":…,"sha":…,"ver":…}`, avec les mêmes contrôles que la page).
+- Le module calcule lui-même les vitesses de chauffe et de refroidissement à partir de son historique (7 jours, mêmes règles que la page).
+- HA affiche le spa « indisponible » quand le module est éteint ou déconnecté.
+- Les capteurs de débogage (trames brutes, file, temps de commande) et les boutons bruts Up, Down, Mode et Time ne sont plus publiés.
+
 ## 4.0.17
 - **Contrôle réseau espacé** : toutes les 15 minutes au lieu de chaque minute, avec un seul ping. Le premier contrôle a lieu 1 min après le démarrage.
 - Après 2 échecs de suite, soit environ 30 min, le module redémarre et note la raison dans le journal. Il n'y a plus d'étape de reconnexion du Wi-Fi.
