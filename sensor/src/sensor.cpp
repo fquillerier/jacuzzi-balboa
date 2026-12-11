@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.1.0"
+#define FW_VERSION "4.1.1"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -1016,6 +1016,7 @@ void setupHomeAssistant() {
     device.setSoftwareVersion(FW_VERSION);
     device.setManufacturer("Balboa");
     device.setModel("GL8000 · ML700");
+    device.enableExtendedUniqueIds();    // unique ids "<module id>_<entity>": the spa card finds its entities by them
     device.enableSharedAvailability();   // entities "unavailable" in HA when the module is off
     device.enableLastWill();
 

@@ -67,14 +67,17 @@ jobs:
           set -e
           VER=$(grep -oP '#define FW_VERSION "\K[^"]+' sensor/src/sensor.cpp)
           SHA=$(sha256sum out/jacuzzi-update.bin | cut -d' ' -f1)
+          # version.json: read by Home Assistant through releases/latest/download/version.json
+          # (a plain file download, not the GitHub API and its limit of 60 requests per hour per address)
+          printf '{"version":"%s","sha256":"%s","url":"https://github.com/fquillerier/jacuzzi-balboa/releases/download/v%s/jacuzzi-update.bin"}\n' "$VER" "$SHA" "$VER" > out/version.json
           # notes: this version's section of CHANGELOG.md, else the commit message
           awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d' > notes.md || true
           if [ ! -s notes.md ]; then git log -1 --format=%B | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md; fi
           printf '\nsha256: %s\n' "$SHA" >> notes.md
           cat notes.md
           if gh release view "v$VER" >/dev/null 2>&1; then
-            gh release upload "v$VER" out/*.bin --clobber
+            gh release upload "v$VER" out/*.bin out/version.json --clobber
             gh release edit "v$VER" --notes-file notes.md
           else
-            gh release create "v$VER" out/*.bin --title "v$VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
+            gh release create "v$VER" out/*.bin out/version.json --title "v$VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi

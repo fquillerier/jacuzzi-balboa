@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.1.1
+- Home Assistant : les identifiants uniques des entités sont maintenant précédés de l'identifiant du module (`<module>_temp`…). C'est avec eux que la carte `spa-carte` retrouve ses entités, même renommées. Elle reste juste si HA ne reprend plus les identifiants `spa_…`, car il abandonne le champ `object_id`.
+- Chaque version publiée contient un fichier `version.json` (version, adresse et empreinte SHA-256 du firmware). Home Assistant le lit pour proposer la mise à jour, sans passer par l'API GitHub et sa limite de requêtes.
+
 ## 4.1.0
 - **Home Assistant : tout ce que montre la page est maintenant publié par MQTT**, en vue d'un tableau de bord HA qui la remplace. Les entités ont des noms français et des identifiants stables (`sensor.spa_temperature`, `select.spa_mode`…) :
   - mesures : température de l'eau, consigne, temps de chauffe, puissance estimée. Elles sont déclarées comme mesures, pour que HA garde un historique long. S'y ajoutent l'heure de la dernière mesure et « Température affichée » (éteint quand le spa affiche ----) ;
