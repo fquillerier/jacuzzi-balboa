@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 4.2.0
+- **Deux firmwares publiés à chaque version, à partir du même code :**
+  - `jacuzzi-update.bin` : version complète, avec l'application du module (inchangée) ;
+  - `jacuzzi-light-update.bin` : **version de secours**, pour piloter le spa depuis Home Assistant. Sa page ne contient que l'état du spa (lecture seule), le réseau Wi-Fi, les réglages MQTT, la mise à jour et le journal. Elle fait 5 Ko compressés au lieu de 63. La Semaine type n'y est pas : une automatisation Home Assistant la remplace.
+- On passe d'une version à l'autre depuis la page Mise à jour de la version de secours, ou depuis Home Assistant. Pour un premier passage depuis la version complète, installez `jacuzzi-light-update.bin` avec la mise à jour manuelle (port 8080). Les deux versions utilisent la même mémoire et les mêmes réglages.
+- `version.json` décrit les deux fichiers. Home Assistant installe celui qui correspond à la version présente sur le module (attribut `variant` de l'entité Module).
+
 ## 4.1.1
 - Home Assistant : les identifiants uniques des entités sont maintenant précédés de l'identifiant du module (`<module>_temp`…). C'est avec eux que la carte `spa-carte` retrouve ses entités, même renommées. Elle reste juste si HA ne reprend plus les identifiants `spa_…`, car il abandonne le champ `object_id`.
 - Chaque version publiée contient un fichier `version.json` (version, adresse et empreinte SHA-256 du firmware). Home Assistant le lit pour proposer la mise à jour, sans passer par l'API GitHub et sa limite de requêtes.

@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "4.1.1"
+#define FW_VERSION "4.2.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -247,7 +247,15 @@ void logAdd(char type, const String& msg);
 
 #include "telnet.h"
 #include "weblog.h"
+// 4.2.0: two firmwares from the same code. LIGHT_UI (env esp32dev-light) serves the backup page (network, MQTT,
+// update, journal, read-only state) instead of the full app: the spa is then used from Home Assistant.
+#ifdef LIGHT_UI
+#include "webui_light.h"
+#define FW_VARIANT "light"
+#else
 #include "webui.h"
+#define FW_VARIANT "full"
+#endif
 extern bool finPend, finSeq;          // finish.h
 #include "webstatus.h"
 #include "ota_online.h"
@@ -898,7 +906,7 @@ void haTexts(HaSnap& s) {
     // module
     strlcpy(s.module, FW_VERSION, sizeof(s.module));
     snprintf(s.moduleAttr, sizeof(s.moduleAttr),
-             "{\"variant\":\"full\",\"ip\":\"%s\",\"rssi\":%d,\"uptime_h\":%.1f,\"heap_kb\":%u,\"heap_min_kb\":%u,\"boots\":%lu,"
+             "{\"variant\":\"" FW_VARIANT "\",\"ip\":\"%s\",\"rssi\":%d,\"uptime_h\":%.1f,\"heap_kb\":%u,\"heap_min_kb\":%u,\"boots\":%lu,"
              "\"boot_reason\":\"%s\",\"panel\":%s,\"pulses\":%lu,\"ota\":\"%s\",\"ota_pct\":%d}",
              WiFi.localIP().toString().c_str(), (int)WiFi.RSSI(), millis() / 3600000.0, (unsigned)(ESP.getFreeHeap() / 1024),
              (unsigned)(ESP.getMinFreeHeap() / 1024), (unsigned long)bootCount, jsonEscape(bootReason).c_str(),
@@ -1480,7 +1488,9 @@ void loop() {
     haCmdTick();
     haSnapshot();
     historyTick();
-    schedTick();
+#ifndef LIGHT_UI
+    schedTick();   // Semaine type: not in the light firmware (an automation in Home Assistant replaces it)
+#endif
     bathTick();
     finishTick();
     clockTick();

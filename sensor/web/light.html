@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spa · secours</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--text:#10201f;--muted:#52625f;--line:#e1e8e6;--accent:#0f6b5f;--accent-bg:#dff0ec;--on-acc:#fff;--warm:#c2561f;--warm-bg:#fdeee6;--hi:#c2362c;--ok:#1f8a4c}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1615;--card:#18221f;--text:#e8efed;--muted:#9aaca7;--line:#283531;--accent:#4fc3ad;--accent-bg:#173a34;--on-acc:#062019;--warm:#ff9a6b;--warm-bg:#3a1f12;--hi:#ff7a6b;--ok:#4cc982;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4}
+main{max-width:520px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:24px;font-weight:800}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.co{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.co i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.co.ok i{background:var(--ok)}
+.card{background:var(--card);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.etat{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.etat b{font-size:34px;font-weight:800;letter-spacing:-1px}
+.small{font-size:13px;color:var(--muted)}
+.note{font-size:14px;background:var(--accent-bg);color:var(--accent);border-radius:14px;padding:10px 12px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:15px}.row span:first-child{color:var(--muted)}
+.btn{min-height:48px;border-radius:16px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-weight:700;padding:0 14px;cursor:pointer}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on-acc)}
+.btn:disabled{opacity:.5}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns .btn{flex:1}.btns.col{flex-direction:column}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:46px;width:100%}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.net{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:none;color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer}
+.log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;max-height:340px;overflow:auto;background:var(--bg);border-radius:12px;padding:8px;white-space:pre-wrap;word-break:break-word}
+.log .E{color:var(--hi)}.log .W{color:var(--warm)}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:488px;margin:0 auto;background:var(--text);color:var(--bg);border-radius:14px;padding:12px 14px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="tete"><h1>Spa · secours</h1><span class="co" id="co"><i></i><span id="coTx">…</span></span></div>
+  <div class="note">Version de secours du module : le spa se pilote depuis Home Assistant ou le clavier du spa. Cette page sert à la maintenance.</div>
+
+  <section class="card">
+    <span class="label">État du spa</span>
+    <div class="etat"><b id="eT">--</b><span id="eS" class="small"></span></div>
+    <div class="small" id="eL"></div>
+  </section>
+
+  <section class="card">
+    <span class="label">Réseau</span>
+    <div class="row"><span>Wi-Fi</span><span id="wCur">…</span></div>
+    <div class="row"><span>Adresse</span><span id="wIp">…</span></div>
+    <div class="btns"><button class="btn" id="wScan">Rechercher les réseaux</button></div>
+    <div id="wList"></div>
+  </section>
+
+  <section class="card">
+    <span class="label">Home Assistant (MQTT)</span>
+    <div class="grid">
+      <label>Serveur<input id="mqHost" autocomplete="off" placeholder="192.168.1.10"></label>
+      <label>Port<input id="mqPort" inputmode="numeric" placeholder="1883"></label>
+      <label>Utilisateur<input id="mqUser" autocomplete="off"></label>
+      <label>Mot de passe<input id="mqPass" type="password" autocomplete="off"></label>
+    </div>
+    <div class="small" id="mqSt"></div>
+    <div class="btns"><button class="btn go" id="mqSave">Enregistrer et redémarrer</button></div>
+  </section>
+
+  <section class="card">
+    <span class="label">Mise à jour</span>
+    <div class="row"><span>Version installée</span><span id="uFw">…</span></div>
+    <div class="small" id="uSt"></div>
+    <div class="btns col"><button class="btn go hide" id="uLight"></button><button class="btn hide" id="uFull"></button></div>
+    <div class="small">La version complète remet l'application du module (accueil, historique, réglages).</div>
+  </section>
+
+  <section class="card">
+    <div class="tete"><span class="label">Journal</span><button class="btn" id="lDl" style="min-height:36px">Télécharger</button></div>
+    <div class="log" id="log"></div>
+    <div class="btns col"><button class="btn" id="lFr">Trames : …</button><button class="btn" id="restart">Redémarrer le module</button></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+  var $=function(i){ return document.getElementById(i); };
+  function toast(t){ var e=$('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(e._t); e._t=setTimeout(function(){ e.classList.remove('show'); },2600); }
+  function api(p){ return fetch(p,{cache:'no-store'}).then(function(r){ return r.json(); }).catch(function(){ return null; }); }
+  function post(p,body){ return fetch(p,{method:'POST',headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:{},body:body}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
+  function deg(v){ v=parseFloat(v); return isNaN(v)||v<=0?null:v.toFixed(1).replace('.',','); }
+  function p2(n){ return (n<10?'0':'')+n; }
+  function when(t){ if(!t) return ''; var d=new Date(t*1000); return p2(d.getDate())+'/'+p2(d.getMonth()+1)+' à '+p2(d.getHours())+':'+p2(d.getMinutes()); }
+  var FR={'Standard':'Standard','Economy':'Économie','Sleep':'Veille','Std in Eco':'Standard temporaire','Standby':'Arrêt temporaire (Standby)','Set Temperature':'Réglage de la consigne','Set Mode':'Changement de mode'};
+  var S={};
+
+  // ---- état (lecture seule)
+  function status(){ api('/api/status').then(function(r){
+    var co=$('co');
+    if(!r||!r.data){ co.className='co'; $('coTx').textContent='Hors ligne'; return; }
+    S=r.data; co.className='co ok'; $('coTx').textContent='Connecté';
+    var t=deg(S.temp);
+    $('eT').textContent=t?t+' °C':'----';
+    $('eS').textContent=(FR[S.state]||S.state||'')+(deg(S.target)?' · consigne '+deg(S.target)+' °C':'')+(S.heater?' · chauffe':'')+(S.filt?' · filtration':'');
+    $('eL').textContent=!t&&S.tempLast?'Dernière mesure : '+deg(S.tempLast)+' °C, le '+when(S.tempAt):(S.panel===false?'Signal de sélection non détecté':'');
+    $('lFr').textContent='Trames dans le journal : '+(S.lfr?'oui':'non');
+    updState();
+  }); }
+
+  // ---- réseau
+  var WOPEN='';
+  function wifi(){ api('/api/wifi').then(function(r){
+    if(!r) return;
+    $('wCur').textContent=r.ssid?r.ssid+' · '+r.rssi+' dBm':'non connecté';
+    $('wScan').disabled=!!(r.scanning||r.job); $('wScan').textContent=r.scanning?'Recherche…':'Rechercher les réseaux';
+    var box=$('wList'); box.textContent='';
+    var seen={};
+    (r.nets||[]).sort(function(a,b){ return b.rssi-a.rssi; }).forEach(function(n){
+      if(!n.ssid||seen[n.ssid]) return; seen[n.ssid]=1;
+      var b=document.createElement('button'); b.className='net';
+      var a=document.createElement('span'); a.textContent=n.ssid+(n.ssid===r.ssid?' (connecté)':''); var d=document.createElement('span'); d.className='small'; d.textContent=n.rssi+' dBm';
+      b.appendChild(a); b.appendChild(d); box.appendChild(b);
+      if(n.ssid===r.ssid) return;
+      b.onclick=function(){ WOPEN=WOPEN===n.ssid?'':n.ssid; wifi(); };
+      if(WOPEN===n.ssid){
+        var pw=document.createElement('input'); pw.type='password'; pw.placeholder=n.open?'(réseau ouvert)':'Mot de passe du Wi-Fi';
+        var go=document.createElement('button'); go.className='btn go'; go.textContent='Se connecter à '+n.ssid;
+        go.onclick=function(){ if(!confirm('Connecter le module à « '+n.ssid+' » ? La page sera coupée.')) return;
+          post('/api/wifi/connect?ssid='+encodeURIComponent(n.ssid)+'&pass='+encodeURIComponent(pw.value)).then(function(x){ toast(x.ok?'Connexion en cours…':'Impossible pour le moment'); WOPEN=''; }); };
+        box.appendChild(pw); box.appendChild(go);
+      }
+    });
+  }); }
+  $('wScan').onclick=function(){ post('/api/wifi/scan').then(function(r){ if(!r.ok) toast('Recherche impossible pour le moment'); setTimeout(wifi,2500); }); };
+
+  // ---- MQTT
+  var MQ={};
+  function mq(){ api('/api/mqtt').then(function(r){ if(!r) return; MQ=r;
+    $('mqHost').value=r.host||''; $('mqPort').value=r.port||'1883'; $('mqUser').value=r.user||'';
+    $('mqPass').value=''; $('mqPass').placeholder=r.passSet?'inchangé':'';
+    $('mqSt').textContent=r.host?(S.mqttOk?'Connecté au serveur MQTT':'Pas connecté au serveur MQTT'):'MQTT désactivé (serveur vide)'; }); }
+  $('mqSave').onclick=function(){
+    var host=$('mqHost').value.trim(), port=$('mqPort').value.trim()||'1883', pass=$('mqPass').value;
+    if(host && /\s|:\/\//.test(host)){ toast('Serveur : le nom ou l\'adresse seuls, sans http://'); return; }
+    if(!confirm(host?'Enregistrer et redémarrer le module ?':'Désactiver MQTT et redémarrer le module ?')) return;
+    var keep=(pass===''&&MQ.passSet&&host)?'1':'0';
+    post('/api/mqtt','host='+encodeURIComponent(host)+'&port='+encodeURIComponent(port)+'&user='+encodeURIComponent($('mqUser').value.trim())+'&pass='+encodeURIComponent(pass)+'&keep='+keep)
+      .then(function(r){ toast(r.ok?'Enregistré. Redémarrage…':'Refusé : '+(r.msg||'erreur')); });
+  };
+
+  // ---- mise à jour (GitHub lu par le téléphone, comme la page complète)
+  var REL=null, FW='';
+  function cmpVer(a,b){ a=String(a).split('.'); b=String(b).split('.'); for(var i=0;i<4;i++){ var x=parseInt(a[i]||0,10), y=parseInt(b[i]||0,10); if(x!==y) return x<y?-1:1; } return 0; }
+  function asset(d,name){ var a=(d.assets||[]).filter(function(x){ return x.name===name; })[0]; if(!a) return null;
+    var m=String(d.body||'').match(/sha256:\s*([0-9a-f]{64})/i);
+    var sha=a.digest&&a.digest.indexOf('sha256:')===0?a.digest.slice(7):(name==='jacuzzi-update.bin'&&m?m[1]:'');
+    return sha?{url:a.browser_download_url, sha:sha.toLowerCase()}:null; }
+  function check(){
+    $('uSt').textContent='Recherche d\'une mise à jour…';
+    fetch('https://api.github.com/repos/fquillerier/jacuzzi-balboa/releases/latest').then(function(r){ return r.json(); }).then(function(d){
+      var ver=String(d.tag_name||'').replace(/^v/,'');
+      REL={ver:ver, light:asset(d,'jacuzzi-light-update.bin'), full:asset(d,'jacuzzi-update.bin')};
+      updState();
+    }).catch(function(){ $('uSt').textContent='GitHub injoignable depuis ce téléphone (Internet ?)'; });
+  }
+  function updState(){
+    if(S.ota==='download'){ $('uSt').textContent='Installation en cours : '+Math.max(0,S.otaPct||0)+' %'; $('uLight').classList.add('hide'); $('uFull').classList.add('hide'); return; }
+    if(String(S.ota||'').indexOf('error')===0) $('uSt').textContent='Échec : '+S.ota.slice(7);
+    if(!REL||!FW) return;
+    var newer=cmpVer(REL.ver,FW)>0;
+    if(!S.ota||S.ota==='done') $('uSt').textContent=newer?'Version '+REL.ver+' disponible.':'Le module est à jour (dernière version : '+REL.ver+').';
+    var l=$('uLight'), f=$('uFull');
+    l.classList.toggle('hide',!(REL.light&&newer)); l.textContent='Installer la '+REL.ver+' (secours)';
+    f.classList.toggle('hide',!REL.full); f.textContent='Installer la version complète '+REL.ver;
+  }
+  function install(a,label){
+    if(!a||!confirm('Installer '+label+' ? Le module redémarre (environ 1 minute).')) return;
+    post('/api/ota?url='+encodeURIComponent(a.url)+'&sha='+a.sha+'&ver='+REL.ver+'&force=1').then(function(r){ toast(r.ok?'Téléchargement…':'Refusé : '+(r.msg||'erreur')); status(); });
+  }
+  $('uLight').onclick=function(){ install(REL&&REL.light,'la version de secours '+(REL&&REL.ver)); };
+  $('uFull').onclick=function(){ install(REL&&REL.full,'la version complète '+(REL&&REL.ver)); };
+
+  // ---- journal
+  var LINES=[];
+  function log(){ api('/api/log').then(function(r){ if(!r||!r.lines) return; LINES=r.lines;
+    var box=$('log'), atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-20; box.textContent='';
+    r.lines.slice(-150).forEach(function(l){ var d=document.createElement('div'); d.className=l[4];
+      d.textContent=(l[2]?when(l[2]).replace(' à ',' '):'+'+Math.round(l[1]/1000)+'s')+' '+l[4]+' '+l[5]; box.appendChild(d); });
+    if(atEnd) box.scrollTop=box.scrollHeight; }); }
+  $('lDl').onclick=function(){
+    var txt=LINES.map(function(l){ return (l[2]?new Date(l[2]*1000).toLocaleString('fr-FR'):'+'+l[1]+'ms')+' '+l[4]+' '+l[5]; }).join('\n');
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['Journal spa · '+new Date().toLocaleString('fr-FR')+' · '+FW+'\n\n'+txt],{type:'text/plain'})); a.download='journal-spa.txt'; a.click(); };
+  $('lFr').onclick=function(){ post('/api/log/frames?on='+(S.lfr?0:1)).then(function(){ status(); log(); }); };
+  $('restart').onclick=function(){ if(confirm('Redémarrer le module ?')) post('/api/restart').then(function(){ toast('Redémarrage…'); }); };
+
+  api('/api/info').then(function(r){ if(!r) return; FW=r.fw||''; $('uFw').textContent=FW+' (secours)'; $('wIp').textContent=r.ip||''; updState(); });
+  status(); wifi(); mq(); log(); check();
+  setInterval(status,5000); setInterval(log,10000); setInterval(wifi,15000);
+})();
+</script>
+</body>
+</html>

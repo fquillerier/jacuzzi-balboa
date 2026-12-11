@@ -134,6 +134,7 @@ String infoJson() {
   JsonBuf j(b, sizeof(b));
   j.raw("{");
   j.str("fw", FW_VERSION);
+  j.str("variant", FW_VARIANT);
   j.str("ip", WiFi.localIP().toString().c_str());
   j.str("mac", WiFi.macAddress().c_str());
   j.str("host", NET_NAME);

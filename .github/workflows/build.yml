@@ -34,7 +34,7 @@ jobs:
         run: cd sensor && pio test -e native
 
       - name: Build
-        run: cd sensor && pio run -e esp32dev
+        run: cd sensor && pio run -e esp32dev && pio run -e esp32dev-light
 
       - name: Collect binaries
         run: |
@@ -43,6 +43,15 @@ jobs:
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -n 1)
           mkdir -p out
           cp $B/firmware.bin out/jacuzzi-update.bin
+          # 4.2.0: light firmware (backup page only, the spa is used from Home Assistant)
+          L=sensor/.pio/build/esp32dev-light
+          cp $L/firmware.bin out/jacuzzi-light-update.bin
+          esptool.py --chip esp32 merge_bin -o out/jacuzzi-light-full-install.bin \
+            --flash_mode dio --flash_size 4MB \
+            0x1000 $L/bootloader.bin \
+            0x8000 $L/partitions.bin \
+            0xe000 "$BOOT_APP0" \
+            0x10000 $L/firmware.bin
           # Single image for a first install with a web flasher, written at address 0x0
           esptool.py --chip esp32 merge_bin -o out/jacuzzi-full-install.bin \
             --flash_mode dio --flash_size 4MB \
@@ -69,7 +78,9 @@ jobs:
           SHA=$(sha256sum out/jacuzzi-update.bin | cut -d' ' -f1)
           # version.json: read by Home Assistant through releases/latest/download/version.json
           # (a plain file download, not the GitHub API and its limit of 60 requests per hour per address)
-          printf '{"version":"%s","sha256":"%s","url":"https://github.com/fquillerier/jacuzzi-balboa/releases/download/v%s/jacuzzi-update.bin"}\n' "$VER" "$SHA" "$VER" > out/version.json
+          SHAL=$(sha256sum out/jacuzzi-light-update.bin | cut -d' ' -f1)
+          D="https://github.com/fquillerier/jacuzzi-balboa/releases/download/v$VER"
+          printf '{"version":"%s","sha256":"%s","url":"%s/jacuzzi-update.bin","sha256_light":"%s","url_light":"%s/jacuzzi-light-update.bin"}\n' "$VER" "$SHA" "$D" "$SHAL" "$D" > out/version.json
           # notes: this version's section of CHANGELOG.md, else the commit message
           awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d' > notes.md || true
           if [ ! -s notes.md ]; then git log -1 --format=%B | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md; fi

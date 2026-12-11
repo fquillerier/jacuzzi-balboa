@@ -13,42 +13,43 @@ try:
 except NameError:
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SRC = os.path.join(ROOT, "web", "index.html")
-DST = os.path.join(ROOT, "src", "webui.h")
-
-with open(SRC, "r", encoding="utf-8") as f:
-    html = f.read()
-
 def c_array(name, data):
     rows = [", ".join("0x%02x" % b for b in data[i:i + 20]) for i in range(0, len(data), 20)]
     return "const uint8_t %s[] PROGMEM = {\n  %s\n};\n" % (name, ",\n  ".join(rows))
 
 
-# The page is stored gzip-compressed (served with Content-Encoding: gzip): about 3 times smaller, so the
-# ESP32 spends about 3 times less time sending it. mtime=0 keeps the output identical from one build to the next.
-raw = html.encode("utf-8")
-gz = gzip.compress(raw, compresslevel=9, mtime=0)
-etag = '"' + hashlib.sha1(raw).hexdigest()[:16] + '"'
+def generate(src_name, dst_name):
+    """One header per page: webui.h (full app) and webui_light.h (4.2: backup page of the light firmware).
+    Both define the same symbols; sensor.cpp includes one of them (LIGHT_UI)."""
+    src = os.path.join(ROOT, "web", src_name)
+    dst = os.path.join(ROOT, "src", dst_name)
+    with open(src, "r", encoding="utf-8") as f:
+        html = f.read()
+    # The page is stored gzip-compressed (served with Content-Encoding: gzip): about 3 times smaller, so the
+    # ESP32 spends about 3 times less time sending it. mtime=0 keeps the output identical from one build to the next.
+    raw = html.encode("utf-8")
+    gz = gzip.compress(raw, compresslevel=9, mtime=0)
+    etag = hashlib.sha1(raw).hexdigest()[:16]
+    out = (
+        "// GENERATED from web/%s and web/icon-*.png by web/gen_webui.py - do not edit\n"
+        "// %s: %d bytes, stored gzip-compressed: %d bytes\n"
+        "#pragma once\n"
+        "#include <pgmspace.h>\n"
+        '#define INDEX_ETAG "\\"%s\\""\n' % (src_name, src_name, len(raw), len(gz), etag)
+    )
+    out += c_array("INDEX_HTML_GZ", gz)
+    for size in (180, 192, 512):
+        with open(os.path.join(ROOT, "web", "icon-%d.png" % size), "rb") as f:
+            out += c_array("ICON_%d_PNG" % size, f.read())
+    old = None
+    if os.path.exists(dst):
+        with open(dst, "r", encoding="utf-8") as f:
+            old = f.read()
+    if old != out:
+        with open(dst, "w", encoding="utf-8") as f:
+            f.write(out)
+        print("%s regenerated" % dst_name)
 
-out = (
-    "// GENERATED from web/index.html and web/icon-*.png by web/gen_webui.py - do not edit\n"
-    "// index.html: %d bytes, stored gzip-compressed: %d bytes\n"
-    "#pragma once\n"
-    "#include <pgmspace.h>\n"
-    '#define INDEX_ETAG "\\"%s\\""\n' % (len(raw), len(gz), etag.strip('"'))
-)
-out += c_array("INDEX_HTML_GZ", gz)
 
-for size in (180, 192, 512):
-    with open(os.path.join(ROOT, "web", "icon-%d.png" % size), "rb") as f:
-        data = f.read()
-    out += c_array("ICON_%d_PNG" % size, data)
-
-old = None
-if os.path.exists(DST):
-    with open(DST, "r", encoding="utf-8") as f:
-        old = f.read()
-if old != out:
-    with open(DST, "w", encoding="utf-8") as f:
-        f.write(out)
-    print("webui.h regenerated")
+generate("index.html", "webui.h")
+generate("light.html", "webui_light.h")
