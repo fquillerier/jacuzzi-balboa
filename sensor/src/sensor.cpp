@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.0.0"
+#define FW_VERSION "5.1.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -300,7 +300,6 @@ int queueClear() {
     return n;
 }
 
-void hist24Save();
 void hfFlush();
 // Redémarrage propre par le socle : l'historique est écrit d'abord (avantRedemarrage, dans setup).
 void restartWith(const String& why) { socle::noyau().redemarrer(why.c_str()); }
@@ -575,7 +574,6 @@ void setup() {
     bootCount = socle::noyau().numeroDemarrage();
     bootReason = socle::noyau().raisonDemarrage();
     socle::noyau().avantRedemarrage([] {
-        hist24Save();   // la courbe de 24 h
         hfFlush();      // et le fichier des relevés
     });
 
@@ -583,10 +581,7 @@ void setup() {
     bathLoad();   // bath planned with "Prêt pour…"
     logFrames = prefs.getBool("logfr", false);
     clockLoad();  // spa clock setting
-    hist7Load();  // 7-day temperature history
-    hist24Load(); // 24 h temperature history
     hfBegin();    // temperature log file (circular)
-    tempSeedFromHistory();
     veilleLoad(); // set-point rule for the sleep mode
     migration5();
 
@@ -729,7 +724,6 @@ void loop() {
         lastUptime = millis() / 1000;
     }
 
-    historyTick();
     bathTick();
     finishTick();
     clockTick();

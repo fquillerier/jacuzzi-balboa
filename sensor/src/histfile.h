@@ -1,20 +1,20 @@
-// Temperature log: a circular file of fixed size in the flash file system (LittleFS on the "spiffs" partition).
+// Temperature log: since 5.1.0 the common history of the socle (socle::Historique, file /historique.bin),
+// the only history of the module: the 24 h and 7-day curves are computed from it (the two NVS copies are gone).
 //
 // One record every 1 to 30 minutes (set from the page): time, water temperature, heating, mode, set point.
 // 4096 records of 8 bytes (32 KB): 68 h at 1 min, 14 days at 5 min, 85 days at 30 min. When the file is
-// full, the newest record replaces the oldest one. Each record carries its own time, so changing the
-// interval keeps the older records.
+// full, the newest record replaces the oldest one. The socle writes the waiting records every 30 min and
+// before a planned restart, and keeps them waiting (64 at most) when the flash refuses a write.
 //
-// Flash wear: records wait in memory and are written by groups, every 30 min and before a planned restart
-// (update, restart button): about 48 small writes a day. A power cut loses at most the last 30 minutes.
+// First start in 5.1.0: the records of the former file (/hist.bin, 4.x) are copied, then it is removed.
 #include <LittleFS.h>
+#include <Socle.h>
 
-#define HF_PATH "/hist.bin"
-#define HF_MAGIC 0x31545348UL   // "HST1"
+#define HF_PATH "/historique.bin"
+#define HF_OLD_PATH "/hist.bin"
+#define HF_OLD_MAGIC 0x31545348UL   // "HST1"
 #define HF_CAP 4096
-#define HF_HDR 16
-#define HF_FLUSH_S 1800UL
-#define HF_PEND_MAX 64
+#define HF_VERSION 1
 
 struct HfRec {
   uint32_t t;    // epoch
@@ -23,134 +23,89 @@ struct HfRec {
   uint8_t sp;    // set point x2 (0: unknown)
 };
 
+socle::Historique hfHist;
+socle::StockageFichier hfStock(HF_PATH);
 bool hfOk = false;
-uint16_t hfHead = 0, hfCount = 0;
-HfRec hfPend[HF_PEND_MAX];
-uint8_t hfPendN = 0;
-uint32_t hfLastSlot = 0, hfLastFlush = 0, hfFrom = 0;
+uint32_t hfLastSlot = 0;
 uint8_t hfIv = 5;   // minutes between records
 void hfRates();
 float rateHeat = 0, rateCool = 0;     // °C/h, see hfRates
 uint8_t rateHeatN = 0, rateCoolN = 0;
 unsigned long ratesAt = 0;
 
-bool hfWriteHdr(File& f) {
-  uint8_t h[HF_HDR] = {0};
-  uint32_t m = HF_MAGIC;
-  uint16_t cap = HF_CAP;
-  memcpy(h, &m, 4);
-  memcpy(h + 4, &cap, 2);
-  memcpy(h + 6, &hfHead, 2);
-  memcpy(h + 8, &hfCount, 2);
-  f.seek(0);
-  return f.write(h, HF_HDR) == HF_HDR;
-}
-
-bool hfCreate() {
-  File f = LittleFS.open(HF_PATH, "w");
-  if (!f) return false;
-  hfHead = hfCount = 0;
-  hfWriteHdr(f);
-  uint8_t z[256] = {0};
-  for (size_t done = 0; done < (size_t)HF_CAP * sizeof(HfRec); done += sizeof(z)) f.write(z, sizeof(z));
-  f.close();
-  return true;
+// Records oldest first, from 'since' (records waiting in memory included)
+template <typename F>
+void hfForEach(uint32_t since, F fn) {
+  if (!hfOk) return;
+  hfHist.parcourir(since, [&](const uint8_t* p) {
+    HfRec r;
+    memcpy(&r, p, sizeof(r));
+    fn(r);
+  });
 }
 
 // time of the oldest record (for the page)
-void hfReadFrom() {
-  hfFrom = 0;
-  if (!hfCount) return;
-  File f = LittleFS.open(HF_PATH, "r");
+uint32_t hfFrom() {
+  uint32_t from = 0;
+  hfForEach(0, [&](const HfRec& r) { if (!from) from = r.t; });
+  return from;
+}
+
+// 4.x file: 16-byte header (magic, capacity, head, count), then the records. Copied oldest first.
+void hfImportOld() {
+  File f = LittleFS.open(HF_OLD_PATH, "r");
   if (!f) return;
-  uint16_t i = (hfHead + HF_CAP - hfCount) % HF_CAP;
-  HfRec r;
-  f.seek(HF_HDR + (size_t)i * sizeof(HfRec));
-  if (f.read((uint8_t*)&r, sizeof(r)) == sizeof(r)) hfFrom = r.t;
+  uint8_t h[16];
+  uint32_t m = 0;
+  uint16_t cap = 0, head = 0, n = 0, copied = 0;
+  if (f.read(h, 16) == 16) {
+    memcpy(&m, h, 4);
+    memcpy(&cap, h + 4, 2);
+    memcpy(&head, h + 6, 2);
+    memcpy(&n, h + 8, 2);
+  }
+  if (m == HF_OLD_MAGIC && cap && head < cap && n <= cap && f.size() == 16 + (size_t)cap * sizeof(HfRec)) {
+    uint16_t pos = (head + cap - n) % cap;
+    HfRec r;
+    for (uint16_t i = 0; i < n; i++, pos = (pos + 1) % cap) {
+      f.seek(16 + (size_t)pos * sizeof(HfRec));
+      if (f.read((uint8_t*)&r, sizeof(r)) != sizeof(r)) break;
+      hfHist.ajouter(&r);   // written by groups of 64 when the waiting list is full
+      copied++;
+      if ((copied & 255) == 0) yield();
+    }
+  }
   f.close();
+  if (!hfHist.ecrire()) return;   // keep the old file and try again at the next start
+  LittleFS.remove(HF_OLD_PATH);
+  logAdd('S', "Historique 4.x repris : " + String(copied) + " relevés");
 }
 
 void hfBegin() {
   hfIv = constrain(prefs.getUChar("hiv", 5), 1, 30);
-  if (!LittleFS.begin(true, "/littlefs", 4, "spiffs")) {
-    logAdd('E', "Fichier des températures : mémoire flash indisponible");
-    return;
+  hfOk = socle::historiqueFlash(hfHist, hfStock, sizeof(HfRec), HF_CAP, HF_VERSION);
+  if (!hfOk) return;
+  if (LittleFS.exists(HF_OLD_PATH)) hfImportOld();
+  {   // the 24 h and 7-day copies kept in the NVS by 4.x and 5.0.0
+    Preferences p;
+    if (p.begin("hist7", false)) { p.clear(); p.end(); }
+    if (p.begin("hist24", false)) { p.clear(); p.end(); }
   }
-  File f = LittleFS.open(HF_PATH, "r");
-  bool good = false;
-  if (f && f.size() == HF_HDR + (size_t)HF_CAP * sizeof(HfRec)) {
-    uint8_t h[HF_HDR];
-    if (f.read(h, HF_HDR) == HF_HDR) {
-      uint32_t m;
-      uint16_t cap;
-      memcpy(&m, h, 4);
-      memcpy(&cap, h + 4, 2);
-      memcpy(&hfHead, h + 6, 2);
-      memcpy(&hfCount, h + 8, 2);
-      good = m == HF_MAGIC && cap == HF_CAP && hfHead < HF_CAP && hfCount <= HF_CAP;
-    }
-  }
-  if (f) f.close();
-  if (!good) good = hfCreate();
-  hfOk = good;
-  hfReadFrom();
-  if (hfOk && hfCount) {   // last temperature recorded: shown (dated) until the spa shows it again
-    File f2 = LittleFS.open(HF_PATH, "r");
-    HfRec r;
-    if (f2) {
-      f2.seek(HF_HDR + (size_t)((hfHead + HF_CAP - 1) % HF_CAP) * sizeof(HfRec));
-      if (f2.read((uint8_t*)&r, sizeof(r)) == sizeof(r) && r.c != INT16_MIN && r.t > tubTempAt) {
-        tubTempLast = r.c / 10.0;
-        tubTempAt = r.t;
-      }
-      f2.close();
-    }
-  }
-  if (hfOk) logAdd('S', "Fichier des températures : " + String(hfCount) + " relevés, un toutes les " + String(hfIv) + " min");
-}
-
-// Last temperature known before the restart, from the newest of the three stores (24 h curve, 7-day curve,
-// log file): shown dated by the page until the spa shows the temperature again (e.g. "----" in Sleep).
-void tempSeedFromHistory() {
-  if (histCount && histLastEpoch) {            // 24 h curve, one point every 5 min, newest first
-    for (uint16_t back = 0; back < histCount; back++) {
-      uint16_t k = (histHead + HIST_N - 1 - back) % HIST_N;
-      if (histTemp[k] == HIST_GAP) continue;
-      uint32_t at = histLastEpoch - back * (HIST_INTERVAL_MS / 1000);
-      if (at > tubTempAt) { tubTempLast = histTemp[k] / 10.0; tubTempAt = at; }
-      break;
-    }
-  }
-  if (h7Slot) {                                // 7-day curve, one point per half hour
-    for (int i = H7_N - 1; i >= 0; i--) {
-      if (h7Temp[i] == INT16_MIN) continue;
-      uint32_t at = (h7Slot - (H7_N - 1 - i)) * H7_SLOT_S + H7_SLOT_S - 60;
-      if (at > tubTempAt) { tubTempLast = h7Temp[i] / 10.0; tubTempAt = at; }
-      break;
-    }
-  }
-  if (tubTempLast > 0) {
+  // last temperature recorded: shown (dated) until the spa shows it again (e.g. "----" in Sleep)
+  HfRec last = {0, INT16_MIN, 0, 0};
+  hfForEach(0, [&](const HfRec& r) { if (r.c != INT16_MIN) last = r; });
+  if (last.t > tubTempAt) {
+    tubTempLast = last.c / 10.0;
+    tubTempAt = last.t;
     char b[8];
     snprintf(b, sizeof(b), "%.1f", tubTempLast);
     logAdd('S', String("Dernière température connue : ") + b + " °C (affichée jusqu'à la prochaine mesure du spa)");
   }
+  logAdd('S', "Historique : un relevé toutes les " + String(hfIv) + " min");
 }
 
 void hfFlush() {
-  if (!hfOk || !hfPendN) return;
-  File f = LittleFS.open(HF_PATH, "r+");
-  if (!f) return;
-  for (uint8_t i = 0; i < hfPendN; i++) {
-    f.seek(HF_HDR + (size_t)hfHead * sizeof(HfRec));
-    f.write((const uint8_t*)&hfPend[i], sizeof(HfRec));
-    hfHead = (hfHead + 1) % HF_CAP;
-    if (hfCount < HF_CAP) hfCount++;
-  }
-  hfWriteHdr(f);
-  f.close();
-  hfPendN = 0;
-  hfLastFlush = nowEpoch();
-  hfReadFrom();
+  if (hfOk) hfHist.ecrire();
 }
 
 void hfTick() {
@@ -159,36 +114,59 @@ void hfTick() {
   uint32_t now = nowEpoch();
   if (!now || tubTemp <= 0) return;
   uint32_t slot = now / (hfIv * 60UL);
-  if (slot != hfLastSlot) {
-    hfLastSlot = slot;
-    if (hfPendN >= HF_PEND_MAX) hfFlush();
-    HfRec& r = hfPend[hfPendN++];
-    r.t = now;
-    r.c = (int16_t)lround(tubTemp * 10);
-    r.f = (heaterVal == 1 ? 1 : 0) | (uint8_t)(((modeIdx + 1) & 3) << 1);
-    r.sp = tubTargetTemp > 0 ? (uint8_t)lround(tubTargetTemp * 2) : 0;
-    if (!hfLastFlush) hfLastFlush = now;
-  }
-  if (hfPendN && (now - hfLastFlush >= HF_FLUSH_S || hfPendN >= 30)) hfFlush();
+  if (slot == hfLastSlot) return;
+  hfLastSlot = slot;
+  HfRec r;
+  r.t = now;
+  r.c = (int16_t)lround(tubTemp * 10);
+  r.f = (heaterVal == 1 ? 1 : 0) | (uint8_t)(((modeIdx + 1) & 3) << 1);
+  r.sp = tubTargetTemp > 0 ? (uint8_t)lround(tubTargetTemp * 2) : 0;
+  hfHist.ajouter(&r);
 }
 
-// Read the records oldest first, by blocks of 64 (512 bytes), without one seek per record
-template <typename F>
-void hfForEach(File& f, F fn) {
-  static HfRec buf[64];
-  uint16_t start = (hfHead + HF_CAP - hfCount) % HF_CAP;
-  uint16_t left = hfCount, pos = start;
-  while (left) {
-    uint16_t run = min<uint16_t>(min<uint16_t>(left, 64), HF_CAP - pos);
-    f.seek(HF_HDR + (size_t)pos * sizeof(HfRec));
-    if (f.read((uint8_t*)buf, run * sizeof(HfRec)) != run * sizeof(HfRec)) return;
-    for (uint16_t i = 0; i < run; i++) fn(buf[i]);
-    left -= run;
-    pos = (pos + run) % HF_CAP;
-    yield();
+// Curve of 'n' points of 'slotS' seconds computed from the history (GET /api/history and /api/history7):
+// mean temperature (x10, INT16_MIN: none) and share of the records with the heater on (%). With records
+// further apart than a point, the last value is carried over, so the curve has no false gaps.
+struct HfCurve {
+  int16_t* t;
+  uint8_t* h;
+  uint16_t n;
+  uint32_t end;   // start time of the newest point
+};
+bool hfCurve(HfCurve& cv, uint32_t slotS, uint32_t endT) {
+  uint16_t n = cv.n;
+  int32_t* sum = (int32_t*)calloc(n, sizeof(int32_t));
+  uint16_t* cnt = (uint16_t*)calloc(n, sizeof(uint16_t));
+  uint16_t* all = (uint16_t*)calloc(n, sizeof(uint16_t));
+  uint16_t* heat = (uint16_t*)calloc(n, sizeof(uint16_t));
+  if (!sum || !cnt || !all || !heat) { free(sum); free(cnt); free(all); free(heat); return false; }
+  cv.end = endT / slotS * slotS;
+  uint32_t first = cv.end - (uint32_t)(n - 1) * slotS;
+  hfForEach(first, [&](const HfRec& r) {
+    if (r.t < first || r.t >= cv.end + slotS) return;
+    uint16_t k = (r.t - first) / slotS;
+    all[k]++;
+    if (r.f & 1) heat[k]++;
+    if (r.c != INT16_MIN) { sum[k] += r.c; cnt[k]++; }
+  });
+  uint16_t carry = hfIv * 60UL > slotS ? (hfIv * 60UL + slotS - 1) / slotS - 1 : 0, left = 0;
+  for (uint16_t k = 0; k < n; k++) {
+    if (cnt[k]) {
+      cv.t[k] = (int16_t)(sum[k] / cnt[k]);
+      cv.h[k] = (uint8_t)(100U * heat[k] / all[k]);
+      left = carry;
+    } else if (left && k) {
+      cv.t[k] = cv.t[k - 1];
+      cv.h[k] = cv.h[k - 1];
+      left--;
+    } else {
+      cv.t[k] = INT16_MIN;
+      cv.h[k] = 0;
+    }
   }
+  free(sum); free(cnt); free(all); free(heat);
+  return true;
 }
-
 
 // 4.1.0: heating and cooling rates (°C/h) from the last 7 days of the file, the same rule as the page had:
 // heating = runs with the heater on of at least 40 min that gain more than 0.2 °C; cooling = runs without
@@ -229,9 +207,7 @@ void hfRates() {
     h.add(r, gap);
     c.add(r, gap);
   };
-  File f = LittleFS.open(HF_PATH, "r");
-  if (f) { hfForEach(f, feed); f.close(); }
-  for (uint8_t i = 0; i < hfPendN; i++) feed(hfPend[i]);
+  hfForEach(since, feed);
   h.close();
   c.close();
   rateHeat = h.sumH > 0 ? h.sumD / h.sumH : 0;
@@ -248,17 +224,18 @@ void handleApiHist() {
   int maxp = constrain(webserver.hasArg("max") ? webserver.arg("max").toInt() : 600, 50, 1500);
   uint32_t since = now > hours * 3600 ? now - hours * 3600 : 0;
   // count the records in range (file + records waiting in memory)
-  File f = hfOk ? LittleFS.open(HF_PATH, "r") : File();
   uint32_t n = 0;
-  uint32_t t0 = 0;
-  if (f) hfForEach(f, [&](const HfRec& r) { if (r.t >= since && r.t <= now + 60) { if (!n) t0 = r.t; n++; } });
-  for (uint8_t i = 0; i < hfPendN; i++) if (hfPend[i].t >= since) { if (!n) t0 = hfPend[i].t; n++; }
+  uint32_t t0 = 0, from = 0;
+  hfForEach(0, [&](const HfRec& r) {
+    if (!from) from = r.t;
+    if (r.t >= since && r.t <= now + 60) { if (!n) t0 = r.t; n++; }
+  });
   uint32_t step = (n + maxp - 1) / maxp;
   if (step < 1) step = 1;
 
   webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
   webserver.send(200, "application/json", "{\"iv\":" + String(hfIv) + ",\"cap\":" + String(HF_CAP) + ",\"n\":" +
-                                               String(hfCount + hfPendN) + ",\"from\":" + String(hfFrom) + ",\"ok\":" +
+                                               String(hfOk ? hfHist.nombre() : 0) + ",\"from\":" + String(from) + ",\"ok\":" +
                                                String(hfOk ? 1 : 0) + histExtra() + ",\"t0\":" + String(t0) + ",\"p\":[");
   String b;
   b.reserve(1100);
@@ -287,11 +264,7 @@ void handleApiHist() {
     gSp = x.sp;
     if (gN >= step) emit();
   };
-  if (f) {
-    hfForEach(f, [&](const HfRec& r) { if (r.t >= since && r.t <= now + 60) add(r); });
-    f.close();
-  }
-  for (uint8_t i = 0; i < hfPendN; i++) if (hfPend[i].t >= since) add(hfPend[i]);
+  hfForEach(since, [&](const HfRec& r) { if (r.t <= now + 60) add(r); });
   emit();
   b += "]}";
   webserver.sendContent(b);
@@ -312,15 +285,71 @@ void handleApiHistCfg() {
                       String((uint32_t)HF_CAP * hfIv / 60) + " h)");
     }
     if (webserver.arg("clear") == "1" && hfOk) {
-      hfPendN = 0;
-      hfCreate();
-      hfFrom = 0;
+      hfStock.vider(0);   // empty file: reopened as a new history (the waiting records are dropped)
+      hfOk = hfHist.ouvrir(&hfStock, sizeof(HfRec), HF_CAP, HF_VERSION);
       logAdd('W', "Fichier des températures effacé depuis la page");
     }
     sendApiResult(true, "ok");
     return;
   }
   webserver.send(200, "application/json", "{\"iv\":" + String(hfIv) + ",\"cap\":" + String(HF_CAP) + ",\"n\":" +
-                                               String(hfCount + hfPendN) + ",\"from\":" + String(hfFrom) + ",\"ok\":" +
-                                               String(hfOk ? 1 : 0) + ",\"kb\":" + String((HF_HDR + HF_CAP * 8) / 1024) + "}");
+                                               String(hfOk ? hfHist.nombre() : 0) + ",\"from\":" + String(hfFrom()) + ",\"ok\":" +
+                                               String(hfOk ? 1 : 0) + ",\"kb\":" +
+                                               String(socle::Historique::tailleFichier(sizeof(HfRec), HF_CAP) / 1024) + "}");
+}
+
+// Send a curve as JSON: "t": [temperatures oldest first, null for none], then 'heat' as given by fh
+template <typename FH>
+void hfSendCurve(const String& head, HfCurve& cv, FH fh) {
+  uint16_t first = 0;
+  while (first < cv.n && cv.t[first] == INT16_MIN) first++;   // no leading gaps
+  webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  webserver.send(200, "application/json", head + ", \"t\": [");
+  String b;
+  b.reserve(1200);
+  for (uint16_t i = first; i < cv.n; i++) {
+    if (i > first) b += ',';
+    if (cv.t[i] == INT16_MIN) b += "null";
+    else b += String(cv.t[i] / 10.0, 1);
+    if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+  }
+  b += "], \"h\": ";
+  fh(b, first);
+  b += "}";
+  webserver.sendContent(b);
+  webserver.sendContent("");
+}
+
+// GET /api/history -> {"interval": 300, "age": <s since the newest point>, "t": [...], "h": "0101.."} (last 24 h)
+void handleApiHistory() {
+  static int16_t t[288];
+  static uint8_t h[288];
+  HfCurve cv = {t, h, 288, 0};
+  uint32_t now = nowEpoch();
+  if (!now || !hfCurve(cv, 300, now)) cv.n = 0;
+  String head = "{\"interval\": 300, \"age\": " + String(cv.n ? now - cv.end : 0) + histExtra();
+  hfSendCurve(head, cv, [&](String& b, uint16_t first) {
+    b += '"';
+    for (uint16_t i = first; i < cv.n; i++) b += h[i] ? '1' : '0';
+    b += '"';
+  });
+}
+
+// GET /api/history7 -> {"interval": 1800, "end": <epoch of the newest point>, "t": [...], "h": [% heating...]}
+void handleApiHistory7() {
+  static int16_t t[336];
+  static uint8_t h[336];
+  HfCurve cv = {t, h, 336, 0};
+  uint32_t now = nowEpoch();
+  if (!now || !hfCurve(cv, 1800, now)) cv.n = 0;
+  String head = "{\"interval\": 1800, \"end\": " + String(cv.end) + histExtra();
+  hfSendCurve(head, cv, [&](String& b, uint16_t first) {
+    b += '[';
+    for (uint16_t i = first; i < cv.n; i++) {
+      if (i > first) b += ',';
+      b += String(h[i]);
+      if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+    }
+    b += ']';
+  });
 }
