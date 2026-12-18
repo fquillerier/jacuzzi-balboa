@@ -1,0 +1,421 @@
+// Home Assistant (5.3.0) : découverte MQTT et commandes par le MQTT du socle.
+//
+// 52 entités (liste validée le 18/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
+// « Prêt pour… », « J'ai fini », veille hors-gel, filtration, mesures et diagnostic. Identifiants spa_<objet>.
+// Home Assistant demande un résultat ; le module fait les appuis sur les touches et vérifie sur l'afficheur, comme
+// pour la page. Le décodage des trames et la mise à l'heure restent dans le module.
+//
+// Sujets : jacuzzi/etat (états, retenu, envoyé dès qu'il change, au plus toutes les 2 s, et chaque minute),
+// jacuzzi/diag (module, chaque minute), jacuzzi/<objet>/set (commandes), jacuzzi/cmd (JSON pour les scripts :
+// {"cmd":"bath","at":<epoch>,"goal":38,"back":<epoch>}).
+// Les callbacks MQTT du socle sont appelés dans la boucle (bus libre) : les commandes partent directement.
+
+struct HaEnt {
+  const char* comp;   // composant Home Assistant
+  const char* obj;    // objet (spa_<obj>), clé dans l'état, sujet de commande <obj>/set
+  const char* name;
+  uint8_t f;          // HA_S : état dans jacuzzi/etat, HA_D : dans jacuzzi/diag, HA_C : commande
+  const char* extra;  // champs de configuration en plus
+};
+#define HA_S 1
+#define HA_D 2
+#define HA_C 4
+#define HA_HM_PATTERN ",\"pattern\":\"^(([01][0-9]|2[0-3]):[0-5][0-9])?$\",\"min\":0,\"max\":5"
+#define HA_DIAG ",\"ent_cat\":\"diagnostic\""
+#define HA_ONOFF ",\"pl_on\":\"ON\",\"pl_off\":\"OFF\""
+
+#if PUMP1_STATE_HIGH == 2
+#define HA_P1_OPTS "[\"Arrêt\",\"Petite vitesse\",\"Grande vitesse\"]"
+static const char* const HA_P1[] = {"Arrêt", "Petite vitesse", "Grande vitesse"};
+#else
+#define HA_P1_OPTS "[\"Arrêt\",\"Marche\"]"
+static const char* const HA_P1[] = {"Arrêt", "Marche"};
+#endif
+static const char* const HA_JOURS[] = {"Aujourd'hui", "Demain", "Dans 2 jours", "Dans 3 jours", "Dans 4 jours", "Dans 5 jours", "Dans 6 jours"};
+static const char* const HA_RETOURS[] = {"3 h", "6 h", "12 h", "24 h", "48 h"};
+static const uint8_t HA_RETOURS_H[] = {3, 6, 12, 24, 48};
+
+static const HaEnt HA_ENTS[] = {
+    // 1. Réglage du spa (le thermostat est à part, voir haDecouverte)
+    {"button", "inverser", "Inverser l'affichage", HA_C, ",\"ic\":\"mdi:screen-rotation\""},
+    // 2. Accessoires
+    {"select", "pompe1", "Pompe 1", HA_S | HA_C, ",\"options\":" HA_P1_OPTS ",\"ic\":\"mdi:pump\""},
+    {"switch", "pompe2", "Pompe 2", HA_S | HA_C, ",\"ic\":\"mdi:pump\""},
+    {"light", "eclairage", "Éclairage", HA_S | HA_C, ""},
+    // 3. Préparation
+    {"select", "bain_jour", "Jour du bain", HA_S | HA_C,
+     ",\"options\":[\"Aujourd'hui\",\"Demain\",\"Dans 2 jours\",\"Dans 3 jours\",\"Dans 4 jours\",\"Dans 5 jours\",\"Dans 6 jours\"],\"ic\":\"mdi:calendar\""},
+    {"text", "bain_heure", "Heure du bain", HA_S | HA_C, HA_HM_PATTERN ",\"ic\":\"mdi:clock-outline\""},
+    {"number", "bain_temp", "Température du bain", HA_S | HA_C,
+     ",\"min\":26,\"max\":40,\"step\":0.5,\"unit_of_meas\":\"°C\",\"mode\":\"box\",\"ic\":\"mdi:thermometer-water\""},
+    {"select", "bain_retour", "Remise en veille après", HA_S | HA_C,
+     ",\"options\":[\"3 h\",\"6 h\",\"12 h\",\"24 h\",\"48 h\"],\"ic\":\"mdi:timer-sand\""},
+    {"button", "bain_programmer", "Programmer le bain", HA_C, ",\"ic\":\"mdi:calendar-check\""},
+    {"button", "bain_annuler", "Annuler le bain", HA_C, ",\"ic\":\"mdi:calendar-remove\""},
+    {"sensor", "bain", "Bain programmé", HA_S, ",\"ic\":\"mdi:hot-tub\""},
+    {"sensor", "bain_depart", "Mise en route", HA_S, ",\"dev_cla\":\"timestamp\""},
+    {"sensor", "bain_pret", "Bain prêt à", HA_S, ",\"dev_cla\":\"timestamp\""},
+    {"sensor", "bain_fin", "Remise en veille", HA_S, ",\"dev_cla\":\"timestamp\""},
+    // 4. Arrêt
+    {"button", "fini", "J'ai fini", HA_C, ",\"ic\":\"mdi:weather-night\""},
+    {"binary_sensor", "fini_en_cours", "Mise en veille en cours", HA_S, HA_ONOFF ",\"dev_cla\":\"running\""},
+    // 5. Veille hors-gel
+    {"switch", "veille", "Veille hors-gel", HA_S | HA_C, ",\"ic\":\"mdi:snowflake-thermometer\""},
+    {"number", "veille_consigne", "Consigne hors-gel", HA_S | HA_C,
+     ",\"min\":26,\"max\":40,\"step\":0.5,\"unit_of_meas\":\"°C\",\"mode\":\"box\""},
+    {"number", "reveil_consigne", "Consigne au réveil", HA_S | HA_C,
+     ",\"min\":26,\"max\":40,\"step\":0.5,\"unit_of_meas\":\"°C\",\"mode\":\"box\""},
+    {"switch", "veille_clavier", "Suivre le clavier du spa", HA_S | HA_C, ",\"ic\":\"mdi:gesture-tap\""},
+    // 6. Filtration
+    {"text", "f1_debut", "Filtration 1 début", HA_S | HA_C, HA_HM_PATTERN ",\"ic\":\"mdi:clock-start\""},
+    {"text", "f1_fin", "Filtration 1 fin", HA_S | HA_C, HA_HM_PATTERN ",\"ic\":\"mdi:clock-end\""},
+    {"text", "f2_debut", "Filtration 2 début", HA_S | HA_C, HA_HM_PATTERN ",\"ic\":\"mdi:clock-start\""},
+    {"text", "f2_fin", "Filtration 2 fin", HA_S | HA_C, HA_HM_PATTERN ",\"ic\":\"mdi:clock-end\""},
+    {"button", "filtration_appliquer", "Appliquer les horaires de filtration", HA_C, ",\"ic\":\"mdi:content-save\""},
+    {"button", "filtration_relire", "Relire les horaires de filtration", HA_C, ",\"ic\":\"mdi:refresh\""},
+    {"binary_sensor", "filtration", "Filtration en cours", HA_S, HA_ONOFF ",\"dev_cla\":\"running\""},
+    {"binary_sensor", "ozone", "Ozonateur", HA_S, HA_ONOFF ",\"dev_cla\":\"running\""},
+    {"sensor", "filtration_jour", "Filtration par jour", HA_S, ",\"unit_of_meas\":\"min\",\"dev_cla\":\"duration\""},
+    // 7. Mesures et état
+    {"sensor", "temperature", "Température de l'eau", HA_S,
+     ",\"unit_of_meas\":\"°C\",\"dev_cla\":\"temperature\",\"stat_cla\":\"measurement\""},
+    {"sensor", "consigne", "Consigne", HA_S, ",\"unit_of_meas\":\"°C\",\"dev_cla\":\"temperature\",\"stat_cla\":\"measurement\""},
+    {"binary_sensor", "temp_affichee", "Température affichée", HA_S, HA_ONOFF},
+    {"sensor", "derniere_mesure", "Dernière mesure", HA_S, ",\"dev_cla\":\"timestamp\""},
+    {"binary_sensor", "chauffe", "Chauffe", HA_S, HA_ONOFF ",\"dev_cla\":\"heat\""},
+    {"sensor", "chauffe_restante", "Temps de chauffe restant", HA_S, ",\"unit_of_meas\":\"min\",\"dev_cla\":\"duration\""},
+    {"sensor", "puissance", "Puissance estimée", HA_S, ",\"unit_of_meas\":\"kW\",\"dev_cla\":\"power\",\"stat_cla\":\"measurement\""},
+    {"sensor", "vitesse_chauffe", "Vitesse de chauffe", HA_S, ",\"unit_of_meas\":\"°C/h\",\"ic\":\"mdi:thermometer-chevron-up\""},
+    {"sensor", "vitesse_refroid", "Vitesse de refroidissement", HA_S, ",\"unit_of_meas\":\"°C/h\",\"ic\":\"mdi:thermometer-chevron-down\""},
+    {"sensor", "etat", "État", HA_S, ",\"ic\":\"mdi:information-outline\""},
+    {"sensor", "message", "Message du spa", HA_S, ",\"ic\":\"mdi:message-alert-outline\""},
+    {"binary_sensor", "probleme", "Problème", HA_S, HA_ONOFF ",\"dev_cla\":\"problem\""},
+    // 8. Diagnostic
+    {"binary_sensor", "commande_en_cours", "Commande en cours", HA_S, HA_ONOFF ",\"dev_cla\":\"running\"" HA_DIAG},
+    {"sensor", "derniere_commande", "Dernière commande", HA_S, HA_DIAG},
+    {"binary_sensor", "signal_spa", "Signal du spa", HA_S, HA_ONOFF ",\"dev_cla\":\"connectivity\"" HA_DIAG},
+    {"sensor", "horloge_ecart", "Horloge du spa", HA_S, ",\"unit_of_meas\":\"min\",\"ic\":\"mdi:clock-alert-outline\"" HA_DIAG},
+    {"sensor", "wifi", "Signal Wi-Fi", HA_D, ",\"unit_of_meas\":\"dBm\",\"dev_cla\":\"signal_strength\",\"stat_cla\":\"measurement\"" HA_DIAG},
+    {"sensor", "memoire", "Mémoire libre", HA_D, ",\"unit_of_meas\":\"kB\",\"stat_cla\":\"measurement\",\"ic\":\"mdi:memory\"" HA_DIAG},
+    {"sensor", "demarrage", "En marche depuis", HA_D, ",\"dev_cla\":\"timestamp\"" HA_DIAG},
+    {"sensor", "raison", "Dernier redémarrage", HA_D, HA_DIAG},
+    {"button", "redemarrer", "Redémarrer", HA_C, ",\"dev_cla\":\"restart\"" HA_DIAG},
+};
+static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat + firmware = 52
+
+// Champs de Home Assistant gardés par le module (heure du bain, horaires de filtration à écrire)
+uint8_t haJour = 0, haRetour = 4;
+String haHeure = "", haF[4];
+bool haFEdit = false;                 // horaires modifiés depuis Home Assistant, pas encore appliqués
+float haBainT = 0;
+String haLast = "";
+bool haRelire = false, haPresse = false;
+size_t haEtape = 0;                   // découverte par étapes (la file MQTT du socle garde 64 messages)
+unsigned long haEtatMs = 0, haDiagMs = 0, haPasMs = 0;
+String haEtatPrec = "";
+
+static std::string haQ(const String& s) { return std::string("\"") + jsonEscape(s).c_str() + "\""; }
+static String haIso(uint32_t t) {
+  if (!t) return "null";
+  time_t tt = t;
+  struct tm g;
+  gmtime_r(&tt, &g);
+  char b[32];
+  strftime(b, sizeof(b), "\"%Y-%m-%dT%H:%M:%S+00:00\"", &g);
+  return b;
+}
+static String haNum(double v, int d = 1) { return String(v, d); }
+static const char* haOn(bool b) { return b ? "\"ON\"" : "\"OFF\""; }
+
+void haResultat(const String& quoi, const String& r) {
+  bool ok = r.length() == 0 || r == "ok" || r == "no change" || r == "started" || r == "cancelled" || r == "sleep";
+  haLast = quoi + (ok ? " : fait" : " : refusé (" + r + ")");
+  logAdd('W', "Home Assistant : " + haLast);
+  haPresse = true;
+}
+
+void haDecouverte(size_t etape) {
+  socle::Mqtt& m = socle::mqtt();
+  const char* nom = socle::noyau().identite().nom;
+  std::string dev = ",\"dev\":" + m.jsonAppareil("Spa Balboa GL (ESP32)") + "}";
+  std::string dispo = ",\"avty_t\":\"" + m.sujetDisponibilite() + "\"";
+  std::string etat = m.sujet("etat"), diag = m.sujet("diag");
+  // default_entity_id (Home Assistant 2025.10 et après) : remplace object_id, retiré depuis
+  auto debut = [&](const char* comp, const char* obj, const char* name) {
+    return std::string("{\"name\":") + haQ(name) + ",\"uniq_id\":\"" + nom + "_spa_" + obj +
+           "\",\"default_entity_id\":\"" + comp + ".spa_" + obj + "\"" + dispo;
+  };
+  if (etape == 0) {   // thermostat : la seule entité qui règle le mode du spa
+    m.decouverte("climate", "spa_spa",
+                 debut("climate", "spa", "Spa") + ",\"modes\":[\"heat\"],\"mode_stat_t\":\"" + etat +
+                     "\",\"mode_stat_tpl\":\"heat\",\"mode_cmd_t\":\"" + m.sujet("spa/mode/set") +
+                     "\",\"preset_modes\":[\"Standard\",\"Économie\",\"Veille\"],\"pr_mode_stat_t\":\"" + etat +
+                     "\",\"pr_mode_val_tpl\":\"{{ value_json.preset }}\",\"pr_mode_cmd_t\":\"" + m.sujet("spa/preset/set") +
+                     "\",\"temp_stat_t\":\"" + etat + "\",\"temp_stat_tpl\":\"{{ value_json.consigne }}\",\"temp_cmd_t\":\"" +
+                     m.sujet("spa/consigne/set") + "\",\"curr_temp_t\":\"" + etat +
+                     "\",\"curr_temp_tpl\":\"{{ value_json.temperature }}\",\"act_t\":\"" + etat +
+                     "\",\"act_tpl\":\"{{ value_json.action }}\",\"min_temp\":26,\"max_temp\":40,\"temp_step\":0.5,"
+                     "\"precision\":0.5,\"temp_unit\":\"C\",\"ic\":\"mdi:hot-tub\"" + dev);
+    m.decouverte("update", "spa_firmware",
+                 debut("update", "firmware", "Firmware") + ",\"stat_t\":\"" + m.sujet("maj") + "\",\"cmd_t\":\"" + m.sujet("maj/installer") +
+                     "\",\"pl_inst\":\"install\",\"dev_cla\":\"firmware\",\"ent_cat\":\"config\"" + dev);
+    return;
+  }
+  for (size_t i = (etape - 1) * 4; i < HA_N && i < etape * 4; i++) {
+    const HaEnt& e = HA_ENTS[i];
+    std::string c = debut(e.comp, e.obj, e.name);
+    if (e.f & (HA_S | HA_D)) {
+      bool lumiere = strcmp(e.comp, "light") == 0;
+      c += ",\"stat_t\":\"" + ((e.f & HA_D) ? diag : etat) + "\",\"" + (lumiere ? "stat_val_tpl" : "val_tpl") +
+           "\":\"{{ value_json." + e.obj + " }}\"";
+      if (strcmp(e.obj, "bain") == 0 || strcmp(e.obj, "message") == 0)
+        c += ",\"json_attr_t\":\"" + etat + "\",\"json_attr_tpl\":\"{{ value_json." + e.obj + "_attr | tojson }}\"";
+    }
+    if (e.f & HA_C) c += ",\"cmd_t\":\"" + m.sujet((std::string(e.obj) + "/set").c_str()) + "\"";
+    m.decouverte(e.comp, std::string("spa_") + e.obj, c + e.extra + dev);
+  }
+}
+
+static const char* haEtatFr() {
+  if (state == "Standard") return "Standard";
+  if (state == "Economy") return "Économie";
+  if (state == "Sleep") return "Veille";
+  if (state == "Circulation") return "Circulation";
+  if (state == "Circulation in sleep") return "Circulation (veille)";
+  if (state == "Cleaning") return "Nettoyage";
+  if (state == "Std in Eco") return "Standard temporaire";
+  if (state == "Standby" || state == "Standby?") return "Arrêt temporaire";
+  if (state.startsWith("Panel select")) return "Signal du spa absent";
+  if (state == "unknown") return "Inconnu";
+  return state.c_str();
+}
+
+static int haMinutes(const char* hhmm) {   // "HHMM" -> minutes, -1 inconnu
+  if (strlen(hhmm) != 4) return -1;
+  return (hhmm[0] - '0') * 600 + (hhmm[1] - '0') * 60 + (hhmm[2] - '0') * 10 + (hhmm[3] - '0');
+}
+
+String haEtat() {
+  uint32_t now = nowEpoch();
+  bool affichee = tubTemp > 0;
+  int mode = modeIdx;
+  static const char* const PRESETS[] = {"Standard", "Économie", "Veille"};
+  if (!haFEdit)
+    for (int i = 0; i < 4; i++) haF[i] = ckFv(i + 1);
+  int fj = 0;
+  for (int c = 0; c < 2; c++) {
+    int a = haMinutes(fvals[1 + 2 * c]), b = haMinutes(fvals[2 + 2 * c]);
+    if (a >= 0 && b >= 0 && a != b) fj += ((b - a) % 1440 + 1440) % 1440;
+  }
+  const char* bainEtat = !bathOn ? "Aucun" : bath.phase == 0 ? "Prévu" : now < bath.at ? "En chauffe" : now < bath.back ? "Prêt" : "Remise en veille";
+  bool msg = panelMsgSeen && millis() - panelMsgSeen < 60000UL && panelMsg.length();
+  int ttt = timeToTempMin();
+  String j = "{\"temperature\":" + (affichee ? haNum(tubTemp) : String("null")) +
+             ",\"consigne\":" + (tubTargetTemp > 0 ? haNum(tubTargetTemp) : String("null")) +
+             ",\"preset\":\"" + (mode >= 0 && mode <= 2 ? PRESETS[mode] : "none") + "\",\"action\":\"" +
+             (heaterVal == 1 ? "heating" : "idle") + "\",\"pompe1\":\"" + HA_P1[constrain(pump1State, 0, PUMP1_STATE_HIGH)] +
+             "\",\"pompe2\":" + haOn(pump2State > 0) + ",\"eclairage\":" + haOn(lightState) + ",\"bain_jour\":\"" +
+             HA_JOURS[haJour] + "\",\"bain_heure\":" + haQ(haHeure).c_str() +
+             ",\"bain_temp\":" + haNum(haBainT > 0 ? haBainT : (bathOn ? bath.goal : 38.0)) + ",\"bain_retour\":\"" +
+             HA_RETOURS[haRetour] + "\",\"bain\":\"" + bainEtat + "\",\"bain_attr\":{\"objectif\":" +
+             (bathOn ? haNum(bath.goal) : String("null")) + "},\"bain_depart\":" + haIso(bathOn ? bath.start : 0) +
+             ",\"bain_pret\":" + haIso(bathOn ? bath.at : 0) + ",\"bain_fin\":" + haIso(bathOn ? bath.back : 0) +
+             ",\"fini_en_cours\":" + haOn(finPend || finSeq) + ",\"veille\":" + haOn(vOn) +
+             ",\"veille_consigne\":" + haNum(vSleepT) + ",\"reveil_consigne\":" + haNum(vWakeT) +
+             ",\"veille_clavier\":" + haOn(vFollow) + ",\"f1_debut\":" + haQ(haF[0]).c_str() +
+             ",\"f1_fin\":" + haQ(haF[1]).c_str() + ",\"f2_debut\":" + haQ(haF[2]).c_str() + ",\"f2_fin\":" +
+             haQ(haF[3]).c_str() + ",\"filtration\":" + haOn(spaFilt) + ",\"ozone\":" + haOn(spaO3) +
+             ",\"filtration_jour\":" + (fj ? String(fj) : String("null")) + ",\"temp_affichee\":" + haOn(affichee) +
+             ",\"derniere_mesure\":" + haIso(affichee ? now : tubTempAt) + ",\"chauffe\":" + haOn(heaterVal == 1) +
+             ",\"chauffe_restante\":" + (ttt >= 0 ? String(ttt) : String("null")) + ",\"puissance\":" + haNum(tubpowerCalc, 2) +
+             ",\"vitesse_chauffe\":" + (rateHeat > 0 ? haNum(rateHeat, 2) : String("null")) +
+             ",\"vitesse_refroid\":" + (rateCool > 0 ? haNum(rateCool, 2) : String("null")) + ",\"etat\":" +
+             haQ(haEtatFr()).c_str() + ",\"message\":" + haQ(msg ? panelMsg : String("")).c_str() +
+             ",\"message_attr\":{},\"probleme\":" + haOn(msg) +
+             ",\"commande_en_cours\":" + haOn(kbProc || seqProc || !sendBuffer.isEmpty()) +
+             ",\"derniere_commande\":" + haQ(haLast).c_str() + ",\"signal_spa\":" + haOn(panelDetected) +
+             ",\"horloge_ecart\":" + (ckSpaDiff == 9999 ? String("null") : String(ckSpaDiff)) + "}";
+  return j;
+}
+
+// Commandes reçues (dans la boucle)
+void haCommande(const std::string& obj, const std::string& v) {
+  String o = obj.c_str(), s = v.c_str();
+  if (o == "spa/consigne") { haResultat("consigne", requestTarget(s.toFloat(), "Home Assistant")); return; }
+  if (o == "spa/preset") {
+    int m = s == "Standard" ? 0 : s == "Économie" ? 1 : s == "Veille" ? 2 : -1;
+    haResultat("mode " + s, m < 0 ? String("bad mode") : requestModeV(m, "Home Assistant"));
+    return;
+  }
+  if (o == "spa/mode") return;   // un seul mode (chauffe)
+  if (o == "inverser") {
+    String r = cmdGuard();
+    if (!r.length()) r = COMMAND_INVERT.length() == 0 ? String("no code") : queueKey(COMMAND_INVERT) ? String("") : String("busy");
+    haResultat("inverser l'affichage", r);
+    return;
+  }
+  if (o == "pompe1" || o == "pompe2" || o == "eclairage") {
+    String r = cmdGuard();
+    if (!r.length()) {
+      if (o == "eclairage") {
+        if ((s == "ON") != lightState) queueKey(COMMAND_LIGHT);
+      } else if (o == "pompe2") {
+        setOption(pump2State, s == "ON" ? 1 : 0, PUMP2_STATE_HIGH + 1, COMMAND_JET2);
+      } else {
+        int k = -1;
+        for (int i = 0; i <= PUMP1_STATE_HIGH; i++)
+          if (s == HA_P1[i]) k = i;
+        if (k < 0) r = "bad option";
+        else setOption(pump1State, k, PUMP1_STATE_HIGH + 1, COMMAND_JET1);
+      }
+    }
+    haResultat(o, r);
+    return;
+  }
+  if (o == "bain_jour") { for (uint8_t i = 0; i < 7; i++) if (s == HA_JOURS[i]) haJour = i; haPresse = true; return; }
+  if (o == "bain_retour") { for (uint8_t i = 0; i < 5; i++) if (s == HA_RETOURS[i]) haRetour = i; haPresse = true; return; }
+  if (o == "bain_heure") { haHeure = s; haPresse = true; return; }
+  if (o == "bain_temp") { haBainT = round(s.toFloat() * 2) / 2.0; haPresse = true; return; }
+  if (o == "bain_programmer") {
+    int h, mi;
+    uint32_t now = nowEpoch();
+    struct tm lt;
+    if (!ckParseHM(haHeure.length() == 5 ? haHeure.substring(0, 4) + "0" : String(""), h, mi) || !now || !ckLocal(now, lt)) {
+      haResultat("bain", !now ? "time unknown" : "heure du bain invalide (HH:MM)");
+      return;
+    }
+    h = haHeure.substring(0, 2).toInt();
+    mi = haHeure.substring(3, 5).toInt();
+    // minuit local du jour choisi, puis l'heure du bain (le changement d'heure est absorbé par mktime)
+    lt.tm_mday += haJour;
+    lt.tm_hour = h;
+    lt.tm_min = mi;
+    lt.tm_sec = 0;
+    lt.tm_isdst = -1;
+    uint32_t at = (uint32_t)mktime(&lt);
+    float g = haBainT > 0 ? haBainT : 38.0;
+    haResultat("bain", bathPlan(0, at, at + HA_RETOURS_H[haRetour] * 3600UL, g, "Home Assistant"));
+    return;
+  }
+  if (o == "bain_annuler") { haResultat("annuler le bain", bathCancel("Home Assistant")); return; }
+  if (o == "fini") {
+    String stop;
+    bool hadBath = false;
+    haResultat("j'ai fini", finishStart("Home Assistant", stop, hadBath));
+    return;
+  }
+  if (o == "veille" || o == "veille_clavier" || o == "veille_consigne" || o == "reveil_consigne") {
+    if (o == "veille") vOn = s == "ON";
+    else if (o == "veille_clavier") vFollow = s == "ON";
+    else {
+      float t = round(s.toFloat() * 2) / 2.0;
+      if (t < 26 || t > 40) { haResultat(o, "out of range"); return; }
+      if (o == "veille_consigne") vSleepT = t; else vWakeT = t;
+    }
+    veilleSave();
+    haResultat("veille hors-gel", "");
+    return;
+  }
+  for (int i = 0; i < 4; i++) {
+    static const char* const F[] = {"f1_debut", "f1_fin", "f2_debut", "f2_fin"};
+    if (o == F[i]) { haF[i] = s; haFEdit = true; haPresse = true; return; }
+  }
+  if (o == "filtration_appliquer") {
+    int tv[8];
+    for (int i = 0; i < 4; i++)
+      if (!ckParseHM(haF[i], tv[2 * i], tv[2 * i + 1])) { haResultat("filtration", "horaire invalide (HH:MM, minutes par 5)"); return; }
+    String why;
+    bool ok = ckStartFilterWrite(tv, why);
+    if (ok) haFEdit = false;
+    haResultat("filtration", ok ? String("started") : why);
+    return;
+  }
+  if (o == "filtration_relire") {
+    String why;
+    ck.verify = false;
+    bool ok = ckStartFilterRead(why);
+    if (ok) haFEdit = false;
+    haResultat("relire la filtration", ok ? String("started") : why);
+    return;
+  }
+  if (o == "redemarrer") { socle::noyau().redemarrer("Home Assistant"); return; }
+}
+
+// JSON pour les scripts : {"cmd":"bath","at":..,"goal":38,"back":..} ou {"cmd":"bath_cancel"}
+static uint32_t haJsonNum(const String& j, const char* k) {
+  int p = j.indexOf(String("\"") + k + "\"");
+  if (p < 0) return 0;
+  p = j.indexOf(':', p);
+  return p < 0 ? 0 : (uint32_t)strtoul(j.c_str() + p + 1, nullptr, 10);
+}
+void haCmdJson(const std::string& msg) {
+  String j = msg.c_str();
+  if (j.indexOf("\"bath_cancel\"") >= 0) { haResultat("annuler le bain", bathCancel("Home Assistant")); return; }
+  if (j.indexOf("\"bath\"") >= 0) {
+    int p = j.indexOf("\"goal\"");
+    float g = p < 0 ? 38.0 : j.substring(j.indexOf(':', p) + 1).toFloat();
+    haResultat("bain", bathPlan(haJsonNum(j, "start"), haJsonNum(j, "at"), haJsonNum(j, "back"), g, "Home Assistant"));
+  }
+}
+
+void haSetup() {
+  socle::mqtt().quandConnecte([] { haRelire = true; });
+}
+
+void haTick() {
+  socle::Mqtt& m = socle::mqtt();
+  if (!m.connecte()) return;
+  unsigned long now = millis();
+  if (haRelire) {
+    haRelire = false;
+    haEtape = 0;
+    static bool abonne = false;
+    if (!abonne) {
+      abonne = true;
+      for (size_t i = 0; i < HA_N; i++)
+        if (HA_ENTS[i].f & HA_C) {
+          std::string obj = HA_ENTS[i].obj;
+          m.abonner(m.sujet((obj + "/set").c_str()), [obj](const std::string&, const std::string& v) { haCommande(obj, v); });
+        }
+      for (const char* o : {"spa/consigne", "spa/preset", "spa/mode"}) {
+        std::string obj = o;
+        m.abonner(m.sujet((obj + "/set").c_str()), [obj](const std::string&, const std::string& v) { haCommande(obj, v); });
+      }
+      m.abonner(m.sujet("cmd"), [](const std::string&, const std::string& v) { haCmdJson(v); });
+      m.abonner(m.sujet("maj/installer"), [](const std::string&, const std::string&) { socle::maj().installerDerniere("Home Assistant"); });
+    }
+  }
+  size_t etapes = 1 + (HA_N + 3) / 4;
+  if (haEtape < etapes) {   // une étape (au plus 4 entités) toutes les 250 ms : la file MQTT se vide entre deux
+    if (now - haPasMs < 250) return;
+    haPasMs = now;
+    haDecouverte(haEtape++);
+    if (haEtape == etapes) haEtatMs = haDiagMs = 0, haEtatPrec = "";
+    return;
+  }
+  // états : dès qu'ils changent (au plus toutes les 2 s, tout de suite après une commande), et chaque minute
+  if (haPresse || haEtatMs == 0 || now - haEtatMs >= 2000) {
+    String e = haEtat();
+    if (haPresse || e != haEtatPrec || haEtatMs == 0 || now - haEtatMs >= 60000UL) {
+      m.publier(m.sujet("etat"), e.c_str(), true);
+      haEtatPrec = e;
+      haEtatMs = now;
+      haPresse = false;
+    }
+  }
+  if (haDiagMs == 0 || now - haDiagMs >= 60000UL) {
+    haDiagMs = now;
+    uint32_t t = nowEpoch(), up = socle::noyau().secondesDepuisDemarrage();
+    String d = "{\"wifi\":" + String(WiFi.RSSI()) + ",\"memoire\":" + String(ESP.getFreeHeap() / 1024) +
+               ",\"demarrage\":" + haIso(t > up ? t - up : 0) + ",\"raison\":" +
+               haQ(socle::noyau().raisonDemarrage()).c_str() + "}";
+    m.publier(m.sujet("diag"), d.c_str(), true);
+    std::string der = socle::jsonLireTexte(socle::maj().jsonEtat(), nullptr, "derniere");
+    String ver = FW_VERSION;
+    m.publier(m.sujet("maj"),
+              std::string("{\"installed_version\":\"") + ver.c_str() + "\",\"latest_version\":\"" +
+                  (der.empty() ? ver.c_str() : der.c_str()) +
+                  "\",\"title\":\"Spa\",\"release_url\":\"https://github.com/fquillerier/jacuzzi-balboa/releases\"}",
+              true);
+  }
+}
