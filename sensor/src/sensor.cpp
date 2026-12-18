@@ -507,6 +507,8 @@ bool setTargetTemperature(float temperatureFloat) {
     return true;
 }
 
+void migration5();
+
 // Socle commun (5.0.0) : identité, Wi-Fi, page, journal, mise à jour, surveillance, MQTT.
 static const socle::Identite IDENTITE = {"jacuzzi", "Spa", FW_VERSION, "fquillerier/jacuzzi-balboa", SETUP_AP_NAME,
                                          nullptr};
