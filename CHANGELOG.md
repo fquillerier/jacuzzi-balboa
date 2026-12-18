@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.2.0
+- **Mot de passe de la page** (Réglages › Module › Mot de passe) : sans mot de passe, tout appareil branché sur votre Wi-Fi peut piloter le spa. Une fois défini, la page reste lisible par tous, mais la première commande depuis un appareil demande le mot de passe, puis l'appareil reste connecté 10 jours. On peut déconnecter cet appareil ou tous les appareils.
+- Cinq mauvais mots de passe bloquent la connexion pendant 1 minute. Changer le mot de passe déconnecte les autres appareils.
+
 ## 5.1.0
 - **Un seul historique** : les relevés de température sont enregistrés dans l'historique commun du socle (fichier de la mémoire flash, 4096 relevés). Les courbes de 24 h et de 7 jours sont calculées à partir de lui : les deux copies tenues à part dans la mémoire des réglages disparaissent.
 - Si la mémoire flash refuse une écriture, les relevés restent en attente (64 au plus) et le journal le signale, au lieu de les perdre sans rien dire.
