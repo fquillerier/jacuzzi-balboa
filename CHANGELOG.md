@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.3.0
+- **Home Assistant revient**, avec la nouvelle liste de 52 entités, toutes en `spa_…` : le thermostat (consigne et mode Standard, Économie ou Veille), les pompes, l'éclairage, « Prêt pour… » (jour, heure, température, remise en veille), « J'ai fini », la veille hors-gel, les horaires de filtration (appliquer, relire), les mesures et le diagnostic. Il passe par le MQTT du socle, réglé dans la page.
+- Le module fait lui-même les appuis sur les touches et vérifie l'afficheur, comme pour la page. « Dernière commande » dit si une demande a été faite ou refusée, et pourquoi.
+- Pour les scripts, le sujet `jacuzzi/cmd` accepte `{"cmd":"bath","at":…,"goal":38,"back":…}` et `{"cmd":"bath_cancel"}`.
+
 ## 5.2.0
 - **Mot de passe de la page** (Réglages › Module › Mot de passe) : sans mot de passe, tout appareil branché sur votre Wi-Fi peut piloter le spa. Une fois défini, la page reste lisible par tous, mais la première commande depuis un appareil demande le mot de passe, puis l'appareil reste connecté 10 jours. On peut déconnecter cet appareil ou tous les appareils.
 - Cinq mauvais mots de passe bloquent la connexion pendant 1 minute. Changer le mot de passe déconnecte les autres appareils.

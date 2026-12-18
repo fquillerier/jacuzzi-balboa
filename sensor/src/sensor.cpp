@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.2.0"
+#define FW_VERSION "5.3.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -195,6 +195,7 @@ extern bool finPend, finSeq;          // finish.h
 #include "bath.h"
 #include "finish.h"
 #include "spaclock.h"
+#include "spa_ha.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
 void handleApiInit();
@@ -571,6 +572,7 @@ void setup() {
     for (const R& r : routes) socle::web().route(r.p, r.m, r.f, r.prot);
 
     socle::demarrer(IDENTITE, "5.0.0", INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
+    haSetup();   // Home Assistant (spa_ha.h)
     bootCount = socle::noyau().numeroDemarrage();
     bootReason = socle::noyau().raisonDemarrage();
     socle::noyau().avantRedemarrage([] {
@@ -700,6 +702,7 @@ void loop() {
         if (sendBuffer.isEmpty() || !panelDetected || (millis() - lastWebServe >= WEB_SLICE_MS)) {
             lastWebServe = millis();
             socle::boucle();
+            haTick();
             webSocket.loop();
 
             // The status is built a few times a second (not at every turn of the loop), in a fixed buffer,
