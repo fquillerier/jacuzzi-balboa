@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.1.0
+- **Un seul historique** : les relevés de température sont enregistrés dans l'historique commun du socle (fichier de la mémoire flash, 4096 relevés). Les courbes de 24 h et de 7 jours sont calculées à partir de lui : les deux copies tenues à part dans la mémoire des réglages disparaissent.
+- Si la mémoire flash refuse une écriture, les relevés restent en attente (64 au plus) et le journal le signale, au lieu de les perdre sans rien dire.
+- Au premier démarrage, les relevés de l'ancien fichier (versions 4.x) sont repris, puis l'ancien fichier est effacé.
+
 ## 5.0.0
 - **Le module passe sur le socle commun** (le même que les radiateurs) : Wi-Fi, page, journal, mise à jour, surveillance et réglages MQTT sont ceux du socle. Le bus du spa, les commandes, « Prêt pour… », « J'ai fini », la veille hors-gel, l'horloge et la filtration ne changent pas.
 - **Le bus reste prioritaire** : la page, le réseau et la mise à jour ne sont servis que quand le bus est libre, avec au moins un tour par seconde pendant l'envoi des commandes, comme avant.
