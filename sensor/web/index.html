@@ -429,6 +429,10 @@ html.dark .ch-filt{fill-opacity:.18}
 .clock{align-items:center;text-align:center}
 .bigclk{font-size:60px;font-weight:800;letter-spacing:-2px;line-height:1.1}
 .bigver{font-size:34px;font-weight:800;letter-spacing:-1px;margin-bottom:6px}
+.cxov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:200;padding:16px}
+.cxov.v{display:flex}
+.cxov form{background:var(--card);color:var(--text);border-radius:20px;padding:18px;width:100%;max-width:340px;box-shadow:var(--shadow)}
+.cxov .err{color:var(--warn);min-height:1.2em}
 </style>
 </head>
 <body>
@@ -539,6 +543,7 @@ html.dark .ch-filt{fill-opacity:.18}
       <a href="#maj"><span class="lt">Mise à jour</span><span class="lv" id="pFw"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#etat"><span class="lt">État du module</span><span class="lv" id="pMod"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#reseau"><span class="lt">Réseau Wi-Fi</span><span class="lv" id="pNet"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#securite"><span class="lt">Mot de passe</span><span class="lv" id="pSec"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#ha"><span class="lt">Home Assistant</span><span class="lv" id="pHa"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#affichage"><span class="lt">Affichage de l'accueil</span><span class="lv" id="pAff"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#application"><span class="lt">Application</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
@@ -675,6 +680,22 @@ html.dark .ch-filt{fill-opacity:.18}
       <label class="fld">Mot de passe<input type="password" id="mqPass" maxlength="64" autocomplete="new-password"></label>
       <button class="btn primary" id="mqSave">Enregistrer et redémarrer</button>
       <p class="small">Le module redémarre pour appliquer les réglages (environ 10 secondes).</p>
+    </section>
+  </div>
+
+  <!-- ===================== Mot de passe (socle) ===================== -->
+  <div class="panel" data-tab="securite" data-up="menu">
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Mot de passe</h2><span class="cst" id="secSt">-</span></div>
+    <section class="card">
+      <p class="small" style="margin:4px 0 6px">Sans mot de passe, tout appareil branché sur votre Wi-Fi peut piloter le spa. Avec un mot de passe, la page reste lisible par tous, mais chaque commande le demande une fois par appareil (10 jours).</p>
+      <label class="fld">Nouveau mot de passe (8 à 32 caractères)<input type="password" id="secA" maxlength="32" autocomplete="new-password"></label>
+      <label class="fld">Encore une fois<input type="password" id="secB" maxlength="32" autocomplete="new-password"></label>
+      <button class="btn primary" id="secSave">Enregistrer</button>
+      <p class="small">Changer le mot de passe déconnecte les autres appareils.</p>
+    </section>
+    <section class="card">
+      <p class="small" style="margin:4px 0 6px" id="secSess"></p>
+      <button class="btn" id="secMoi">Déconnecter cet appareil</button> <button class="btn" id="secTous">Déconnecter tous les appareils</button>
     </section>
   </div>
 
@@ -857,6 +878,12 @@ html.dark .ch-filt{fill-opacity:.18}
   </div>
 </main>
 <div class="toast" id="toast"></div>
+<div class="cxov" id="cxOv"><form id="cxForm"><h2 style="margin-top:0">Mot de passe</h2>
+  <p class="small">Le module est protégé : tapez le mot de passe pour piloter le spa depuis cet appareil (10 jours).</p>
+  <label class="fld">Mot de passe<input type="password" id="cxMdp" autocomplete="current-password"></label>
+  <p class="small err" id="cxErr"></p>
+  <button class="btn primary" type="submit" id="cxOk">Se connecter</button> <button class="btn" type="button" id="cxNon">Annuler</button>
+</form></div>
 <div class="sheetbg hide" id="finBg" role="dialog" aria-modal="true" aria-labelledby="finTitle">
   <div class="sheet">
     <div class="grab"></div>
@@ -870,7 +897,37 @@ html.dark .ch-filt{fill-opacity:.18}
 <script>
 // 5.0.0 (socle commun) : chaque requête au module porte l'en-tête X-Socle (le module refuse une action venue d'une
 // autre page que l'application).
-(function(f){ window.fetch=function(u,o){ if(typeof u==='string' && u.charAt(0)==='/'){ o=o||{}; var h={}; var src=o.headers||{}; for(var k in src) h[k]=src[k]; h['X-Socle']='1'; o.headers=h; } return f(u,o); }; })(window.fetch.bind(window));
+// 5.2.0 : mot de passe du socle. Une action refusée (401, pas de session) ouvre la fenêtre du mot de passe, puis la
+// requête est renvoyée telle quelle une fois connecté ; « Annuler » rend la réponse refusée à l'appelant.
+(function(f){
+  var attente=null;
+  function el(id){ return document.getElementById(id); }
+  function connexion(){
+    if(attente) return attente;
+    attente=new Promise(function(fin){
+      el('cxErr').textContent=''; el('cxMdp').value=''; el('cxOv').classList.add('v'); setTimeout(function(){ el('cxMdp').focus(); },50);
+      function clore(ok){ el('cxOv').classList.remove('v'); attente=null; el('cxForm').onsubmit=null; el('cxNon').onclick=null; fin(ok); }
+      el('cxNon').onclick=function(){ clore(false); };
+      el('cxForm').onsubmit=function(e){
+        e.preventDefault(); var m=el('cxMdp').value; if(!m) return;
+        el('cxOk').disabled=true;
+        f('/api/connexion?mdp='+encodeURIComponent(m),{method:'POST',headers:{'X-Socle':'1'}}).then(function(r){ return r.json(); })
+          .then(function(j){ if(j.ok===false){ var t=j.error||'refusé'; el('cxErr').textContent=t.charAt(0).toUpperCase()+t.slice(1)+'.'; } else clore(true); })
+          .catch(function(){ el('cxErr').textContent='Module injoignable.'; })
+          .then(function(){ el('cxOk').disabled=false; });
+      };
+    });
+    return attente;
+  }
+  window.fetch=function(u,o){
+    if(typeof u!=='string' || u.charAt(0)!=='/') return f(u,o);
+    o=o||{}; var h={}; var src=o.headers||{}; for(var k in src) h[k]=src[k]; h['X-Socle']='1'; o.headers=h;
+    return f(u,o).then(function(r){
+      if(r.status!==401 || u.indexOf('/api/connexion')===0) return r;
+      return connexion().then(function(ok){ return ok ? f(u,o) : r; });
+    });
+  };
+})(window.fetch.bind(window));
 (function(){
   var $ = function(id){ return document.getElementById(id); };
   var S = {};
@@ -1229,6 +1286,29 @@ html.dark .ch-filt{fill-opacity:.18}
       .then(function(r){ toast(r.ok?'Enregistré':('Refusé : '+(r.error||r.msg||''))); mqLoad(); })
       .catch(function(){ toast('Échec de l\'enregistrement'); });
   };
+
+  // ---------- mot de passe (socle)
+  function secLoad(){
+    fetch('/api/module').then(function(r){ return r.json(); }).then(function(m){
+      $('secSt').textContent=m.auth?'Actif':'Aucun'; $('secSt').className='cst'+(m.auth?' ok':' warn');
+      $('pSec').textContent=m.auth?'Actif':'Aucun';
+      $('secSess').textContent=m.auth?((m.connecte?'Cet appareil est connecté. ':'Cet appareil n\'est pas connecté. ')+m.sessions+' appareil(s) connecté(s) au total.'):'Aucun mot de passe : personne n\'a besoin de se connecter.';
+      $('secMoi').classList.toggle('hide',!m.auth); $('secTous').classList.toggle('hide',!m.auth);
+    }).catch(function(){});
+  }
+  $('secSave').onclick=function(){
+    var a=$('secA').value, b=$('secB').value;
+    if(a.length<8 || a.length>32){ toast('8 à 32 caractères'); return; }
+    if(a!==b){ toast('Les deux mots de passe diffèrent'); return; }
+    post('/api/securite?mdp='+encodeURIComponent(a)).then(function(r){
+      if(r.ok===false){ toast('Refusé : '+(r.error||'')); return; }
+      $('secA').value=$('secB').value=''; toast('Enregistré : les autres appareils devront se reconnecter'); secLoad();
+    });
+  };
+  $('secMoi').onclick=function(){ post('/api/deconnexion').then(function(){ toast('Cet appareil est déconnecté'); secLoad(); }); };
+  $('secTous').onclick=function(){ if(confirm('Déconnecter tous les appareils, celui-ci compris ?')) post('/api/deconnexion/tous').then(function(){ toast('Tous les appareils sont déconnectés'); secLoad(); }); };
+  window.addEventListener('hashchange',function(){ if(location.hash==='#securite'||location.hash==='#menu') secLoad(); });
+  secLoad();
 
   function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
   $('qClear').onclick=function(){ post('/api/queue/clear').then(function(r){ toast(r.ok?('File vidée ('+r.msg+')'):'Échec'); }); };
