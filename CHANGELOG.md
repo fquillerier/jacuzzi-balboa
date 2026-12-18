@@ -2,6 +2,15 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.0.0
+- **Le module passe sur le socle commun** (le même que les radiateurs) : Wi-Fi, page, journal, mise à jour, surveillance et réglages MQTT sont ceux du socle. Le bus du spa, les commandes, « Prêt pour… », « J'ai fini », la veille hors-gel, l'horloge et la filtration ne changent pas.
+- **Le bus reste prioritaire** : la page, le réseau et la mise à jour ne sont servis que quand le bus est libre, avec au moins un tour par seconde pendant l'envoi des commandes, comme avant.
+- **Un seul firmware** : la version de secours disparaît. **La Semaine type est retirée.** Home Assistant revient dans une prochaine version, avec une nouvelle liste d'entités.
+- Mise à jour manuelle : le fichier s'envoie depuis la page (Mise à jour › Depuis un fichier .bin), le port 8080 disparaît, tout comme l'accès telnet.
+- Journal : celui du socle (120 lignes, gardé après un redémarrage et une coupure de courant). L'ancien fichier du journal est effacé.
+- Au premier démarrage, les réglages MQTT et le nom affiché sont repris par le socle. Les autres réglages du spa restent en place.
+- Le module surveille lui-même le réseau, la page et la mémoire (socle) : après 30 min sans Wi-Fi au lieu de 5, il redémarre.
+
 ## 4.2.0
 - **Deux firmwares publiés à chaque version, à partir du même code :**
   - `jacuzzi-update.bin` : version complète, avec l'application du module (inchangée) ;
