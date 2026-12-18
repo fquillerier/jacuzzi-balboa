@@ -52,4 +52,3 @@ def generate(src_name, dst_name):
 
 
 generate("index.html", "webui.h")
-generate("light.html", "webui_light.h")

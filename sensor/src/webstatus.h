@@ -19,10 +19,7 @@ String jsonEscape(const String& s) {
   return out;
 }
 
-extern char otaState[96];
 extern uint8_t spyMode;
-extern volatile int otaPct;
-extern TaskHandle_t otaTask;
 bool keyValid(const String& h);  // keys.h
 
 #include <stdarg.h>
@@ -103,14 +100,14 @@ size_t statusJson(char* out, size_t cap) {
   j.num("timeToTemp", timeToTempMin());
   j.num("queue", sendBuffer.itemCount());
   j.boolean("panel", panelDetected);
-  j.boolean("mqttOk", mqttEnabled && mqtt.isConnected());
+  j.boolean("mqttOk", socle::mqtt().connecte());
   j.num("uptime", lastUptime);
   j.str("msg", panelMsg.c_str());
   // true while the display text was seen in the last 60 s (Balboa alternates error codes with the temperature)
   j.boolean("msgActive", panelMsgSeen && millis() - panelMsgSeen < 60000UL);
   j.num("p5", pin5Rate);
-  j.str("ota", otaState);
-  j.num("otaPct", otaPct);
+  j.str("ota", otaTask ? "download" : "");   // téléchargement par le socle (après redémarrage)
+  j.num("otaPct", -1);
   j.boolean("sniff", sniffOn);
   j.boolean("lfr", logFrames);
   j.boolean("filt", spaFilt);
@@ -134,14 +131,12 @@ String infoJson() {
   JsonBuf j(b, sizeof(b));
   j.raw("{");
   j.str("fw", FW_VERSION);
-  j.str("variant", FW_VARIANT);
   j.str("ip", WiFi.localIP().toString().c_str());
   j.str("mac", WiFi.macAddress().c_str());
-  j.str("host", NET_NAME);
+  j.str("host", socle::noyau().identite().nom);
   j.str("boot", bootReason.c_str());
   j.num("boots", bootCount);
-  j.boolean("mqtt", mqttEnabled);
-  j.boolean("mqttTls", mqttTlsOn);
+  j.boolean("mqtt", socle::mqtt().actif());
   j.raw("}");
   return String(b);
 }
@@ -149,19 +144,6 @@ String infoJson() {
 // GET /api/info
 void handleApiInfo() {
   webserver.send(200, "application/json", infoJson());
-}
-
-// The page is stored gzip-compressed (about 3 times smaller, so about 3 times less time with the loop blocked
-// while it is sent). The phone keeps it and only asks whether it changed (ETag): 304, nothing to send.
-void handleRoot() {
-  webserver.sendHeader("Cache-Control", "no-cache");
-  webserver.sendHeader("ETag", INDEX_ETAG);
-  if (webserver.header("If-None-Match") == INDEX_ETAG) {
-    webserver.send(304);
-    return;
-  }
-  webserver.sendHeader("Content-Encoding", "gzip");
-  webserver.send_P(200, "text/html", (PGM_P)INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
 }
 
 // The original minimal status page from the upstream project, kept for debugging
@@ -319,15 +301,6 @@ void handleApiMode() {
   }
 }
 
-// POST /api/wifireset - forget the saved WiFi and restart into the setup hotspot
-void handleApiWifiReset() {
-  sendApiResult(true, "restarting");
-  delay(500);
-  WiFiManager wm;
-  wm.resetSettings();
-  restartWith("changement de réseau Wi-Fi depuis la page");
-}
-
 // POST /api/restart
 void handleApiRestart() {
   sendApiResult(true, "restarting");
@@ -435,36 +408,6 @@ void handleApiConfigPost() {
   prefs.putString("uiTitle", title);
   prefs.putString("uiCfg", cfg);
   sendApiResult(true, "saved");
-}
-
-// GET /api/mqtt -> broker settings (the password itself is never sent back)
-void handleApiMqttGet() {
-  String j = "{\"host\": \"" + jsonEscape(String(mqttHost)) + "\", \"port\": \"" + jsonEscape(String(mqttPort)) +
-             "\", \"user\": \"" + jsonEscape(String(mqttUser)) + "\", \"passSet\": " + String(strlen(mqttPass) > 0 ? "true" : "false") + "}";
-  webserver.send(200, "application/json", j);
-}
-
-// POST /api/mqtt  (form fields: host, port, user, pass, keep=1 to keep the saved password)
-// Saves the settings and restarts the module. Empty host = MQTT off.
-void handleApiMqttPost() {
-  String host = webserver.arg("host"); host.trim();
-  String port = webserver.arg("port"); port.trim();
-  String user = webserver.arg("user"); user.trim();
-  String pass = webserver.arg("pass");
-  bool keep = webserver.arg("keep") == "1";
-  long p = port.length() ? port.toInt() : 1883;
-  if (host.length() >= sizeof(mqttHost) || user.length() >= sizeof(mqttUser) || pass.length() >= sizeof(mqttPass)) {
-    sendApiResult(false, "trop long"); return;
-  }
-  if (host.indexOf(' ') >= 0 || host.indexOf("://") >= 0) { sendApiResult(false, "serveur : nom seul, sans http:// ni espace"); return; }
-  if (p < 1 || p > 65535) { sendApiResult(false, "port invalide"); return; }
-  prefs.putString("mqttHost", host);
-  prefs.putString("mqttPort", String(p));
-  prefs.putString("mqttUser", user);
-  if (!keep) prefs.putString("mqttPass", pass);
-  sendApiResult(true, "saved");
-  delay(500);
-  restartWith(host.length() ? "réglages MQTT modifiés depuis la page" : "MQTT désactivé depuis la page");
 }
 
 // ---------------------------------------------------------------------------

@@ -84,6 +84,7 @@ header{gap:8px}
 .nextlnk{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);text-decoration:none;min-height:44px}
 .nextlnk .sub{flex:1}
 .nextlnk:has(#schedNext:empty){display:none}
+a[href="#semaine"]{display:none!important}
 .chev{color:var(--muted);font-size:20px;line-height:1}
 .seg.two{grid-template-columns:repeat(2,1fr);margin-bottom:12px}
 #targetHint:empty,#ttt:empty{display:none}
@@ -699,7 +700,7 @@ html.dark .ch-filt{fill-opacity:.18}
     </details>
     <details class="card fold"><summary>Depuis un fichier .bin</summary>
       <p class="small">Pour un module sans accès à Internet : fichier <b>jacuzzi-update.bin</b> téléchargé sur GitHub, puis envoyé au module.</p>
-      <a class="btn wide" id="otaLink" href="#">Choisir le fichier</a>
+      <input type="file" id="otaFile" accept=".bin" class="hide"><a class="btn wide" id="otaLink" href="#">Choisir le fichier</a>
     </details>
   </div>
 
@@ -867,6 +868,9 @@ html.dark .ch-filt{fill-opacity:.18}
 </div>
 
 <script>
+// 5.0.0 (socle commun) : chaque requête au module porte l'en-tête X-Socle (le module refuse une action venue d'une
+// autre page que l'application).
+(function(f){ window.fetch=function(u,o){ if(typeof u==='string' && u.charAt(0)==='/'){ o=o||{}; var h={}; var src=o.headers||{}; for(var k in src) h[k]=src[k]; h['X-Socle']='1'; o.headers=h; } return f(u,o); }; })(window.fetch.bind(window));
 (function(){
   var $ = function(id){ return document.getElementById(id); };
   var S = {};
@@ -887,7 +891,7 @@ html.dark .ch-filt{fill-opacity:.18}
   }
   // At start-up, /api/init returns in one request what five requests used to load (the module serves one request
   // per turn of its loop). The first call of each of these paths takes its part; later calls ask the module again.
-  var INIT_PARTS={'/api/info':'info','/api/config':'config','/api/keys':'keys','/api/sched':'sched','/api/veille':'veille'}, INIT_USED={};
+  var INIT_PARTS={'/api/info':'info','/api/config':'config','/api/keys':'keys','/api/veille':'veille'}, INIT_USED={};
   var INIT=apiFetch('/api/init');
   function api(path){
     var k=INIT_PARTS[path];
@@ -1193,18 +1197,24 @@ html.dark .ch-filt{fill-opacity:.18}
   ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), v:tileVal(k)}; render(); cmd(k, featName(k)); pendPoll(); }; });
   var mb=$('modes').querySelectorAll('button');
   for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); pendPoll(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
-  $('otaLink').href='http://'+location.hostname+':8080/update';
+  $('otaLink').onclick=function(e){ e.preventDefault(); $('otaFile').click(); };
+  $('otaFile').onchange=function(){
+    var f=this.files[0]; if(!f) return;
+    if(!confirm('Installer le fichier '+f.name+' ? Le module redémarre ensuite.')) return;
+    var fd=new FormData(); fd.append('firmware',f,f.name); toast('Envoi du fichier…');
+    fetch('/update',{method:'POST',body:fd}).then(function(r){ return r.json(); }).then(function(r){ toast(r.ok?'Installé, redémarrage…':('Échec : '+(r.error||''))); }).catch(function(){ toast('Échec de l\'envoi'); });
+  };
   $('wifiReset').onclick=function(){
     if(!confirm('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
-    fetch('/api/wifireset',{method:'POST'}).then(function(){ toast('Redémarrage. Connectez-vous à « Jacuzzi-Setup ».'); });
+    fetch('/api/wifi/oublier',{method:'POST'}).then(function(){ toast('Redémarrage. Connectez-vous à « Jacuzzi-Setup ».'); });
   };
 
   // ---- MQTT settings ----
   var MQ={passSet:false};
   function mqLoad(){
     fetch('/api/mqtt').then(function(r){ return r.json(); }).then(function(r){
-      $('mqHost').value=r.host||''; $('mqPort').value=r.port||'1883'; $('mqUser').value=r.user||'';
-      MQ.passSet=!!r.passSet; $('mqPass').value=''; $('mqPass').placeholder=MQ.passSet?'inchangé':'';
+      $('mqHost').value=r.actif?(r.hote||''):''; $('mqPort').value=r.port||'1883'; $('mqUser').value=r.util||'';
+      MQ.passSet=!!r.aMdp; $('mqPass').value=''; $('mqPass').placeholder=MQ.passSet?'inchangé':'';
     }).catch(function(){});
   }
   mqLoad();
@@ -1212,11 +1222,11 @@ html.dark .ch-filt{fill-opacity:.18}
     var host=$('mqHost').value.trim(), port=$('mqPort').value.trim()||'1883', pass=$('mqPass').value;
     if(host && /\s|:\/\//.test(host)){ toast('Serveur : le nom seul, sans http:// ni espace'); return; }
     if(!confirm(host?'Enregistrer et redémarrer le module ?':'Désactiver MQTT et redémarrer le module ?')) return;
-    var keep=(pass==='' && MQ.passSet && host)?'1':'0';
-    var body='host='+encodeURIComponent(host)+'&port='+encodeURIComponent(port)+'&user='+encodeURIComponent($('mqUser').value.trim())+'&pass='+encodeURIComponent(pass)+'&keep='+keep;
+    // Socle : mot de passe vide = inchangé ; port 8883 = connexion chiffrée. Appliqué sans redémarrer.
+    var body='actif='+(host?'1':'0')+'&hote='+encodeURIComponent(host)+'&port='+encodeURIComponent(port)+'&util='+encodeURIComponent($('mqUser').value.trim())+'&mdp='+encodeURIComponent(pass)+'&tls='+(port==='8883'?'1':'0');
     fetch('/api/mqtt',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
       .then(function(r){ return r.json(); })
-      .then(function(r){ toast(r.ok?'Enregistré. Redémarrage…':('Refusé : '+r.msg)); })
+      .then(function(r){ toast(r.ok?'Enregistré':('Refusé : '+(r.error||r.msg||''))); mqLoad(); })
       .catch(function(){ toast('Échec de l\'enregistrement'); });
   };
 
@@ -1696,7 +1706,7 @@ html.dark .ch-filt{fill-opacity:.18}
     var same=d.toDateString()===now.toDateString(), tom=new Date(now.getTime()+86400000).toDateString()===d.toDateString();
     return (same?'aujourd\'hui':tom?'demain':j+' '+d.getDate()+'/'+p2(d.getMonth()+1))+' à '+fmtHM(d.getHours(),d.getMinutes());
   }
-  function loadSched(edit){
+  function loadSched(edit){ return; // 5.0.0 : Semaine type retirée
     api('/api/sched').then(function(r){
       if(!r || r.w===undefined) return;
       if(edit!==false){ SC={en:r.en, w:r.w, o:r.o}; renderSched(); }
@@ -2300,8 +2310,14 @@ html.dark .ch-filt{fill-opacity:.18}
   function wqTxt(r){ return r>=-60?'excellent':(r>=-67?'bon':(r>=-75?'moyen':(r>=-82?'faible':'très faible'))); }
   function wBars(r){ var b=document.createElement('span'); b.className='bars q'+wq(r); for(var i=0;i<4;i++) b.appendChild(document.createElement('i')); b.setAttribute('aria-hidden','true'); return b; }
   var WIFI='';
+  function wifiSocle(r){ // 5.0.0 : état Wi-Fi du socle, aux noms qu'utilise cette page
+    if(!r || r.ssid===undefined) return r;
+    r.ch=r.canal; r.scanning=r.recherche?1:0; r.scanAt=r.rechercheA; r.job=r.travail; r.last=r.dernier; r.lastOk=r.dernierOk?1:0; r.lastAt=r.dernierA;
+    r.nets=(r.reseaux||[]).map(function(n){ return {ssid:n.ssid,bssid:n.bssid,rssi:n.rssi,ch:n.canal,open:n.ouvert?1:0}; });
+    return r;
+  }
   function loadWifi(){
-    api('/api/wifi').then(function(r){
+    api('/api/wifi').then(wifiSocle).then(function(r){
       if(!r || r.ssid===undefined) return;
       var c=$('wCur'); c.textContent='';
       $('wGauge').style.width=r.ssid?Math.max(5,Math.min(100,(r.rssi+90)*2.5))+'%':'0'; $('wGauge').className=r.ssid&&r.rssi<-80?'lo':'ok';
