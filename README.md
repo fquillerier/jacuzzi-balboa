@@ -188,7 +188,7 @@ Les **mises à jour** se font ensuite par Wi-Fi ; il n'est plus nécessaire de r
 4. **Installer le firmware** sur l'ESP32 depuis l'ordinateur (voir plus bas), **avant** de le brancher au spa.
 5. **Couper le spa au tableau**, brancher la prise sur **J70**, ergot à gauche comme celle du ML700 sur J72, le « 1 » gravé côté triangle (en haut à droite).
 6. Remettre le spa sous tension. Avant de brancher l'ESP32, **mesurer le point milieu du pont diviseur** : environ 2,8 V, jamais plus de 3,5 V.
-7. Brancher l'ESP32 sur le **chargeur USB**, se connecter au Wi-Fi « Jacuzzi-Setup », puis ouvrir **http://jacuzzi.local**.
+7. Brancher l'ESP32 sur le **chargeur USB**, se connecter au Wi-Fi « Jacuzzi-Setup », puis ouvrir **http://spa.local**.
 8. **Test en lecture seule :** la température et le mode affichés doivent correspondre au ML700.
    - Aucune donnée : **inverser les fils A et B**.
    - « Signal de sélection non détecté » : vérifier le fil du circuit 2 et le pont diviseur.
@@ -226,7 +226,7 @@ Le décodage des trames du bus (`sensor/src/glframe.h`) est testé sur le PC ave
 1. Alimentez l'ESP32. Sur le téléphone, le réseau Wi-Fi **Jacuzzi-Setup** apparaît : connectez-vous-y.
 2. La page de configuration s'ouvre (sinon, allez sur `http://192.168.4.1`). Choisissez votre réseau et saisissez son mot de passe. Laissez les champs MQTT vides si vous n'utilisez pas Home Assistant.
 3. L'ESP32 redémarre et rejoint votre réseau.
-4. Page du spa : **http://jacuzzi.local** (ou l'adresse IP de l'ESP32 indiquée par la box).
+4. Page du spa : **http://spa.local** (ou l'adresse IP de l'ESP32 indiquée par la box).
 5. **Adresse IP fixe (conseillé)** : le module reçoit son adresse de la box (DHCP, dans votre plage 192.168.1.x). Il apparaît dans la liste des appareils de la box sous le nom **Jacuzzi-Spa-Balboa**. Dans la box, réservez-lui une adresse (« bail statique » / « IP fixe », par exemple 192.168.1.50) ; l'adresse IP et l'adresse **MAC** sont aussi affichées dans **Réglages → Réseau et module**. Note : 192.168.4.1 ne sert qu'à la première configuration, sur le Wi-Fi « Jacuzzi-Setup ».
 6. **Choix du réseau Wi-Fi** : **Réglages → Réseau et module → Rechercher les réseaux** liste les réseaux visibles avec leur force. Repère : meilleur que −60 dBm excellent, −60 à −70 bon, −70 à −80 faible (coupures possibles), au-delà de −80 inutilisable. Choisir un réseau puis saisir son mot de passe : si la connexion échoue en 25 s, le module revient seul à l'ancien réseau.
 
@@ -241,7 +241,7 @@ Si le réseau enregistré est indisponible au démarrage, le point d'accès Jacu
 
 ## Aperçu de la page web
 
-Captures de la page **http://jacuzzi.local** sur un téléphone, **avec des données simulées** (températures, trames et journal sont des exemples, pas des relevés de votre spa). Depuis la version 4.0, la page a **trois onglets** (Accueil, Historique, Plus) et un **thème clair ou sombre** (Plus → Application : Auto suit le réglage du téléphone). Chaque page a sa propre adresse, à mettre en favori : `http://jacuzzi.local/#pret`, `#historique`, `#menu`, `#filtration`, `#horloge`, `#reseau`, `#journal`, `#espion`… Les adresses de la 3.x (`#programmes`, `#reglages`) mènent à la page correspondante.
+Captures de la page **http://spa.local** sur un téléphone, **avec des données simulées** (températures, trames et journal sont des exemples, pas des relevés de votre spa). Depuis la version 4.0, la page a **trois onglets** (Accueil, Historique, Plus) et un **thème clair ou sombre** (Plus → Application : Auto suit le réglage du téléphone). Chaque page a sa propre adresse, à mettre en favori : `http://spa.local/#pret`, `#historique`, `#menu`, `#filtration`, `#horloge`, `#reseau`, `#journal`, `#espion`… Les adresses de la 3.x (`#programmes`, `#reglages`) mènent à la page correspondante.
 
 <table>
 <tr>
@@ -354,7 +354,7 @@ Limite : en dehors de notre tour, le module ne sait pas à quel port une trame e
 
 **En ligne :** **Réglages → Rechercher une mise à jour**, choisir la version dans la liste (la plus récente est proposée par défaut), puis **Installer**. Le module télécharge la version choisie dans les [Releases de ce dépôt](https://github.com/fquillerier/jacuzzi-balboa/releases), vérifie le fichier (SHA-256) et redémarre. La liste permet aussi de **revenir à une version plus ancienne** (jusqu'à la 1.7.0, première version avec la mise à jour en ligne) ou de réinstaller la version actuelle ; les réglages sont gardés. Le téléphone doit avoir Internet. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
 
-**Manuelle :** **Réglages → Mise à jour manuelle (fichier)** (ou `http://jacuzzi.local:8080/update`), puis envoyez `jacuzzi-update.bin`.
+**Manuelle :** **Réglages → Mise à jour manuelle (fichier)** (ou `http://spa.local:8080/update`), puis envoyez `jacuzzi-update.bin`.
 
 ## Home Assistant (MQTT)
 

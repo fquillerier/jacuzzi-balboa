@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.1
+
+- Socle 0.25.0, qui comprend la 0.24.1 : la page web est contrôlée toutes les 10 s et relancée si elle ne répond plus après une coupure du Wi-Fi (redémarrage du module au bout de 2 min), et le point d'accès de réglage ne s'ouvre qu'après 5 min sans Wi-Fi.
+- Le module répond à http://spa.local (l'ancienne adresse jacuzzi.local marche encore). Home Assistant et MQTT ne changent pas. Socle 0.25.0.
+
 ## 5.5.0
 
 - La page du spa est maintenant la page commune du socle, la même que celle des radiateurs : menu Plus, État du module, journal, Mise à jour (avec ses étapes), Réseau Wi-Fi, Home Assistant, Sécurité, Apparence et météo viennent du socle ; le spa garde ses écrans (accueil, Prêt pour…, absence, filtration, horloge, affichage de l'accueil, espion, dépannage).
