@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.0
+
+- La page du spa est maintenant la page commune du socle, la même que celle des radiateurs : menu Plus, État du module, journal, Mise à jour (avec ses étapes), Réseau Wi-Fi, Home Assistant, Sécurité, Apparence et météo viennent du socle ; le spa garde ses écrans (accueil, Prêt pour…, absence, filtration, horloge, affichage de l'accueil, espion, dépannage).
+- La ville de la météo est celle du socle (Plus › Apparence et météo) : à ressaisir une fois.
+- La page n'existe plus qu'en français, au format 24 h.
+- Sauvegarde des paramètres complète : en plus des réglages du module, les réglages du spa (programmes, veille hors-gel, codes des touches, affichage de l'accueil). Socle 0.24.0.
+
 ## 5.4.0
 
 - Journal et Espion présentés comme sur les radiateurs : dans État du module, les 10 dernières lignes du journal et les 5 dernières trames de l'espion, avec « Tout voir ».

@@ -1,4 +1,6 @@
-"""Generate src/webui.h from web/index.html.
+"""Generate src/webui.h from web/appareil.html, assembled with the common page of esp32-socle (5.5.0).
+
+The socle is taken at the commit pinned in platformio.ini (cloned once into .pio/socle-<sha>).
 
 Runs automatically before every PlatformIO build (extra_scripts in platformio.ini)
 and can also be run by hand:  python web/gen_webui.py
@@ -18,13 +20,35 @@ def c_array(name, data):
     return "const uint8_t %s[] PROGMEM = {\n  %s\n};\n" % (name, ",\n  ".join(rows))
 
 
+def socle_web():
+    import re, subprocess
+    ini = open(os.path.join(ROOT, "platformio.ini"), encoding="utf-8").read()
+    sha = re.search(r"esp32-socle\.git#([0-9a-f]+)", ini).group(1)
+    local = os.environ.get("SOCLE_DIR")  # développement : un esp32-socle déjà présent
+    if local:
+        return os.path.join(local, "web"), os.path.join(local, "outils")
+    d = os.path.join(ROOT, ".pio", "socle-" + sha[:12])
+    if not os.path.exists(os.path.join(d, "web", "socle.html")):
+        subprocess.check_call(["git", "clone", "-q", "https://github.com/fquillerier/esp32-socle.git", d])
+        subprocess.check_call(["git", "-C", d, "checkout", "-q", sha])
+    return os.path.join(d, "web"), os.path.join(d, "outils")
+
+
+def assembled_html():
+    import importlib.util
+    web, outils = socle_web()
+    spec = importlib.util.spec_from_file_location("assembler", os.path.join(outils, "assembler.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.assembler(web, os.path.join(ROOT, "web", "appareil.html"), "Spa")
+
+
 def generate(src_name, dst_name):
     """One header per page: webui.h (full app) and webui_light.h (4.2: backup page of the light firmware).
     Both define the same symbols; sensor.cpp includes one of them (LIGHT_UI)."""
     src = os.path.join(ROOT, "web", src_name)
     dst = os.path.join(ROOT, "src", dst_name)
-    with open(src, "r", encoding="utf-8") as f:
-        html = f.read()
+    html = assembled_html()
     # The page is stored gzip-compressed (served with Content-Encoding: gzip): about 3 times smaller, so the
     # ESP32 spends about 3 times less time sending it. mtime=0 keeps the output identical from one build to the next.
     raw = html.encode("utf-8")
@@ -51,4 +75,4 @@ def generate(src_name, dst_name):
         print("%s regenerated" % dst_name)
 
 
-generate("index.html", "webui.h")
+generate("appareil.html", "webui.h")
