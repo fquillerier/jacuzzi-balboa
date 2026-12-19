@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.3.1
+- Écran de mise à jour : les étapes suivent l'installation par le socle (téléchargement avec son pourcentage réel, vérification et écriture, redémarrage), et une dernière étape **« Mise à jour réussie »** s'affiche quand la page revient avec la nouvelle version.
+
 ## 5.3.0
 - **Home Assistant revient**, avec la nouvelle liste de 52 entités, toutes en `spa_…` : le thermostat (consigne et mode Standard, Économie ou Veille), les pompes, l'éclairage, « Prêt pour… » (jour, heure, température, remise en veille), « J'ai fini », la veille hors-gel, les horaires de filtration (appliquer, relire), les mesures et le diagnostic. Il passe par le MQTT du socle, réglé dans la page.
 - Le module fait lui-même les appuis sur les touches et vérifie l'afficheur, comme pour la page. « Dernière commande » dit si une demande a été faite ou refusée, et pourquoi.
