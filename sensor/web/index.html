@@ -748,6 +748,31 @@ html.dark .ch-filt{fill-opacity:.18}
     <section class="card">
       <button class="btn danger wide" id="restart" style="margin-top:0">Redémarrer le module</button>
     </section>
+    <div id="logBox">
+    <div class="label" style="margin:14px 4px 6px">Journal</div>
+    <section class="card">
+      <div class="frow"><input type="checkbox" id="lfr"><label for="lfr" style="font-size:15px">Enregistrer les trames du spa (lignes R)</label></div>
+      <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
+      <p class="small" style="margin:2px 0 8px">Cochez, appuyez sur une touche du clavier du spa, puis notez ci-dessous ce que vous avez pressé. Le code apparaît dans le journal avec la lettre « P ».</p>
+      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Jets 3" autocomplete="off"><button class="btn sm" id="noteAdd" style="margin:0">Ajouter la note</button></div>
+      <div class="lrow">
+        <select id="lf" aria-label="Filtre">
+          <option value="">Tout</option>
+          <option value="TWP">Commandes et clavier</option>
+          <option value="PM">Clavier et notes</option>
+          <option value="E">Erreurs seulement</option>
+          <option value="RM">Messages du spa</option>
+        </select>
+      </div>
+      <button class="btn sm" id="lPause">Pause</button>
+      <button class="btn sm" id="lCopy">Copier</button>
+      <button class="btn sm" id="lExport">Exporter</button>
+      <button class="btn sm" id="lClear">Vider</button>
+      <div class="small" style="margin-top:8px">Le journal est conservé après un redémarrage. Après une coupure de courant, seules les 40 dernières lignes environ restent.</div>
+      <div class="small" style="margin-top:4px">R reçu · T envoyé · P clavier du spa · W depuis la page · S système · E erreur · M note</div>
+      <div class="log" id="log"></div>
+    </section>
+    </div>
   </div>
 
   <!-- ===================== Application ===================== -->
@@ -795,31 +820,7 @@ html.dark .ch-filt{fill-opacity:.18}
     </section>
     <div id="depBody" hidden>
     <section class="card selrow"><span class="dot" id="selDot"></span><span id="selTxt">Signal de sélection : en attente</span></section>
-    <div class="seg sseg n3" data-grp="d"><button data-s="journal">Journal</button><button data-s="espion">Espion du bus</button><button data-s="touches">Touches</button></div>
-    <div class="sub-panel" id="logBox" data-grp="d" data-s="journal">
-    <section class="card">
-      <div class="frow"><input type="checkbox" id="lfr"><label for="lfr" style="font-size:15px">Enregistrer les trames du spa (lignes R)</label></div>
-      <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
-      <p class="small" style="margin:2px 0 8px">Cochez, appuyez sur une touche du clavier du spa, puis notez ci-dessous ce que vous avez pressé. Le code apparaît dans le journal avec la lettre « P ».</p>
-      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Jets 3" autocomplete="off"><button class="btn sm" id="noteAdd" style="margin:0">Ajouter la note</button></div>
-      <div class="lrow">
-        <select id="lf" aria-label="Filtre">
-          <option value="">Tout</option>
-          <option value="TWP">Commandes et clavier</option>
-          <option value="PM">Clavier et notes</option>
-          <option value="E">Erreurs seulement</option>
-          <option value="RM">Messages du spa</option>
-        </select>
-      </div>
-      <button class="btn sm" id="lPause">Pause</button>
-      <button class="btn sm" id="lCopy">Copier</button>
-      <button class="btn sm" id="lExport">Exporter</button>
-      <button class="btn sm" id="lClear">Vider</button>
-      <div class="small" style="margin-top:8px">Le journal est conservé après un redémarrage. Après une coupure de courant, seules les 40 dernières lignes environ restent.</div>
-      <div class="small" style="margin-top:4px">R reçu · T envoyé · P clavier du spa · W depuis la page · S système · E erreur · M note</div>
-      <div class="log" id="log"></div>
-    </section>
-    </div>
+    <div class="seg sseg n2" data-grp="d"><button data-s="espion">Espion du bus</button><button data-s="touches">Touches</button></div>
     <div class="sub-panel" id="spyBox" data-grp="d" data-s="espion">
     <section class="card">
       <div class="seg" id="spyModes">
@@ -2464,8 +2465,8 @@ html.dark .ch-filt{fill-opacity:.18}
   // 4.0: three tabs (Accueil, Historique, Plus); Plus opens pages, each with a back button
   var TABS=['spa','historique','menu','pret','semaine','absence','filtration','horloge','reseau','wifi','ha','maj','etat','application','affichage','depannage'], curTab='spa';
   var SCHED_PAGES=['pret','semaine','absence','filtration','horloge','menu'];
-  var SUB={d:'journal'}, SUB_TAB={d:'depannage'};
-  try{ var sv=JSON.parse(localStorage.getItem('subTabs')||'{}'); if(sv.d==='journal'||sv.d==='espion'||sv.d==='touches') SUB.d=sv.d; }catch(e){}
+  var SUB={d:'espion'}, SUB_TAB={d:'depannage'};
+  try{ var sv=JSON.parse(localStorage.getItem('subTabs')||'{}'); if(sv.d==='espion'||sv.d==='touches') SUB.d=sv.d; }catch(e){}
   // Dépannage behind an access code (0000): it keeps the key tests and raw codes away from casual use. This is not
   // a protection of the module: anyone on the local network can still reach its API (see README, Sécurité).
   var DEP_CODE='0000';
@@ -2485,14 +2486,15 @@ html.dark .ch-filt{fill-opacity:.18}
     setOpen($('schedBox'), SCHED_PAGES.indexOf(curTab)>=0);
     var dep=curTab==='depannage' && depOk();
     $('depLock').hidden=depOk(); $('depBody').hidden=!depOk(); $('depLockBtn').classList.toggle('hide',!depOk());
-    setOpen($('logBox'), dep && SUB.d==='journal');
+    setOpen($('logBox'), curTab==='etat');   // 5.3.3 : le journal est dans État du module
     setOpen($('spyBox'), (dep && SUB.d==='espion') || SP.mode>0);   // a running spy keeps recording
   }
   // address forms: #spa, #historique, #menu, a page (#filtration, #reseau…), or #journal / #espion; old 3.x addresses still work
   var OLD_HASH={programmes:'pret', chauffe:'pret', spaprog:'filtration', reglages:'menu', module:'etat'};
   function showTab(t){
     if(OLD_HASH[t]) t=OLD_HASH[t];
-    if(t==='journal'||t==='espion'||t==='touches'){ SUB.d=t; t='depannage'; }
+    if(t==='journal') t='etat';
+    if(t==='espion'||t==='touches'){ SUB.d=t; t='depannage'; }
     if(TABS.indexOf(t)<0) t='spa';
     var changed=t!==curTab; curTab=t;
     var up=t; [].forEach.call(document.querySelectorAll('.panel'),function(p){ var on=p.dataset.tab===t; p.classList.toggle('act',on); if(on && p.dataset.up) up=p.dataset.up; });
