@@ -9,6 +9,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 - Espion sur sa propre page, plus récentes en haut, avec une étiquette colorée par type de trame (FA état, AE message, FB touches) et « notre tour ». Le choix Arrêt / Simple / Avancé est dans État du module.
 - Prêt pour… : bouton « Modifier » à côté d'« Annuler » (et sur l'accueil) : il reprend l'heure, la température et la remise en veille du bain programmé et les remplace, sans annuler le bain ni toucher au mode du spa.
 - Prêt pour… : choix rapides « Aujourd'hui » puis « Demain » à 17 h, 19 h et 21 h ; « Autre moment » reste pour toute autre heure.
+- Plus de boîtes « OK » du navigateur : les confirmations s'affichent dans la page (Annuler / Confirmer) ; un repère de l'espion s'ajoute sans question.
 - Après une mise à jour, une page restée ouverte se recharge d'elle-même dès que le module annonce la nouvelle version (plus besoin de vider le cache).
 - Dépannage ne contient plus que les touches (toujours derrière le code d'accès).
 

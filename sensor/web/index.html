@@ -890,6 +890,7 @@ html.dark .ch-filt{fill-opacity:.18}
   </div>
 </main>
 <div class="toast" id="toast"></div>
+<div class="cxov" id="cfOv"><form id="cfForm"><p id="cfTxt" style="margin:0 0 14px;white-space:pre-line;line-height:1.45"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="cfNo" style="margin:0">Annuler</button><button type="submit" class="btn primary" id="cfOk" style="margin:0">Confirmer</button></div></form></div>
 <div class="cxov" id="cxOv"><form id="cxForm"><h2 style="margin-top:0">Mot de passe</h2>
   <p class="small">Le module est protégé : tapez le mot de passe pour piloter le spa depuis cet appareil (10 jours).</p>
   <label class="fld">Mot de passe<input type="password" id="cxMdp" autocomplete="current-password"></label>
@@ -1061,6 +1062,20 @@ html.dark .ch-filt{fill-opacity:.18}
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
+  // 5.4.0 : confirmations dans la page au lieu des boîtes OK du navigateur. conf(texte) ouvre la boîte et répond
+  // false ; « Confirmer » rejoue le même appui (clic ou choix de fichier) et conf répond alors true.
+  var CF={el:null, ev:'click', ok:null};
+  document.addEventListener('click',function(e){ if(!e.target.closest('#cfOv')){ CF.el=e.target; CF.ev='click'; } },true);
+  document.addEventListener('change',function(e){ CF.el=e.target; CF.ev='change'; },true);
+  function conf(msg){
+    if(CF.ok===msg){ CF.ok=null; return true; }
+    var el=CF.el, ev=CF.ev;
+    $('cfTxt').textContent=msg; $('cfOv').classList.add('v');
+    $('cfNo').onclick=function(){ $('cfOv').classList.remove('v'); };
+    $('cfForm').onsubmit=function(e){ e.preventDefault(); $('cfOv').classList.remove('v'); if(!el) return; CF.ok=msg;
+      if(ev==='click') el.click(); else el.dispatchEvent(new Event('change',{bubbles:true})); CF.ok=null; };
+    return false;
+  }
   var lastFw=null, INFO={};
   // 5.4.0 : une page restée ouverte (onglet en mémoire, retour arrière) garde l'ancien code après une mise à jour.
   // Dès que le module annonce une autre version que celle vue à l'ouverture, la page se recharge (une fois par version).
@@ -1188,7 +1203,7 @@ html.dark .ch-filt{fill-opacity:.18}
   function otaStart(r, ask){
     var c=cmpVer(r.ver,S.fw||'0');
     if(ask){ var q= c>0 ? 'Installer la version '+r.ver+' ?' : (c===0 ? 'Réinstaller la version '+r.ver+' ?' : 'Revenir à la version '+r.ver+', plus ancienne que la version installée ('+(S.fw||'-')+') ?');
-      if(!confirm(q+' Cela prend environ une minute, puis le module redémarre tout seul.')) return; }
+      if(!conf(q+' Cela prend environ une minute, puis le module redémarre tout seul.')) return; }
     try{ localStorage.setItem('otaVer',r.ver); }catch(e){}
     UPC.tried=true;
     post('/api/ota?url='+encodeURIComponent(r.url)+'&sha='+r.sha+'&ver='+encodeURIComponent(r.ver)+(c>0?'':'&force=1')).then(function(x){
@@ -1288,12 +1303,12 @@ html.dark .ch-filt{fill-opacity:.18}
   $('otaLink').onclick=function(e){ e.preventDefault(); $('otaFile').click(); };
   $('otaFile').onchange=function(){
     var f=this.files[0]; if(!f) return;
-    if(!confirm('Installer le fichier '+f.name+' ? Le module redémarre ensuite.')) return;
+    if(!conf('Installer le fichier '+f.name+' ? Le module redémarre ensuite.')) return;
     var fd=new FormData(); fd.append('firmware',f,f.name); toast('Envoi du fichier…');
     fetch('/update',{method:'POST',body:fd}).then(function(r){ return r.json(); }).then(function(r){ toast(r.ok?'Installé, redémarrage…':('Échec : '+(r.error||''))); }).catch(function(){ toast('Échec de l\'envoi'); });
   };
   $('wifiReset').onclick=function(){
-    if(!confirm('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
+    if(!conf('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
     fetch('/api/wifi/oublier',{method:'POST'}).then(function(){ toast('Redémarrage. Connectez-vous à « Jacuzzi-Setup ».'); });
   };
 
@@ -1309,7 +1324,7 @@ html.dark .ch-filt{fill-opacity:.18}
   $('mqSave').onclick=function(){
     var host=$('mqHost').value.trim(), port=$('mqPort').value.trim()||'1883', pass=$('mqPass').value;
     if(host && /\s|:\/\//.test(host)){ toast('Serveur : le nom seul, sans http:// ni espace'); return; }
-    if(!confirm(host?'Enregistrer et redémarrer le module ?':'Désactiver MQTT et redémarrer le module ?')) return;
+    if(!conf(host?'Enregistrer et redémarrer le module ?':'Désactiver MQTT et redémarrer le module ?')) return;
     // Socle : mot de passe vide = inchangé ; port 8883 = connexion chiffrée. Appliqué sans redémarrer.
     var body='actif='+(host?'1':'0')+'&hote='+encodeURIComponent(host)+'&port='+encodeURIComponent(port)+'&util='+encodeURIComponent($('mqUser').value.trim())+'&mdp='+encodeURIComponent(pass)+'&tls='+(port==='8883'?'1':'0');
     fetch('/api/mqtt',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
@@ -1337,14 +1352,14 @@ html.dark .ch-filt{fill-opacity:.18}
     });
   };
   $('secMoi').onclick=function(){ post('/api/deconnexion').then(function(){ toast('Cet appareil est déconnecté'); secLoad(); }); };
-  $('secTous').onclick=function(){ if(confirm('Déconnecter tous les appareils, celui-ci compris ?')) post('/api/deconnexion/tous').then(function(){ toast('Tous les appareils sont déconnectés'); secLoad(); }); };
+  $('secTous').onclick=function(){ if(conf('Déconnecter tous les appareils, celui-ci compris ?')) post('/api/deconnexion/tous').then(function(){ toast('Tous les appareils sont déconnectés'); secLoad(); }); };
   window.addEventListener('hashchange',function(){ if(location.hash==='#securite'||location.hash==='#menu') secLoad(); });
   secLoad();
 
   function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
   $('qClear').onclick=function(){ post('/api/queue/clear').then(function(r){ toast(r.ok?('File vidée ('+r.msg+')'):'Échec'); }); };
   $('restart').onclick=function(){
-    if(!confirm('Redémarrer le module ? Cela prend environ 10 secondes.')) return;
+    if(!conf('Redémarrer le module ? Cela prend environ 10 secondes.')) return;
     post('/api/restart').then(function(){ toast('Redémarrage…'); });
   };
 
@@ -1395,7 +1410,7 @@ html.dark .ch-filt{fill-opacity:.18}
     });
   }
   function sendHex(h){
-    if(!confirm('Envoyer le code '+h+' au spa ?')) return;
+    if(!conf('Envoyer le code '+h+' au spa ?')) return;
     post('/api/sendhex?h='+h).then(function(r){ toast(r.ok?'Envoyé':r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':(r.msg==='busy'?'File d\'attente pleine':'Code incorrect')); });
   }
   $('logBox').addEventListener('toggle',function(){
@@ -1403,7 +1418,7 @@ html.dark .ch-filt{fill-opacity:.18}
   });
   $('lf').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; LG.f=b.dataset.f; [].forEach.call($('lf').querySelectorAll('button'),function(x){ x.classList.toggle('sel',x===b); }); renderLog(); };
   $('lPause').onclick=function(){ LG.paused=!LG.paused; this.textContent=LG.paused?'Reprendre':'Pause'; renderLog(); if(!LG.paused) loadLog(); };
-  $('lClear').onclick=function(){ if(!confirm('Vider le journal ?')) return; post('/api/log/clear').then(function(){ LG.lines=[]; renderLog(); loadLog(); }); };
+  $('lClear').onclick=function(){ if(!conf('Vider le journal ?')) return; post('/api/log/clear').then(function(){ LG.lines=[]; renderLog(); loadLog(); }); };
   function logText(St){
     if(!LG.lines.length) return '';
     var S=St||{};
@@ -1538,7 +1553,7 @@ html.dark .ch-filt{fill-opacity:.18}
   $('spyModes').onclick=function(e){
     var b=e.target.closest('button'); if(!b) return;
     var m=+b.dataset.s;
-    if(m===0 && SP.frames.length>SP.saved && !confirm('Arrêter l\'espion ? Les trames déjà reçues restent sur ce téléphone jusqu\'à ce que vous les effaciez.')) return;
+    if(m===0 && SP.frames.length>SP.saved && !conf('Arrêter l\'espion ? Les trames déjà reçues restent sur ce téléphone jusqu\'à ce que vous les effaciez.')) return;
     post('/api/spy/mode?m='+m).then(function(r){
       if(!r.ok){ toast(r.msg==='no memory'?'Pas assez de mémoire libre sur le module':'Échec'); return; }
       SP.mode=m; spySetSeg(); spyStatus(); syncPanels();
@@ -1549,12 +1564,11 @@ html.dark .ch-filt{fill-opacity:.18}
   $('spyF').onchange=spyRender;
   $('spyPause').onclick=function(){ SP.paused=!SP.paused; this.textContent=SP.paused?'Reprendre l\'affichage':'Pause affichage'; if(!SP.paused) spyRender(); };
   $('spyMark').onclick=function(){
-    var t=prompt('Texte du repère (par exemple « démarrage pompe 3 ») :',''); if(t===null) return;
-    t=t.trim()||('repère '+(++SP.marks));
+    var t='repère '+(++SP.marks); toast('Repère '+SP.marks+' ajouté');
     SP.frames.push({mark:hhmmss(Date.now())+' '+t}); spyRender(); spyStatus();
   };
   $('spyClear').onclick=function(){
-    if(SP.frames.length>SP.saved && !confirm('Effacer les trames de ce téléphone et du module ? Celles qui ne sont pas enregistrées seront perdues.')) return;
+    if(SP.frames.length>SP.saved && !conf('Effacer les trames de ce téléphone et du module ? Celles qui ne sont pas enregistrées seront perdues.')) return;
     post('/api/spy/clear').then(function(){ SP.frames=[]; SP.prev={}; SP.lost=0; SP.saved=0; SP.seq=null; spyRender(); spyStatus(); });
   };
   // copy, ready to paste in a message: synchronous (phones only allow copying right after the tap)
@@ -1637,7 +1651,7 @@ html.dark .ch-filt{fill-opacity:.18}
           var li=document.createElement('div'); li.className='kalt-i';
           var c=document.createElement('code'); c.textContent=a.h; var t=document.createElement('span'); t.textContent=' '+a.t+' ';
           var u=document.createElement('button'); u.className='btn sm'; u.style.margin='0'; u.textContent='Utiliser';
-          u.onclick=function(){ if(!confirm('Utiliser '+a.h+' pour « '+k.name+' » ?')) return; post('/api/keys?id='+k.id+'&h='+a.h).then(function(r){ toast(r.ok?'Code enregistré':'Code refusé'); loadKeys(); }); };
+          u.onclick=function(){ if(!conf('Utiliser '+a.h+' pour « '+k.name+' » ?')) return; post('/api/keys?id='+k.id+'&h='+a.h).then(function(r){ toast(r.ok?'Code enregistré':'Code refusé'); loadKeys(); }); };
           var tb=document.createElement('button'); tb.className='btn sm'; tb.style.margin='0 0 0 4px'; tb.textContent='Tester'; tb.onclick=function(){ sendHex(a.h); };
           li.appendChild(c); li.appendChild(t); li.appendChild(u); li.appendChild(tb); al.appendChild(li);
         });
@@ -1921,7 +1935,7 @@ html.dark .ch-filt{fill-opacity:.18}
     var v={}, bad=false;
     ['f1s','f1e','f2s','f2e'].forEach(function(k){ v[k]=$(k).value; var m=fMin(v[k]); if(m===null||m%5) bad=true; });
     if(bad){ toast('Heures complètes, par pas de 5 min (ex. 08:00, 08:05…)'); return; }
-    if(!confirm('Envoyer au spa : F1 '+v.f1s+'–'+v.f1e+', F2 '+v.f2s+'–'+v.f2e+' ('+fDur(v)+') ?\nLe module va appuyer sur Time, Mode/Prog, Warm et Cool : ne touchez pas au clavier du spa pendant environ une minute.')) return;
+    if(!conf('Envoyer au spa : F1 '+v.f1s+'–'+v.f1e+', F2 '+v.f2s+'–'+v.f2e+' ('+fDur(v)+') ?\nLe module va appuyer sur Time, Mode/Prog, Warm et Cool : ne touchez pas au clavier du spa pendant environ une minute.')) return;
     post('/api/filter/write?f1s='+v.f1s+'&f1e='+v.f1e+'&f2s='+v.f2s+'&f2e='+v.f2e).then(function(r){ toast(r.ok?'Réglage de la filtration lancé':(CK_ERR[r.msg]||'Impossible pour le moment')); CK.dirty=false; loadClock(); });
   };
   $('frRead').onclick=function(){ post('/api/clock/fread').then(function(r){ toast(r.ok?'Relevé lancé':(CK_ERR[r.msg]||'Impossible pour le moment')); loadClock(); }); };
@@ -2368,8 +2382,8 @@ html.dark .ch-filt{fill-opacity:.18}
       SU.edit=false; toast(wasEdit?'Bain modifié':'Bain programmé'); S.bS=SU.prog; S.bA=SU.at; S.bB=back; S.bG=Math.round(SU.goal*10); S.bP=0; suCalc();
     });
   }
-  $('suProg').onclick=function(){ var a=SU.edit?null:suActive(); if(a && !confirm(suCancelText(a))) return; suToggle(); };
-  $('heroCancel').onclick=function(){ var a=suActive(); if(a && confirm(suCancelText(a))) suToggle(); };
+  $('suProg').onclick=function(){ var a=SU.edit?null:suActive(); if(a && !conf(suCancelText(a))) return; suToggle(); };
+  $('heroCancel').onclick=function(){ var a=suActive(); if(a && conf(suCancelText(a))) suToggle(); };
 
   // ---- 4.0.13: "J'ai fini": stop what runs, cancel the planned bath, Sleep at the frost-protection set point ----
   // same rules as the module (finish.h): pump 1 at low speed while the spa filters or heats is its own circulation
@@ -2481,7 +2495,7 @@ html.dark .ch-filt{fill-opacity:.18}
             var go=document.createElement('button'); go.className='btn primary'; go.textContent='Se connecter';
             go.onclick=function(){
               if(!top.open && !pw.value){ toast('Mot de passe nécessaire'); return; }
-              if(!confirm('Connecter le module à « '+nm+' » ? La page sera coupée quelques secondes ; en cas d\'échec, retour automatique à « '+r.ssid+' ».')) return;
+              if(!conf('Connecter le module à « '+nm+' » ? La page sera coupée quelques secondes ; en cas d\'échec, retour automatique à « '+r.ssid+' ».')) return;
               fetch('/api/wifi/connect?ssid='+encodeURIComponent(nm)+'&pass='+encodeURIComponent(pw.value),{method:'POST'}).then(function(x){return x.json();}).then(function(x){ toast(x.ok?'Connexion en cours…':'Impossible pour le moment'); WF.open=''; setTimeout(loadWifi,30000); }).catch(function(){});
             };
             f.appendChild(pw); f.appendChild(go); d.appendChild(f); setTimeout(function(){ pw.focus(); },50);
@@ -2494,7 +2508,7 @@ html.dark .ch-filt{fill-opacity:.18}
     });
   }
   $('wScan').onclick=function(){ post('/api/wifi/scan').then(function(r){ if(!r.ok) toast('Recherche impossible pour le moment'); setTimeout(loadWifi,1500); }); };
-  $('wBest').onclick=function(){ if(!confirm('Reconnecter le module au point d\'accès le plus fort du même réseau ? Coupure de quelques secondes.')) return; post('/api/wifi/strongest').then(function(r){ toast(r.ok?'Reconnexion en cours…':'Impossible pour le moment'); setTimeout(loadWifi,8000); }); };
+  $('wBest').onclick=function(){ if(!conf('Reconnecter le module au point d\'accès le plus fort du même réseau ? Coupure de quelques secondes.')) return; post('/api/wifi/strongest').then(function(r){ toast(r.ok?'Reconnexion en cours…':'Impossible pour le moment'); setTimeout(loadWifi,8000); }); };
 
   // ---- tabs (Spa, Programmes, Historique, Réglages, Dépannage) ----
   // The sections that load their data when opened (programmes, journal, spy) keep their 'toggle' listeners:
@@ -2600,7 +2614,7 @@ html.dark .ch-filt{fill-opacity:.18}
       sel.value=r.act; sel.onchange=function(){ r.act=sel.value; tkSave(); tkSum(); };
       b.onclick=function(){
         if(TK.busy){ toast('Attendez la fin du test en cours'); return; }
-        if(!confirm('Envoyer le code '+c.toUpperCase()+' au spa ? Regardez l\'écran du spa pendant le test.')) return;
+        if(!conf('Envoyer le code '+c.toUpperCase()+' au spa ? Regardez l\'écran du spa pendant le test.')) return;
         TK.busy=true; var ack0=S.ack, t0=Date.now(); b.disabled=true; b.textContent='Envoi…'; et.textContent='en attente de l\'écho…';
         post('/api/sendhex?h='+code).then(function(x){
           if(!x.ok){ TK.busy=false; b.disabled=false; b.textContent='Tester'; et.textContent=x.msg==='nopanel'?'signal de sélection absent':'module occupé, réessayez'; return; }
@@ -2634,7 +2648,7 @@ html.dark .ch-filt{fill-opacity:.18}
       var codes=by[a].map(tkHex), pick=codes.indexOf(k.code)>=0?k.code:codes[0];
       if(pick!==k.code) ch.push({id:id, name:k.name, h:pick, c:by[a][codes.indexOf(pick)]}); });
     if(!ch.length){ toast('L\'application utilise déjà ces codes'); return; }
-    if(!confirm('Enregistrer dans le module :\n'+ch.map(function(x){ return '• '+x.name+' → code '+x.c.toUpperCase(); }).join('\n'))) return;
+    if(!conf('Enregistrer dans le module :\n'+ch.map(function(x){ return '• '+x.name+' → code '+x.c.toUpperCase(); }).join('\n'))) return;
     var i=0; (function next(){ if(i>=ch.length){ toast(ch.length+' code(s) enregistré(s)'); loadKeys(); return; }
       var x=ch[i++]; post('/api/keys?id='+x.id+'&h='+x.h).then(function(r){ if(!r.ok) toast('Code refusé pour '+x.name); next(); }); })();
   };
@@ -2646,7 +2660,7 @@ html.dark .ch-filt{fill-opacity:.18}
     Object.keys(TK_DEF).forEach(function(c){ var r=TK.res[c]; lines.push(c.toUpperCase()+'\t'+tkHex(c)+'\t'+tkEcho(r)+'\t'+r.act); });
     fallbackCopy(lines.join('\n')+'\n');
   };
-  $('tkReset').onclick=function(){ if(!confirm('Revenir aux résultats relevés le 02/12 (vos choix sur ce téléphone seront effacés) ?')) return; try{ localStorage.removeItem('tkRes3'); }catch(e){} tkLoad(); tkRender(); };
+  $('tkReset').onclick=function(){ if(!conf('Revenir aux résultats relevés le 02/12 (vos choix sur ce téléphone seront effacés) ?')) return; try{ localStorage.removeItem('tkRes3'); }catch(e){} tkLoad(); tkRender(); };
   tkLoad();
 
   // ---- language: English for the fixed texts of the page (menus, titles, buttons, help); messages built by
