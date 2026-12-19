@@ -1,165 +1,6 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4f6f5" id="themeColor">
-<title>Spa</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-180.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Spa" id="appTitle">
-<script>
-(function(){ var t='auto'; try{ t=localStorage.getItem('theme')||'auto'; }catch(e){}
-  var d=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark',d); })();
-</script>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
-<style>
-:root{--bg:#f4f6f5;--card:#ffffff;--text:#10201f;--muted:#52625f;--line:#e1e8e6;--accent:#0f6b5f;--accent-bg:#dff0ec;--on:#0f6b5f;--on-acc:#ffffff;--warm:#c2561f;--warm-bg:#fdeee6;--warn:#8a5a00;--warn-bg:#fbf1d6;--ok:#1f8a4c;--lo:#2563c9;--hi:#c2362c;--seg:#e7edeb;--seg-on:#ffffff;--chip:#10201f;--chip-tx:#ffffff;--filt:#f2c94c;--shadow:0 1px 2px rgba(16,32,31,.06)}
-html.dark{--bg:#0f1615;--card:#18221f;--text:#e8efed;--muted:#9aaca7;--line:#283531;--accent:#4fc3ad;--accent-bg:#173a34;--on:#4fc3ad;--on-acc:#062019;--warm:#ff9a6b;--warm-bg:#3a1f12;--warn:#f0b14a;--warn-bg:#33270c;--ok:#4cc982;--lo:#7aa5ff;--hi:#ff7a6b;--seg:#1f2b28;--seg-on:#2c3b37;--chip:#e8efed;--chip-tx:#0f1615;--filt:#f2c94c;--shadow:none;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;-webkit-tap-highlight-color:transparent}
-main{max-width:480px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
-header{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 16px}
-h1{font-size:22px;font-weight:700;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-header{gap:8px}
-.conn{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-.dot.live{background:var(--ok)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
-.banner{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:none}
-.banner.show{display:block}
-.temp{display:flex;align-items:flex-end;justify-content:space-between}
-.big{font-size:64px;font-weight:600;line-height:1;letter-spacing:-2px}
-.big small{font-size:24px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:2px}
-.label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px}
-.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:5px 10px;border-radius:999px;background:var(--line);color:var(--muted)}
-.badge.heat{background:var(--warm-bg);color:var(--warm)}
-.sub{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px}
-.target{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.tval{font-size:30px;font-weight:600}
-.tval.pending{color:var(--accent)}
-.stepper{display:flex;gap:10px}
-.round{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:28px;line-height:1;cursor:pointer}
-.round:active{transform:scale(.96)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;color:var(--text);font:inherit;cursor:pointer;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
-.tile:active{transform:scale(.98)}
-.tile .name{font-weight:600}
-.tile .st{font-size:13px;color:var(--muted)}
-.tile.on{background:var(--accent-bg);border-color:var(--accent)}
-.tile.on .st{color:var(--on);font-weight:500}
-.tile.busy{opacity:.6}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
-.seg button{border:0;background:transparent;color:var(--text);font:inherit;font-size:15px;padding:10px 4px;border-radius:9px;cursor:pointer}
-.seg button.sel{background:var(--card);box-shadow:0 0 0 1px var(--line);font-weight:600;color:var(--accent)}
-.state{font-size:14px;color:var(--muted);margin-top:10px}
-.small{font-size:13px;color:var(--muted)}
-/* tabs */
-.panel,.sub-panel{display:none}
-.panel.act,.sub-panel.act{display:block}
-.ptitle{font-size:20px;font-weight:700;margin:4px 2px 12px}
-.grp{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:18px 4px 8px}
-.grp:first-of-type{margin-top:4px}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
-.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;text-decoration:none;color:var(--muted);font-size:11px;font-weight:500}
-.tabs .ic{display:flex;padding:4px 14px;border-radius:999px}
-.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tabs a.act{color:var(--accent);font-weight:700}
-.tabs a.act .ic{background:var(--accent-bg)}
-.tdot{position:absolute;top:4px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--warm);border:2px solid var(--card)}
-@media (min-width:720px){
-  .tabs{position:sticky;top:8px;bottom:auto;border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:4px}
-  main{padding-bottom:24px}
-}
-.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
-.grid.g3 .tile{min-height:78px;padding:10px;border-radius:14px}
-.grid.g3 .tile .name{font-size:14px}
-.grid.g3 .tile .st{font-size:12px}
-.nextlnk{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);text-decoration:none;min-height:44px}
-.nextlnk .sub{flex:1}
-.nextlnk:has(#schedNext:empty){display:none}
-a[href="#semaine"]{display:none!important}
-.chev{color:var(--muted);font-size:20px;line-height:1}
-.seg.two{grid-template-columns:repeat(2,1fr);margin-bottom:12px}
-#targetHint:empty,#ttt:empty{display:none}
-.big .stale,#temp.stale{color:var(--muted)}
-.kt{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
-.kt .kc{font:600 15px ui-monospace,monospace}
-.kalt{font-size:12px;color:var(--muted);margin-top:8px}
-.kalt-i{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
-.kalt-i code{font:12px ui-monospace,monospace}
-.kt .kn2{grid-column:2/4;font-size:12px;color:var(--text)}
-.kt .kh{font:11px ui-monospace,monospace;color:var(--muted);word-break:break-all}
-.kt .kr{grid-column:2/4;font-size:13px;color:var(--muted)}
-.kt .kr.ok{color:var(--ok)}
-.kt .kr select{font-size:13px;padding:4px 6px;margin:4px 4px 0 0}
-.wcur{display:flex;align-items:center;gap:10px;font-size:15px}
-.bars{display:inline-flex;align-items:flex-end;gap:2px;height:16px;flex:none}
-.bars i{display:block;width:4px;background:var(--line);border-radius:1px}
-.bars i:nth-child(1){height:5px}.bars i:nth-child(2){height:8px}.bars i:nth-child(3){height:12px}.bars i:nth-child(4){height:16px}
-.bars.q1 i:nth-child(-n+1),.bars.q2 i:nth-child(-n+2),.bars.q3 i:nth-child(-n+3),.bars.q4 i:nth-child(-n+4){background:var(--accent)}
-.bars.q1 i:nth-child(1){background:var(--warm)}
-.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.wnet{border-top:1px solid var(--line);padding:10px 0}
-.wrow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;min-height:44px}
-.wrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.wrow .db{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.wtag{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-bg);padding:2px 7px;border-radius:999px}
-.wdet{font-size:12px;color:var(--muted);margin-top:2px}
-.wform{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.wform input{flex:1 1 180px}
-.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 8px}
-.fgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
-.fgrid input{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);min-height:44px;box-sizing:border-box;width:100%}
-.fdet summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
-.tsep{height:1px;background:var(--line);margin:14px 0}
-.selrow{display:flex;align-items:center;gap:10px;font-size:14px;padding:12px 14px}
-.kv{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
-.kv:last-child{border-bottom:0}
-.btn{display:inline-block;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;margin:8px 8px 0 0}
-.btn.danger{color:#b91c1c}
-.learn{margin:10px 0;padding:12px;border:2px solid var(--accent);border-radius:12px}
-.learn h4{margin:0 0 6px;font-size:16px}
-.learn .code{font:15px ui-monospace,monospace;word-break:break-all;margin:6px 0}
-.learn .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.learn table{width:100%;border-collapse:collapse;font-size:13px}
-.learn td{padding:4px 2px;border-bottom:1px solid var(--line);vertical-align:top}
-.learn .ok{color:var(--ok)}.learn .ko{color:var(--warn)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
-.toast.show{opacity:1}
-.hide{display:none!important}
-.err.sev-stop{background:#fef2f2;border-color:#fca5a5}
-.err.sev-warn{background:var(--warn-bg);border-color:#fcd34d}
-.err.sev-stop .errcode{color:#b91c1c}
-.err.sev-warn .errcode{color:var(--warn)}
-html.dark .err.sev-stop{background:#3b1414;border-color:#7f1d1d}html.dark .err.sev-stop .errcode{color:#fca5a5}
-.errcode{font-size:22px;font-weight:700;letter-spacing:1px}
-.errtxt{font-size:14px;margin-top:4px}
-.wx{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
-.wx b{color:var(--text);font-weight:600}
-.wxi svg{width:22px;height:22px;display:block;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.chart{width:100%;height:auto;display:block;margin-top:4px}
-.ch-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.ch-grid{stroke:var(--line);stroke-width:1}
-.ch-txt{fill:var(--muted);font-size:10px}
-.fld{display:block;font-size:14px;margin:4px 0 12px}
-.fld input{display:block;width:100%;margin-top:6px}
-input[type=text],input[type=number],input[type=password]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
-.frow{display:flex;align-items:center;gap:10px;padding:6px 0}
-.frow input[type=text]{flex:1;min-width:0}
-.frow input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.sm{padding:6px 10px;font-size:13px;margin:4px 6px 0 0}
-select{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+<!--STYLE-->
 .jl{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;padding:6px 0;border-bottom:1px solid var(--line);word-break:break-word}.jl b{display:inline-block;min-width:16px}.jl.E{color:var(--hi)}.jl:last-child{border-bottom:0}
 .jl .btn{display:inline-block;width:auto;margin:0 0 0 6px;padding:2px 8px;font-size:12px}
-.jsep{font-size:12px;color:var(--muted);text-align:center;padding:6px 0;border-bottom:1px dashed var(--line)}
 .lnk{color:var(--accent);font-weight:600;font-size:15px;cursor:pointer;text-decoration:none}
 .seg.n4{grid-template-columns:repeat(4,1fr)}
 .fr{padding:5px 0;border-bottom:1px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.fr:last-child{border-bottom:0}
@@ -169,295 +10,11 @@ select{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line)
 .k.tfa{background:#dcfce7;color:#166534}.k.tae{background:#fef3c7;color:#92400e}.k.tfb{background:#ede9fe;color:#5b21b6}.k.tx{background:#fee2e2;color:#991b1b}
 html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#78350f;color:#fef3c7}html.dark .k.tfb{background:#4c1d95;color:#ede9fe}html.dark .k.tx{background:#7f1d1d;color:#fee2e2}
 .k.no{background:var(--accent-bg);color:var(--accent);font-weight:700}
-.ty-E{color:#dc2626}.ty-T{color:var(--accent)}.ty-P{color:#9333ea}.ty-W{color:var(--ok)}.ty-M{color:var(--warm)}.ty-S,.ty-R{color:var(--muted)}
-.lrow{display:flex;gap:8px;align-items:center;margin-top:8px}
-.spy{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;height:45vh;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg);white-space:pre-wrap;word-break:normal}
-.spy .sl{padding-left:2ch;text-indent:-2ch}
-.spy .sl{display:block}
-.spy .st{color:var(--muted)}
-.spy .so{color:var(--accent);font-weight:700}
-.spy .sa{color:var(--muted);font-weight:700}
-.spy .ch{background:var(--warm-bg);color:var(--warm);font-weight:700;border-radius:3px}
-.spy .gap{color:#dc2626;font-weight:700}
-.krow{padding:8px 0;border-bottom:1px solid var(--line)}
-.krow:last-child{border-bottom:0}
-.krow .kn{font-size:14px;font-weight:600}
-.krow input[type=text]{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;margin-top:6px}
-.krow .kd{font-size:12px;color:var(--muted);margin-top:2px}
-.srow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
-.days{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
-.days label{flex:1;min-width:34px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:6px 0;font-size:13px;cursor:pointer;user-select:none}
-.days input{display:none}
-.days label.sel{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:600}
-.sline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-input[type=time],input[type=datetime-local]{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
-.spystat{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.5}
-.spystat b{color:var(--text)}
-.rec{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:middle}
-.rec.on{background:#dc2626;animation:blink 1s infinite}
-@keyframes blink{50%{opacity:.3}}
-.lrow input[type=text]{flex:1;min-width:0}
-.sseg{margin-bottom:12px}
-.seg.n2{grid-template-columns:repeat(2,1fr)}
-.seg.n3{grid-template-columns:repeat(3,1fr)}
-.ghead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.seg.mini{grid-template-columns:repeat(2,auto);padding:2px;gap:2px;border-radius:9px}
-.seg.mini button{font-size:12px;padding:4px 10px;border-radius:7px;white-space:nowrap}
-.spaclk{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
-.spaclk svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.spaclk.off{color:var(--warm);font-weight:600}
-.conn{flex-wrap:wrap;justify-content:flex-end}
-.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-left:4px}
-.lang button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:11px;font-weight:600;padding:3px 7px;cursor:pointer;min-height:26px}
-.lang button.sel{background:var(--accent-bg);color:var(--accent)}
-.ch-filt{fill:var(--warn-bg)}
-.chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.chead .label{margin:0}
-.cst{font-size:12px;font-weight:600;color:var(--muted);text-align:right}.cst.ok{color:var(--ok)}.cst.warn{color:var(--warm)}
-.pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--accent);font:inherit;font-size:12px;font-weight:600;padding:4px 10px;min-height:30px;cursor:pointer}
-.pill svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.grid.g3{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
-.t-ok{color:var(--ok)}.t-lo{color:var(--lo)}.t-hi{color:var(--hi)}
-
-.tc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
-.tc2 .big{font-size:52px}
-.tgt2{display:flex;align-items:center;gap:6px;margin-top:6px}
-.tgt2 .tval{font-size:24px;white-space:nowrap}
-.round.sm{width:44px;height:44px;font-size:22px;flex:none}
-.tstat{font-size:14px;font-weight:500;margin-top:12px}
-.tstat i{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
-.tscale{display:grid;grid-template-columns:3fr 4fr 2fr 1fr 2fr;height:6px;border-radius:3px;overflow:hidden;margin-top:10px}
-.tscale .c1{background:#1d4ed8}.tscale .c2{background:#ea580c}.tscale .c3{background:#15803d}.tscale .c4{background:#ca8a04}.tscale .c5{background:#dc2626}
-.tscl{display:grid;grid-template-columns:3fr 4fr 2fr 1fr 2fr;font-size:11px;color:var(--muted);margin-top:3px}.tscl span:last-child{text-align:right}
-.trow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
-.lv-cold{color:#1d4ed8;background:#eff6ff}.lv-up{color:#c2410c;background:#fff7ed}.lv-ok{color:#15803d;background:#f0fdf4}.lv-hi{color:#a16207;background:#fefce8}.lv-hot{color:#b91c1c;background:#fef2f2}.lv-na{color:var(--muted);background:var(--bg)}
-#temp.lv-cold,#temp.lv-up,#temp.lv-ok,#temp.lv-hi,#temp.lv-hot{background:none}
-html.dark .lv-cold{color:#93c5fd;background:#0b1b3a}html.dark .lv-up{color:#fdba74;background:#3a1d0c}html.dark .lv-ok{color:#86efac;background:#0b2a17}html.dark .lv-hi{color:#fde047;background:#2e2a07}html.dark .lv-hot{color:#fca5a5;background:#3b1414}
-.wxcard{display:flex;align-items:center;gap:10px;padding:12px 16px;font-size:14px;color:var(--muted)}.wxcard.hide{display:none}
-.btn.wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:12px 0 0;min-height:44px;font-weight:600}
-.btn.wide svg{width:18px;height:18px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.kg{display:grid;grid-template-columns:34px minmax(0,1fr) 128px;gap:6px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
-.kg .kc{font:700 15px ui-monospace,monospace}.kg .ke{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.kg select{font-size:14px;padding:6px 4px;min-height:40px;width:100%}
-.ksum{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)}
-.ksum code{font:13px ui-monospace,monospace}.ksum .dbl{color:var(--warn);font-size:12px;font-weight:600;margin-left:4px}
-select.tsel{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);min-height:44px;width:100%;font-variant-numeric:tabular-nums}
-.dtrow{display:flex;gap:6px}
-.dtrow .tsel:first-child{flex:1.4;min-width:0}.dtrow .tsel:last-child{flex:1;min-width:0}
-.sline select.tsel{width:auto;font-size:16px;min-height:40px;padding:6px 8px}
-.seg.mini.n3g{grid-template-columns:repeat(3,auto)}
-.ivbox{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
-.ivrow{display:flex;justify-content:space-between;align-items:center;font-size:14px}
-.ivrow b{color:var(--accent);font-size:16px}
-.ivbox input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--accent)}
-.ivtk{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
-.suRes{font-size:15px;margin:6px 0 4px;line-height:1.45}
-.suRes b{font-weight:600}
-.ch-hbar{fill:var(--warm)}
-.ch-set{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3;fill:none}
-
-/* ---- 4.0 : design « Clair » (Manrope), thème clair / sombre ---- */
-body{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-html.dark body{background:var(--bg)}
-h1{font-size:22px;font-weight:800;letter-spacing:-.4px;white-space:normal;line-height:1.15}
-.conn{flex:none;max-width:52%}
-.card{border:0;border-radius:22px;box-shadow:var(--shadow)}
-.label{font-size:11px;font-weight:700;letter-spacing:1.2px}
-.tabs{background:var(--card)}
-.tabs .ic{padding:4px 16px}
-.seg{background:var(--seg);border:0;border-radius:14px}
-.seg button{border-radius:11px;color:var(--muted);font-weight:600;min-height:40px}
-.seg button.sel{background:var(--seg-on);box-shadow:0 1px 3px rgba(0,0,0,.12);color:var(--accent);font-weight:800}
-.seg.n2{grid-template-columns:repeat(2,1fr)}.seg.n3{grid-template-columns:repeat(3,1fr)}
-.btn{border-radius:14px;min-height:44px;font-weight:600}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-acc);font-weight:700}
-.btn.wide{display:flex;align-items:center;justify-content:center;width:100%;margin:12px 0 0;min-height:50px;font-size:15px}
-.btn.danger{color:var(--hi)}
-.btn2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.btn2 .btn{margin:0}.btn2 .btn.hide{display:none}
-.center{text-align:center}
-select,input[type=text],input[type=number],input[type=password]{border-radius:12px}
-/* accueil */
-.hero .hrow{display:flex;align-items:center;gap:16px}
-.ring{position:relative;width:132px;height:132px;flex:none}
-.ring svg{width:132px;height:132px;transform:rotate(-90deg);display:block}
-.ring circle{fill:none;stroke-width:12}
-.rtrack{stroke:var(--seg)}
-.rarc{stroke:var(--muted);stroke-linecap:round;transition:stroke-dasharray .6s}
-.rarc.t-ok{stroke:var(--ok)}.rarc.t-lo{stroke:var(--lo)}.rarc.t-hi{stroke:var(--hi)}
-.rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.rv{font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1}
-.rv .stale{color:var(--muted)}
-.ring.dash .rv{font-size:26px;letter-spacing:1px}.ring.dash .deg{display:none}.ring.dash .rarc{opacity:0}
-.rsub{font-size:11px;font-weight:700;color:var(--muted);margin-top:5px}
-.hinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
-.hinfo .label{margin:0}
-.hnext{font-size:21px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
-.hero .tstat{margin-top:2px;font-size:13px;font-weight:700}
-.hero .trow{margin-top:10px}
-.hero #ttt{display:none}.hero #heater:not(.heat){display:none}.hero .trow:not(:has(.badge:not(.hide):not(#heater))):not(:has(#heater.heat)){display:none}
-.badge.filt{background:var(--warn-bg);color:var(--warn);font-weight:700}.badge.o3{background:var(--accent-bg);color:var(--accent);font-weight:800}
-.mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.seg.chips{display:flex;flex-wrap:wrap;gap:6px;background:none;padding:0}
-.seg.chips button{flex:none;min-height:38px;border:1px solid var(--line);border-radius:999px;padding:0 14px;font-size:14px;color:var(--text);font-weight:600}
-.seg.chips button.sel{background:var(--chip);border-color:var(--chip);color:var(--chip-tx);box-shadow:none}
-.tgt2{margin:0}
-.tgt2 .tval{font-size:20px;font-weight:800;min-width:72px;text-align:center}
-.round.sm{border-radius:12px;width:42px;height:44px;background:transparent}
-.round.acc{background:var(--accent);border-color:var(--accent);color:var(--on-acc)}
-.grid.g3{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
-.grid.g3 .tile{border-radius:18px;min-height:72px}
-.grid.g3 .tile .name{font-weight:700}
-.tile.on{background:var(--accent);border-color:var(--accent);color:var(--on-acc)}
-.tile.on .st{color:var(--on-acc);font-weight:700}
-.wxcard{background:none;box-shadow:none;padding:4px 6px}
-/* 4.0.1 : réglage du spa */
-.stline{font-size:14px;font-weight:700;color:var(--accent);margin:4px 0 0;min-height:18px}
-.mgrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;margin-top:10px}
-.seg.mstack{display:flex;flex-direction:column;gap:6px;background:none;padding:0}
-.seg.mstack button{min-height:44px;border:1px solid var(--line);border-radius:14px;text-align:left;padding:0 14px;color:var(--text);font-weight:600;font-size:15px}
-.seg.mstack button.sel{background:var(--chip);border-color:var(--chip);color:var(--chip-tx);box-shadow:none}
-.mright{display:flex;flex-direction:column;align-items:center;gap:8px}
-.mright .small{margin:0}
-.hbtns{display:flex;gap:8px;margin-top:12px}
-.hbtns .btn{flex:1;margin:0;min-height:50px;display:flex;align-items:center;justify-content:center;font-size:15px}
-.hbtns .btn.hide{display:none}
-/* 4.0.13: "J'ai fini" and its confirmation sheet */
-:root{--fin:#7a4cc2;--fin-bg:#f5effd;--fin-line:#d9c8f2}
-html.dark{--fin:#c4a8f0;--fin-bg:#2a2140;--fin-line:#4a3a6a}
-.hbtns #heroGo{flex:1.3}
-.hbtns .btn{white-space:nowrap;padding:0 8px}
-.btn.fini{background:var(--fin-bg);border-color:var(--fin-line);color:var(--fin);gap:6px;font-weight:700}
-.btn.fini svg,.shic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.btn.fini.pend svg{display:none}
-.sheetbg{position:fixed;inset:0;z-index:60;background:rgba(16,32,31,.45);display:flex;align-items:flex-end;justify-content:center}
-.sheetbg.hide{display:none}
-.sheet{width:100%;max-width:520px;background:var(--card);color:var(--text);border-radius:24px 24px 0 0;padding:14px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
-.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line);align-self:center}
-.sheet .sht{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}
-.shic{width:40px;height:40px;border-radius:12px;background:var(--fin-bg);color:var(--fin);display:flex;align-items:center;justify-content:center;flex:none}
-.shic svg{width:22px;height:22px}
-.sheet ul{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.6}
-.sheet li.no{color:var(--muted)}
-.sheet .btn{margin:0;min-height:50px;width:100%;font-size:15px;display:flex;align-items:center;justify-content:center}
-.sheet .btn.go{background:var(--fin);border-color:var(--fin);color:#fff}
-html.dark .sheet .btn.go{color:#1a1030}
-.sheet .btn.ghost{background:none;border:none;color:var(--muted)}
-/* 4.0.2 : mise à jour, état du module */
-.upd{align-items:center;text-align:center}
-.updic{width:56px;height:56px;border-radius:50%;margin:4px auto 8px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;background:var(--seg);color:var(--muted)}
-.upd.ok .updic{background:var(--accent-bg);color:var(--ok)}.upd.new .updic{background:var(--accent);color:var(--on-acc)}.upd.err .updic{background:var(--warm-bg);color:var(--warm)}
-.upd.new{box-shadow:0 0 0 2px var(--accent)}
-.updtitle{font-size:19px;font-weight:800}
-.upd .bigver{margin:4px 0 2px}
-.notes{text-align:left;font-size:14px;line-height:1.5;white-space:pre-wrap;margin-top:10px;max-height:220px;overflow:auto;border-top:1px solid var(--line);padding-top:8px}
-.steps{list-style:none;padding:0;margin:12px 0 0;text-align:left;display:flex;flex-direction:column;gap:8px}
-.steps li{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
-.steps li i{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:800;background:var(--seg)}
-.steps li.done{color:var(--text)}.steps li.done i{background:var(--ok);color:#fff}
-.steps li.cur{color:var(--text);font-weight:800}.steps li.cur i{background:var(--accent);color:var(--on-acc)}
-.bar{height:8px;border-radius:999px;background:var(--seg);overflow:hidden;margin-top:10px;width:100%}
-.bar i{display:block;height:100%;background:var(--accent);transition:width .5s}
-.bar i.ok{background:var(--ok)}.bar i.lo{background:var(--warm)}
-.fold summary{min-height:30px;display:flex;align-items:center;font-size:15px;font-weight:700;cursor:pointer}
-.fold[open] summary{margin-bottom:10px}
-/* 4.0.3 */
-.frow:has(> input[type=checkbox]){flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:12px}
-.frow:has(> input[type=checkbox]) label{flex:1}
-.frow input[type=checkbox]{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
-.frow input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .2s}
-.frow input[type=checkbox]:checked{background:var(--accent)}.frow input[type=checkbox]:checked::after{left:23px}
-html.dark .frow input[type=checkbox]::after{background:#e8efed}
-#cfgRows .frow{flex-direction:row-reverse}
-.card:has(#schedEn:not(:checked)) .semOn{display:none}.card:has(#schedEn:checked) .semOff{display:none}
-.stprow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-.stprow label{flex:1;display:flex;flex-direction:column}
-.stp{display:flex;align-items:center;gap:6px}
-.stp button{width:40px;height:42px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:20px;cursor:pointer}
-.stp button.acc{background:var(--accent);border-color:var(--accent);color:var(--on-acc)}
-.stp input{width:64px;text-align:center;font-weight:800;font-size:17px;border:0;background:transparent;padding:4px 0;-moz-appearance:textfield}
-.stp input::-webkit-outer-spin-button,.stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.cyc{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
-.cyc .chead{margin-bottom:6px}
-.cycr{display:flex;align-items:center;gap:8px}.cycr .tsel{flex:1}
-.suRes.late{background:var(--warn-bg);color:var(--warn);border-radius:16px;padding:12px 14px;margin:8px 0 0}
-/* 4.0.5 : retour visuel orange des boutons */
-.tap{box-shadow:0 0 0 2px var(--warm) inset!important;transition:box-shadow 0s}
-button,a.btn,.list a,.slot{transition:box-shadow .5s,background .2s}
-.pend,.seg.mstack button.pend,.tile.pend{background:var(--warm-bg)!important;border-color:var(--warm)!important;color:var(--warm)!important;animation:pendp 1.2s ease-in-out infinite}
-.tile.pend .st{color:var(--warm)!important}
-.tval.pending{color:var(--warm)}
-.stline.pendtx{color:var(--warm)}
-@keyframes pendp{50%{box-shadow:0 0 0 3px var(--warm-bg)}}
-.rfb{border:0;background:transparent;color:var(--muted);width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;padding:0}
-.rfb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.rfb.spin svg{animation:rfs .8s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}
-.nomodes .mgrid{grid-template-columns:1fr}.nomodes .mright{flex-direction:row;flex-wrap:wrap;justify-content:space-between}
-/* 4.0.14: carte Réglage du spa, consigne au centre */
-.mpill{font-size:12px;font-weight:800;padding:4px 10px;border-radius:12px;background:var(--accent-bg);color:var(--accent);max-width:64%;text-align:right;line-height:1.35}
-.mpill:empty{display:none}
-.mpill.pendtx{background:var(--warm-bg);color:var(--warm)}
-#modeCard .seg.mstack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:2px}
-#modeCard .seg.mstack button{text-align:center;padding:0 6px;min-height:44px}
-#modeCard .seg.mstack.hide{display:none}
-.tbig{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
-.round.tstep{width:64px;height:56px;border-radius:16px;font-size:26px;background:transparent;flex:none}
-.tmid{display:flex;flex-direction:column;align-items:center;min-width:0}
-.tbig .tval{font-size:34px;font-weight:800;letter-spacing:-1px;white-space:nowrap;line-height:1.1}
-.tsub{font-size:12px;color:var(--muted)}
-.invlnk{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:12px 0 2px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}
-.invlnk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-/* sous-pages */
-.phead{display:flex;align-items:center;gap:10px;margin:0 0 12px}
-.phead h2{flex:1;margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px;min-width:0}
-.back{width:44px;height:44px;flex:none;border-radius:14px;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--text);box-shadow:var(--shadow)}
-.back svg,.lockrow svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.grp{font-size:11px;letter-spacing:1.2px;font-weight:700}
-.list{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);margin-bottom:6px}
-.list a{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 14px;text-decoration:none;color:var(--text);border-bottom:1px solid var(--line)}
-.list a:last-child{border-bottom:0}
-.lt{flex:1;font-size:15px;font-weight:600;min-width:0}
-.lv{font-size:13px;font-weight:700;color:var(--muted);text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lv.ok{color:var(--ok)}.lv.warn{color:var(--warm)}
-.lockrow{display:flex;align-items:center;gap:10px;min-height:50px;margin-top:14px;padding:0 14px;border:1px dashed var(--line);border-radius:20px;color:var(--muted);text-decoration:none}
-.q{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.15;margin:2px 2px 12px}
-.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
-.slot{min-height:64px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--text);text-align:left;padding:9px 13px;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
-.slot span{font-size:12px;font-weight:700;color:var(--muted)}
-.slot b{font-size:23px;font-weight:800}
-.slot.sel{border:2px solid var(--accent);background:var(--accent-bg)}
-.slot.sel span{color:var(--accent)}
-.suRes{font-size:15px;margin:4px 4px 0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.stats.s2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.stat{margin:0;padding:11px 12px;display:flex;flex-direction:column;gap:2px}
-.stat b{font-size:20px;font-weight:800}
-#hIv{width:100%;margin:8px 0 0;accent-color:var(--accent)}
-.fbar{width:100%;height:auto;display:block;margin:4px 0 12px}
-.ch-filt{fill:var(--filt);fill-opacity:.35}
-html.dark .ch-filt{fill-opacity:.18}
-.clock{align-items:center;text-align:center}
-.bigclk{font-size:60px;font-weight:800;letter-spacing:-2px;line-height:1.1}
-.bigver{font-size:34px;font-weight:800;letter-spacing:-1px;margin-bottom:6px}
-.cxov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:200;padding:16px}
-.cxov.v{display:flex}
-.cxov form{background:var(--card);color:var(--text);border-radius:20px;padding:18px;width:100%;max-width:340px;box-shadow:var(--shadow)}
-.cxov .err{color:var(--warn);min-height:1.2em}
-</style>
-</head>
-<body>
-<main>
-  <header>
-    <h1 id="title">Spa</h1>
-    <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">Connexion…</span><span id="spaClk" class="spaclk hide" title="Heure du spa"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="spaTime"></span></span><button class="rfb" id="rfBtn" aria-label="Actualiser la page" title="Actualiser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button><span class="lang" role="group" aria-label="Langue"><button data-l="fr">FR</button><button data-l="en">EN</button></span></div>
-  </header>
-  <nav class="tabs" id="tabs" aria-label="Onglets">
-    <a href="#spa" data-t="spa"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Accueil</a>
-    <a href="#historique" data-t="historique"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-6"/></svg></span>Historique</a>
-    <a href="#menu" data-t="menu"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>Plus<span class="tdot hide" id="updDot" title="Mise à jour disponible"></span></a>
-  </nav>
-
+<!--/STYLE-->
+<!--VUES-->
+  <section class="view on" id="v-home">
   <div class="banner" id="noPanel">Aucune donnée reçue du spa. Vérifiez le fil du signal de sélection (circuit 2) et le câble RS485.</div>
-
-  <!-- ===================== Accueil ===================== -->
-  <div class="panel" data-tab="spa">
   <section class="card err hide" id="errCard">
     <div class="label">Code d'erreur</div>
     <div class="errcode" id="errCode"></div>
@@ -476,7 +33,7 @@ html.dark .ch-filt{fill-opacity:.18}
         <div class="tstat" id="tStat"><span id="tStatTxt">Température pas encore lue</span></div>
       </div>
     </div>
-    <div class="hbtns"><a class="btn primary" href="#pret" id="heroGo">Prêt pour…</a><button class="btn hide" id="heroCancel">Annuler</button><button class="btn fini" id="heroFin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span id="heroFinTx">J'ai fini</span></button></div>
+    <div class="hbtns"><a class="btn primary" data-go="pret" id="heroGo">Prêt pour…</a><button class="btn hide" id="heroCancel">Annuler</button><button class="btn fini" id="heroFin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span id="heroFinTx">J'ai fini</span></button></div>
     <div class="trow"><span class="badge" id="heater">Chauffe arrêtée</span><span class="badge filt hide" id="bFilt">Filtration</span><span class="badge o3 hide" id="bO3" title="Ozonateur en marche">O3</span><span class="sub" id="ttt" style="margin:0"></span></div>
   </section>
   <section class="card" id="modeCard">
@@ -494,7 +51,6 @@ html.dark .ch-filt{fill-opacity:.18}
     <div class="sub" id="targetHint"></div>
     <div class="small hide" id="invHint" style="margin-top:6px">Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.</div>
     <button class="invlnk" id="invBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverser l'affichage du spa</button>
-    <a class="nextlnk" href="#semaine"><span class="sub" id="schedNext" style="margin:0"></span><span class="chev" aria-hidden="true">›</span></a>
   </section>
   <section class="card">
     <div class="label">Équipements</div>
@@ -507,10 +63,9 @@ html.dark .ch-filt{fill-opacity:.18}
     </div>
   </section>
   <section class="wxcard hide" id="wx"><span class="wxi" id="wxIcon"></span><span id="wxTxt"></span></section>
-  </div>
+  </section>
 
-  <!-- ===================== Historique ===================== -->
-  <div class="panel" data-tab="historique">
+  <section class="view" id="v-hist">
   <section class="card" id="graphCard">
     <div class="ghead"><div class="label" id="graphLabel" style="margin:0">Eau</div><div class="seg mini n3g" id="gSeg"><button data-g="24">24 h</button><button data-g="48">48 h</button><button data-g="168">7 j</button></div></div>
     <svg class="chart" id="chart" viewBox="0 0 320 150" role="img" aria-label="Température de l'eau dans le temps"></svg>
@@ -535,41 +90,10 @@ html.dark .ch-filt{fill-opacity:.18}
     <button class="btn sm hide" id="hIvSave">Enregistrer</button>
   </section>
   <p class="small hide" id="histOff">L'historique est désactivé dans Plus → Application.</p>
-  </div>
+  </section>
 
-  <!-- ===================== Plus ===================== -->
-  <div class="panel" data-tab="menu">
-    <div class="grp">Programmes</div>
-    <div class="list">
-      <a href="#pret"><span class="lt">Prêt pour…</span><span class="lv" id="pPret"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#semaine"><span class="lt">Semaine type</span><span class="lv" id="pSem"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#absence"><span class="lt">Absence (veille hors-gel)</span><span class="lv" id="pAbs"></span><span class="chev" aria-hidden="true">›</span></a>
-    </div>
-    <div class="grp">Le spa</div>
-    <div class="list">
-      <a href="#filtration"><span class="lt">Filtration</span><span class="lv" id="pFil"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#horloge"><span class="lt">Horloge du spa</span><span class="lv" id="pClk"></span><span class="chev" aria-hidden="true">›</span></a>
-    </div>
-    <div class="grp">Application</div>
-    <div class="list">
-      <a href="#affichage"><span class="lt">Affichage de l'accueil</span><span class="lv" id="pAff"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#application"><span class="lt">Apparence et météo</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
-    </div>
-    <div class="grp">Module</div>
-    <div class="list">
-      <a href="#etat"><span class="lt">État du module</span><span class="lv" id="pMod"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#maj"><span class="lt">Mise à jour</span><span class="lv" id="pFw"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#reseau"><span class="lt">Réseau Wi-Fi</span><span class="lv" id="pNet"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#ha"><span class="lt">Home Assistant</span><span class="lv" id="pHa"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#securite"><span class="lt">Sécurité</span><span class="lv" id="pSec"></span><span class="chev" aria-hidden="true">›</span></a>
-    </div>
-    <a class="lockrow" href="#depannage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lt">Dépannage</span><span class="small">code d'accès</span></a>
-  </div>
-
-  <div id="schedBox">
-  <!-- ===================== Prêt pour… ===================== -->
-  <div class="panel" data-tab="pret" data-up="spa">
-    <div class="phead"><a class="back" href="#spa" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Prêt pour…</h2><span class="cst" id="suState">Désactivé</span></div>
+  <section class="view" id="v-pret" data-retour="home">
+    <div class="phead"><a class="back" data-go="home" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Prêt pour…</h2><span class="cst" id="suState">Désactivé</span></div>
     <section id="startCard">
       <div class="q">Quand voulez-vous votre bain ?</div>
       <div class="slots" id="suSlots"></div>
@@ -584,31 +108,10 @@ html.dark .ch-filt{fill-opacity:.18}
       <button class="btn wide hide" id="suEdit">Modifier</button>
       <p class="small center">Calculé sur la chauffe mesurée de votre spa, avec 30 min de marge.</p>
     </section>
-  </div>
+  </section>
 
-  <!-- ===================== Semaine type ===================== -->
-  <div class="panel" data-tab="semaine" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Semaine type</h2><span class="cst" id="schedSt"></span></div>
-    <section class="card">
-      <div class="frow"><input type="checkbox" id="schedEn"><label for="schedEn" style="font-size:15px;font-weight:700">Changer le mode chaque semaine<span class="small" style="display:block;font-weight:400">Indépendant des bains « Prêt pour… »</span></label></div>
-      <p class="small semOff">Désactivée. Activez-la si vous voulez, par exemple, passer en Standard chaque vendredi soir et revenir en Économie le dimanche.</p>
-      <div class="semOn">
-      <div class="small" id="schedClock"></div>
-      <div class="label" style="margin-top:14px">Chaque semaine</div>
-      <div id="schedW"></div>
-      <button class="btn sm" id="schedAddW">+ Ajouter un horaire</button>
-      <div class="label" style="margin-top:14px">Une seule fois</div>
-      <div id="schedO"></div>
-      <button class="btn sm" id="schedAddO">+ Ajouter une date</button>
-      </div>
-      <button class="btn primary wide" id="schedSave">Enregistrer</button>
-      <p class="small semOn">Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Il suit l'heure exacte d'Internet (changements d'heure compris).</p>
-    </section>
-  </div>
-
-  <!-- ===================== Absence ===================== -->
-  <div class="panel" data-tab="absence" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Absence</h2><span class="cst" id="vState"></span></div>
+  <section class="view" id="v-absence" data-retour="plus">
+    <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Absence</h2><span class="cst" id="vState"></span></div>
     <p class="small" style="margin:0 4px 10px">Quand le spa passe en Veille, le module baisse la consigne au minimum : l'eau est gardée hors gel (vers 16 °C : en Veille, le spa chauffe jusqu'à 10 °C sous la consigne, pendant la filtration) et le spa consomme le moins possible.</p>
     <section class="card">
       <div class="frow"><input type="checkbox" id="vOn"><label for="vOn" style="font-size:15px;font-weight:700">Baisser la consigne en Veille</label></div>
@@ -619,11 +122,10 @@ html.dark .ch-filt{fill-opacity:.18}
       <button class="btn primary wide" id="vSave">Enregistrer</button>
       <div class="small" id="vLast" style="margin-top:8px"></div>
     </section>
-  </div>
+  </section>
 
-  <!-- ===================== Filtration ===================== -->
-  <div class="panel" data-tab="filtration" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Filtration</h2><span class="cst warn" id="fNow"></span><span class="hide" id="fvDur"></span></div>
+  <section class="view" id="v-filtration" data-retour="plus">
+    <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Filtration</h2><span class="cst warn" id="fNow"></span><span class="hide" id="fvDur"></span></div>
     <section class="card">
       <div class="chead"><div class="label">Sur 24 heures</div><span class="cst" id="fTot"></span></div>
       <svg class="fbar" id="fBar" viewBox="0 0 320 34" aria-hidden="true"></svg>
@@ -636,11 +138,10 @@ html.dark .ch-filt{fill-opacity:.18}
       </div>
       <details class="fdet"><summary>Détail du dernier relevé</summary><div class="log" id="frSteps" style="max-height:none"></div></details>
     </section>
-  </div>
+  </section>
 
-  <!-- ===================== Horloge ===================== -->
-  <div class="panel" data-tab="horloge" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Horloge du spa</h2><span class="cst" id="ckSt"></span></div>
+  <section class="view" id="v-horloge" data-retour="plus">
+    <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Horloge du spa</h2><span class="cst" id="ckSt"></span></div>
     <section class="card clock">
       <div class="bigclk" id="ckBig">--:--</div>
       <div class="small" id="ckInfo"></div>
@@ -650,212 +151,10 @@ html.dark .ch-filt{fill-opacity:.18}
       <button class="btn primary wide" id="ckSync">Mettre le spa à l'heure maintenant</button>
       <div class="small" id="ckLast" style="margin-top:8px"></div>
     </section>
-  </div>
-  </div>
+  </section>
 
-  <!-- ===================== Réseau ===================== -->
-  <div class="panel" data-tab="reseau" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Réseau</h2><span class="cst ok" id="wSt"></span></div>
-    <section class="card" id="wifiCard">
-      <div class="wcur" id="wCur">—</div>
-      <div class="bar"><i id="wGauge" style="width:0"></i></div>
-      <div class="ivtk"><span>instable −80</span><span>bon −67</span><span>excellent −50</span></div>
-      <div class="kv" style="margin-top:8px"><span>Adresse de la page</span><span id="nhost">-</span></div>
-      <div class="kv"><span>Adresse IP</span><span id="nip">-</span></div>
-    </section>
-    <section class="card hide" id="wBestCard" style="background:var(--accent-bg)">
-      <div class="small" style="color:var(--text)"><b>Un point d'accès plus fort est disponible</b> sur le même réseau.</div>
-      <button class="btn primary wide" id="wBest">Basculer dessus</button>
-    </section>
-    <a class="btn wide" href="#wifi" style="background:var(--card)">Changer de réseau Wi-Fi</a>
-    <details class="card fold" style="margin-top:12px"><summary>Avancé</summary>
-      <div class="kv"><span>Adresse MAC</span><span id="nmac" style="font-family:ui-monospace,monospace">-</span></div>
-      <p class="small">Adresse IP fixe : dans votre box, réservez une adresse (« bail statique ») pour l'appareil <b>Jacuzzi-Spa-Balboa</b>, identifiable par son adresse MAC.</p>
-      <p class="small">« Oublier ce réseau » efface le réseau enregistré. Le module ouvre alors le point d'accès « Jacuzzi-Setup » : connectez-y votre téléphone pour choisir le nouveau réseau.</p>
-      <button class="btn danger" id="wifiReset">Oublier ce réseau</button>
-    </details>
-  </div>
-
-  <!-- ===================== Changer de réseau ===================== -->
-  <div class="panel" data-tab="wifi" data-up="menu">
-    <div class="phead"><a class="back" href="#reseau" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Changer de réseau</h2></div>
-    <p class="small" style="margin:0 4px 10px">Réseaux vus par le module, dans le boîtier du spa, du plus fort au plus faible. Le nouveau réseau doit être sur la même box pour que la page reste accessible ; en cas d'échec, le module revient seul sur l'ancien après 25 s.</p>
-    <section class="card"><div id="wList"></div></section>
-    <button class="btn wide" id="wScan" style="background:var(--card)">Rechercher les réseaux</button>
-    <div class="small center" id="wLast" style="margin-top:8px"></div>
-  </div>
-
-  <!-- ===================== Home Assistant ===================== -->
-  <div class="panel" data-tab="ha" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Home Assistant</h2><span class="cst" id="mqtt">-</span></div>
-    <section class="card">
-      <p class="small" style="margin:4px 0 6px">Facultatif. Le spa envoie ses données à un serveur MQTT et apparaît tout seul dans Home Assistant. Serveur sur votre réseau : port <b>1883</b>. Serveur en ligne (HiveMQ Cloud…) : port <b>8883</b>, la connexion est alors chiffrée.</p>
-      <label class="fld">Serveur (vide = désactivé)<input type="text" id="mqHost" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex. xxxx.s1.eu.hivemq.cloud"></label>
-      <label class="fld">Port<input type="number" id="mqPort" min="1" max="65535" placeholder="1883"></label>
-      <label class="fld">Utilisateur<input type="text" id="mqUser" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label class="fld">Mot de passe<input type="password" id="mqPass" maxlength="64" autocomplete="new-password"></label>
-      <button class="btn primary" id="mqSave">Enregistrer et redémarrer</button>
-      <p class="small">Le module redémarre pour appliquer les réglages (environ 10 secondes).</p>
-    </section>
-  </div>
-
-  <!-- ===================== Mot de passe (socle) ===================== -->
-  <div class="panel" data-tab="securite" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Sécurité</h2><span class="cst" id="secSt">-</span></div>
-    <section class="card">
-      <p class="small" style="margin:4px 0 6px">Sans mot de passe, tout appareil branché sur votre Wi-Fi peut piloter le spa. Avec un mot de passe, la page reste lisible par tous, mais chaque commande le demande une fois par appareil (10 jours).</p>
-      <label class="fld">Nouveau mot de passe (8 à 32 caractères)<input type="password" id="secA" maxlength="32" autocomplete="new-password"></label>
-      <label class="fld">Encore une fois<input type="password" id="secB" maxlength="32" autocomplete="new-password"></label>
-      <button class="btn primary" id="secSave">Enregistrer</button>
-      <p class="small">Changer le mot de passe déconnecte les autres appareils.</p>
-    </section>
-    <section class="card">
-      <p class="small" style="margin:4px 0 6px" id="secSess"></p>
-      <button class="btn" id="secMoi">Déconnecter cet appareil</button> <button class="btn" id="secTous">Déconnecter tous les appareils</button>
-    </section>
-  </div>
-
-  <!-- ===================== Mise à jour ===================== -->
-  <div class="panel" data-tab="maj" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Mise à jour</h2></div>
-    <section class="card upd wait" id="updCard">
-      <div class="updic" id="updIc" aria-hidden="true">…</div>
-      <div class="updtitle" id="updTitle">Recherche d'une mise à jour…</div>
-      <div class="bigver" id="updVer">-</div>
-      <div class="small" id="updTxt"></div>
-      <div id="updNotes" class="notes hide"></div>
-      <ol id="updSteps" class="steps hide"></ol>
-      <div class="bar hide" id="updBar"><i id="updBarI"></i></div>
-      <button class="btn primary wide hide" id="updInstall">Installer</button>
-      <button class="btn primary wide hide" id="updRetry">Redémarrer et installer</button>
-      <button class="btn wide" id="updCheck">Rechercher maintenant</button>
-    </section>
-    <details class="card fold"><summary>Revenir à une autre version</summary>
-      <div id="updPick" class="hide"><select id="updSel" aria-label="Version à installer" style="width:100%"></select></div>
-      <div id="updWarn" class="small hide" style="margin-top:8px;padding:10px;background:var(--warn-bg);color:var(--warn);border-radius:10px"></div>
-      <button class="btn wide hide" id="updOld">Installer cette version</button>
-    </details>
-    <details class="card fold"><summary>Depuis un fichier .bin</summary>
-      <p class="small">Pour un module sans accès à Internet : fichier <b>jacuzzi-update.bin</b> téléchargé sur GitHub, puis envoyé au module.</p>
-      <input type="file" id="otaFile" accept=".bin" class="hide"><a class="btn wide" id="otaLink" href="#">Choisir le fichier</a>
-    </details>
-  </div>
-
-  <!-- ===================== État du module ===================== -->
-  <div class="panel" data-tab="etat" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>État du module</h2><span class="cst ok" id="modSt">En marche</span></div>
-    <section class="card">
-      <div class="label">Fonctionnement</div>
-      <div class="kv"><span>Version</span><span id="fw">-</span></div>
-      <div class="kv"><span>En marche depuis</span><span id="uptime">-</span></div>
-      <div class="kv"><span>Dernier redémarrage</span><span id="boot">-</span></div>
-      <div class="kv"><span>Redémarrages</span><span id="boots">-</span></div>
-    </section>
-    <section class="card">
-      <div class="chead"><div class="label">Mémoire</div><span class="cst" id="memSt"></span></div>
-      <div class="bar"><i id="memBar" style="width:0"></i></div>
-      <div class="small" id="heap" style="margin-top:6px">-</div>
-    </section>
-    <section class="card">
-      <div class="chead"><div class="label">Journal</div><a class="lnk" href="#journal">Tout voir</a></div>
-      <div id="moLog"><p class="small" style="margin:0">Chargement…</p></div>
-    </section>
-    <section class="card">
-      <div class="chead"><div class="label">Espion du bus</div><a class="lnk" href="#espion">Tout voir</a></div>
-      <div class="seg n3" id="spyModes"><button data-s="0">Arrêt</button><button data-s="1">Simple</button><button data-s="2">Avancé</button></div>
-      <div class="spystat" id="spyStat">Espion arrêté.</div>
-      <div id="moSpy" style="margin-top:6px"></div>
-    </section>
-    <section class="card hide" id="qBox">
-      <div class="label">Commandes en attente</div>
-      <p class="small"><b id="queue">0</b> commande(s) n'ont pas encore pu être envoyées au spa (spa en arrêt temporaire, ou signal de sélection absent). Vous pouvez les effacer.</p>
-      <button class="btn" id="qClear">Vider la file d'attente</button>
-    </section>
-    <section class="card">
-      <div class="label">Sauvegarde des paramètres</div>
-      <p class="small" style="margin:0 0 10px">Un fichier avec tous les réglages : module (Home Assistant, météo…) et spa (programmes, veille, codes des touches, affichage). À renvoyer après une réinstallation par USB. Ni l'historique, ni le journal, ni les mots de passe.</p>
-      <a class="btn" href="/api/reglages/export" download>Télécharger</a> <label class="btn" style="margin:0">Restaurer un fichier<input type="file" id="svImp" accept=".txt,text/plain" hidden></label>
-    </section>
-    <section class="card">
-      <button class="btn danger wide" id="restart" style="margin-top:0">Redémarrer le module</button>
-    </section>
-  </div>
-
-  <!-- ===================== Journal ===================== -->
-  <div class="panel" data-tab="journal" data-up="menu">
-    <div class="phead"><a class="back" href="#etat" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Journal</h2></div>
-    <div id="logBox">
-    <section class="card">
-      <div class="lrow" style="margin-top:0"><input type="text" id="note" maxlength="100" placeholder="Ajouter une note (ce que vous venez de faire)" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
-      <div style="margin-top:6px"><button class="btn sm" id="lPause">Pause</button> <button class="btn sm" id="lClear">Vider</button> <button class="btn sm" id="lCopy">Copier</button> <button class="btn sm" id="lExport">Exporter</button></div>
-      <div class="seg n4" id="lf" style="margin-top:10px"><button data-f="" class="sel">Tout</button><button data-f="TWP">Commandes</button><button data-f="RM">Spa</button><button data-f="E">Erreurs</button></div>
-      <p class="small" style="margin:8px 0 0">Tout ce que le module garde, puis chaque nouvelle ligne au fil de l'eau, tant que cette page reste ouverte. <span id="lCount"></span></p>
-      <p class="small" style="margin:4px 0 0">R reçu · T envoyé · P clavier du spa · W depuis la page · S système · E erreur · M note</p>
-    </section>
-    <section class="card">
-      <div class="frow"><input type="checkbox" id="lfr"><label for="lfr" style="font-size:15px">Enregistrer les trames du spa (lignes R)</label></div>
-      <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
-      <p class="small" style="margin:2px 0 0">Cochez, appuyez sur une touche du clavier du spa, puis notez ce que vous avez pressé. Le code apparaît avec la lettre « P ». Le journal est conservé après un redémarrage ; après une coupure de courant, seules les 40 dernières lignes environ restent.</p>
-    </section>
-    <section class="card"><div id="log"><p class="small" style="margin:0">Chargement…</p></div></section>
-    </div>
-  </div>
-
-  <!-- ===================== Espion du bus ===================== -->
-  <div class="panel" data-tab="espion" data-up="menu">
-    <div class="phead"><a class="back" href="#etat" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Espion du bus</h2></div>
-    <div id="spyBox">
-    <section class="card">
-      <p class="small" style="margin:0"><b>Simple</b> : une trame n'est gardée que si elle diffère de la précédente du même type. <b>Avancé</b> : toutes les trames (mode choisi dans État du module).
-      Le module ne garde que les dernières trames ; <b>c'est ce téléphone qui accumule tout l'historique</b> tant que la page reste ouverte. Gardez l'écran allumé pendant l'enregistrement.</p>
-      <div class="lrow" style="margin-top:10px">
-        <select id="spyF" aria-label="Filtre des trames">
-          <option value="">Toutes les trames</option>
-          <option value="fa">FA (état du spa)</option>
-          <option value="ae">AE (messages)</option>
-          <option value="fb">FB (touches des claviers)</option>
-          <option value="o">Notre tour seulement</option>
-          <option value="a">Autres ports seulement</option>
-        </select>
-      </div>
-      <button class="btn sm" id="spyPause">Pause affichage</button>
-      <button class="btn sm" id="spyMark">Ajouter un repère</button>
-      <button class="btn sm primary" id="spyCopy">Copier les trames</button>
-      <button class="btn sm" id="spySave">Enregistrer sur le téléphone</button>
-      <button class="btn sm hide" id="spyShare">Partager</button>
-      <button class="btn sm danger" id="spyClear">Effacer</button>
-      <p class="small" style="margin:8px 0 0">Plus récentes en haut (400 au plus à l'écran ; l'export garde tout). <span class="k no">notre tour</span> = créneau du module (J70) · octets <span class="raw"><span class="ch">surlignés</span></span> = changés depuis la trame précédente du même type.</p>
-    </section>
-    <section class="card"><div id="spyLog"><p class="small" style="margin:0">En attente de trames…</p></div></section>
-    </div>
-  </div>
-
-  <!-- ===================== Application ===================== -->
-  <div class="panel" data-tab="application" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Apparence et météo</h2></div>
-    <section class="card">
-      <div class="label">Apparence</div>
-      <div class="seg n3" id="thSeg"><button data-th="auto">Auto</button><button data-th="light">Clair</button><button data-th="dark">Sombre</button></div>
-      <div class="small" id="thTxt" style="margin:6px 0 10px"></div>
-      <div class="label">Langue</div>
-      <div class="seg n2" id="lgSeg"><button data-l="fr">Français</button><button data-l="en">English</button></div>
-      <div class="label" style="margin-top:12px">Format des heures</div>
-      <div class="seg n2" id="tfSeg"><button data-h="24">24 h</button><button data-h="12">12 h</button></div>
-      <div class="small" id="tfPrev" style="margin-top:6px"></div>
-      <p class="small">Apparence, langue et format sont gardés sur ce téléphone.</p>
-    </section>
-    <section class="card">
-      <div class="label">Météo extérieure</div>
-      <label class="fld">Ville (pour la température extérieure)<input type="text" id="cfgLoc" maxlength="40" autocomplete="off" placeholder="par exemple Annecy"></label>
-      <div class="small" id="cfgLocHint" style="margin:-6px 0 12px"></div>
-      <button class="btn primary" id="locSave" style="margin-top:0">Enregistrer</button>
-      <p class="small">Affichée sur l'accueil, lue par le téléphone chez Open-Meteo (gratuit, sans compte). La ville est gardée dans le module, commune à tous les téléphones.</p>
-    </section>
-  </div>
-
-  <!-- ===================== Affichage de l'accueil ===================== -->
-  <div class="panel" data-tab="affichage" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Affichage de l'accueil</h2></div>
+  <section class="view" id="v-affichage" data-retour="plus">
+    <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Affichage de l'accueil</h2></div>
     <section class="card">
       <div class="label">Mon spa</div>
       <label class="fld">Nom affiché en haut<input type="text" id="cfgTitle" maxlength="30" autocomplete="off"></label>
@@ -867,11 +166,10 @@ html.dark .ch-filt{fill-opacity:.18}
       <p class="small">Les réglages sont enregistrés dans le module et s'appliquent à tous les téléphones.</p>
       <p class="small">Icône sur l'écran du téléphone : sur Android, dans Chrome, menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone, dans Safari, bouton Partager → « Sur l'écran d'accueil ».</p>
     </section>
-  </div>
+  </section>
 
-  <!-- ===================== Dépannage ===================== -->
-  <div class="panel" data-tab="depannage" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Dépannage</h2><button class="pill hide" id="depLockBtn">Verrouiller</button></div>
+  <section class="view" id="v-depannage" data-retour="plus">
+    <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Dépannage</h2><button class="pill hide" id="depLockBtn">Verrouiller</button></div>
     <section class="card" id="depLock">
       <div class="label">Accès protégé</div>
       <p class="small" style="margin:0 0 10px">Cet onglet envoie des codes au spa : entrez le code d'accès.</p>
@@ -879,6 +177,13 @@ html.dark .ch-filt{fill-opacity:.18}
       <div class="small" id="depErr" style="margin-top:6px;color:var(--warm)"></div>
     </section>
     <div id="depBody" hidden>
+    <section class="card">
+      <div class="label">Journal du bus</div>
+      <div class="frow"><input type="checkbox" id="lfr"><label for="lfr" style="font-size:15px">Enregistrer les trames du spa (lignes R)</label></div>
+      <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
+      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Jets 3" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
+      <p class="small" style="margin:6px 0 0">Cochez, appuyez sur une touche du clavier du spa, puis notez ce que vous avez pressé. Les lignes apparaissent dans le journal (Plus › État du module), lettre « P » pour le clavier, « R » pour les trames.</p>
+    </section>
     <section class="card selrow"><span class="dot" id="selDot"></span><span id="selTxt">Signal de sélection : en attente</span></section>
     <div class="sub-panel" data-grp="d" data-s="touches">
     <p class="small" style="margin:0 4px 10px">Codes que le module envoie au spa pour chaque touche du clavier. Ils sont ici, derrière le code d'accès, pour éviter les modifications involontaires.</p>
@@ -905,16 +210,36 @@ html.dark .ch-filt{fill-opacity:.18}
     </div>
     <p class="small" style="margin:4px">Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.</p>
     </div>
-  </div>
-</main>
-<div class="toast" id="toast"></div>
-<div class="cxov" id="cfOv"><form id="cfForm"><p id="cfTxt" style="margin:0 0 14px;white-space:pre-line;line-height:1.45"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="cfNo" style="margin:0">Annuler</button><button type="submit" class="btn primary" id="cfOk" style="margin:0">Confirmer</button></div></form></div>
-<div class="cxov" id="cxOv"><form id="cxForm"><h2 style="margin-top:0">Mot de passe</h2>
-  <p class="small">Le module est protégé : tapez le mot de passe pour piloter le spa depuis cet appareil (10 jours).</p>
-  <label class="fld">Mot de passe<input type="password" id="cxMdp" autocomplete="current-password"></label>
-  <p class="small err" id="cxErr"></p>
-  <button class="btn primary" type="submit" id="cxOk">Se connecter</button> <button class="btn" type="button" id="cxNon">Annuler</button>
-</form></div>
+  </section>
+
+  <section class="view" id="v-espion" data-retour="module">
+    <div class="phead"><a class="back" data-go="module" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Espion du bus</h2></div>
+    <div id="spyBox">
+    <section class="card">
+      <p class="small" style="margin:0"><b>Simple</b> : une trame n'est gardée que si elle diffère de la précédente du même type. <b>Avancé</b> : toutes les trames (mode choisi dans État du module).
+      Le module ne garde que les dernières trames ; <b>c'est ce téléphone qui accumule tout l'historique</b> tant que la page reste ouverte. Gardez l'écran allumé pendant l'enregistrement.</p>
+      <div class="lrow" style="margin-top:10px">
+        <select id="spyF" aria-label="Filtre des trames">
+          <option value="">Toutes les trames</option>
+          <option value="fa">FA (état du spa)</option>
+          <option value="ae">AE (messages)</option>
+          <option value="fb">FB (touches des claviers)</option>
+          <option value="o">Notre tour seulement</option>
+          <option value="a">Autres ports seulement</option>
+        </select>
+      </div>
+      <button class="btn sm" id="spyPause">Pause affichage</button>
+      <button class="btn sm" id="spyMark">Ajouter un repère</button>
+      <button class="btn sm primary" id="spyCopy">Copier les trames</button>
+      <button class="btn sm" id="spySave">Enregistrer sur le téléphone</button>
+      <button class="btn sm hide" id="spyShare">Partager</button>
+      <button class="btn sm danger" id="spyClear">Effacer</button>
+      <p class="small" style="margin:8px 0 0">Plus récentes en haut (400 au plus à l'écran ; l'export garde tout). <span class="k no">notre tour</span> = créneau du module (J70) · octets <span class="raw"><span class="ch">surlignés</span></span> = changés depuis la trame précédente du même type.</p>
+    </section>
+    <section class="card"><div id="spyLog"><p class="small" style="margin:0">En attente de trames…</p></div></section>
+    </div>
+  </section>
+  <div id="schedBox" hidden></div>
 <div class="sheetbg hide" id="finBg" role="dialog" aria-modal="true" aria-labelledby="finTitle">
   <div class="sheet">
     <div class="grab"></div>
@@ -924,55 +249,65 @@ html.dark .ch-filt{fill-opacity:.18}
     <button class="btn ghost" id="finNo">Annuler</button>
   </div>
 </div>
+<!--/VUES-->
+<!--MENU-->
+    <div class="grp">Programmes</div>
+    <div class="list">
+      <a data-go="pret"><span class="lt">Prêt pour…</span><span class="lv" id="pPret"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a data-go="absence"><span class="lt">Absence (veille hors-gel)</span><span class="lv" id="pAbs"></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>
+    <div class="grp">Le spa</div>
+    <div class="list">
+      <a data-go="filtration"><span class="lt">Filtration</span><span class="lv" id="pFil"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a data-go="horloge"><span class="lt">Horloge du spa</span><span class="lv" id="pClk"></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>
+    <a class="lockrow" data-go="depannage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lt">Dépannage</span><span class="small">code d'accès</span></a>
+<!--/MENU-->
+<!--MENU-APPLI-->
+      <a data-go="affichage"><span class="lt">Affichage de l'accueil</span><span class="lv" id="pAff"></span><span class="chev" aria-hidden="true">›</span></a>
+<!--/MENU-APPLI-->
+<!--MODULE-->
+    <section class="card">
+      <div class="chead"><div class="label">Espion du bus</div><a class="lnk" data-go="espion">Tout voir</a></div>
+      <div class="seg n3" id="spyModes"><button data-s="0">Arrêt</button><button data-s="1">Simple</button><button data-s="2">Avancé</button></div>
+      <div class="spystat" id="spyStat">Espion arrêté.</div>
+      <div id="moSpy" style="margin-top:6px"></div>
+    </section>
+    <section class="card hide" id="qBox">
+      <div class="label">Commandes en attente</div>
+      <p class="small"><b id="queue">0</b> commande(s) n'ont pas encore pu être envoyées au spa (spa en arrêt temporaire, ou signal de sélection absent). Vous pouvez les effacer.</p>
+      <button class="btn" id="qClear">Vider la file d'attente</button>
+    </section>
+<!--/MODULE-->
+<!--SCRIPT-->
 
-<script>
 // 5.0.0 (socle commun) : chaque requête au module porte l'en-tête X-Socle (le module refuse une action venue d'une
 // autre page que l'application).
 // 5.2.0 : mot de passe du socle. Une action refusée (401, pas de session) ouvre la fenêtre du mot de passe, puis la
 // requête est renvoyée telle quelle une fois connecté ; « Annuler » rend la réponse refusée à l'appelant.
+// 5.5.0 : page commune du socle. Chaque requête au module porte l'en-tête X-Socle ; une action refusée (401) ouvre
+// la connexion du socle.
 (function(f){
-  var attente=null;
-  function el(id){ return document.getElementById(id); }
-  function connexion(){
-    if(attente) return attente;
-    attente=new Promise(function(fin){
-      el('cxErr').textContent=''; el('cxMdp').value=''; el('cxOv').classList.add('v'); setTimeout(function(){ el('cxMdp').focus(); },50);
-      function clore(ok){ el('cxOv').classList.remove('v'); attente=null; el('cxForm').onsubmit=null; el('cxNon').onclick=null; fin(ok); }
-      el('cxNon').onclick=function(){ clore(false); };
-      el('cxForm').onsubmit=function(e){
-        e.preventDefault(); var m=el('cxMdp').value; if(!m) return;
-        el('cxOk').disabled=true;
-        f('/api/connexion?mdp='+encodeURIComponent(m),{method:'POST',headers:{'X-Socle':'1'}}).then(function(r){ return r.json(); })
-          .then(function(j){ if(j.ok===false){ var t=j.error||'refusé'; el('cxErr').textContent=t.charAt(0).toUpperCase()+t.slice(1)+'.'; } else clore(true); })
-          .catch(function(){ el('cxErr').textContent='Module injoignable.'; })
-          .then(function(){ el('cxOk').disabled=false; });
-      };
-    });
-    return attente;
-  }
   window.fetch=function(u,o){
     if(typeof u!=='string' || u.charAt(0)!=='/') return f(u,o);
     o=o||{}; var h={}; var src=o.headers||{}; for(var k in src) h[k]=src[k]; h['X-Socle']='1'; o.headers=h;
-    return f(u,o).then(function(r){
-      if(r.status!==401 || u.indexOf('/api/connexion')===0) return r;
-      return connexion().then(function(ok){ return ok ? f(u,o) : r; });
-    });
+    return f(u,o).then(function(r){ if(r.status===401 && u.indexOf('/api/connexion')!==0){ var b=document.getElementById('cx-btn'); if(b) b.click(); } return r; });
   };
 })(window.fetch.bind(window));
 (function(){
-  var $ = function(id){ return document.getElementById(id); };
+  // Les éléments des anciennes pages reprises par le socle (mise à jour, réseau, mot de passe…) n'existent plus : $
+  // rend alors un élément détaché, pour que le code qui les touchait encore reste sans effet.
+  var NUL={}; var $ = function(id){ return document.getElementById(id) || NUL[id] || (NUL[id]=document.createElement('div')); };
   var S = {};
   var desired = null, desiredTimer = null, lastMsg = 0, ws = null, pollTimer = null;
   var H12=false; try{ H12=localStorage.getItem('h12')==='1'; }catch(e){}
   // all times shown on the page go through fmtHM (24 h by default, 12 h AM/PM if chosen); values sent to the module stay HH:MM
   function fmtHM(h,m){ h=+h; m=+m; var mm=(m<10?'0':'')+m; if(!H12) return (h<10?'0':'')+h+':'+mm; return (h%12||12)+':'+mm+' '+(h<12?'AM':'PM'); }
   var LANG='fr';
-  try{ LANG=localStorage.getItem('lang')||((navigator.language||'fr').toLowerCase().indexOf('fr')===0?'fr':'en'); }catch(e){}
   var MODE_NAMES = ['Standard','Économie','Veille'];
   var STANDBY_MSG='Le spa est en arrêt temporaire (Standby) : réessayez après sa sortie (appui sur une touche du spa, ou automatiquement au bout d\'1 h)';
   var STATE_FR = {'Standard':'Standard','Economy':'Économie','Sleep':'Veille','Circulation':'Circulation','Circulation in sleep':'Circulation (veille)','Cleaning':'Nettoyage','Std in Eco':'Standard temporaire (depuis Économie)','Set Mode':'Changement de mode','Set Temperature':'Réglage de la consigne','Temp Up':'Consigne +','Temp Down':'Consigne −','Standby':'Arrêt temporaire (Standby) : retour automatique au bout d\'1 h ou à l\'appui d\'une touche du spa','Standby?':'Arrêt temporaire','unknown':'Inconnu','Panel select (pin5) not detected':'Signal de sélection (circuit 2) non détecté'};
 
-  function toast(t){ var el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(function(){el.classList.remove('show');},2200); }
 
   function apiFetch(path){
     return fetch(path,{cache:'no-store'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false,msg:'offline'}; });
@@ -1080,20 +415,7 @@ html.dark .ch-filt{fill-opacity:.18}
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
-  // 5.4.0 : confirmations dans la page au lieu des boîtes OK du navigateur. conf(texte) ouvre la boîte et répond
-  // false ; « Confirmer » rejoue le même appui (clic ou choix de fichier) et conf répond alors true.
-  var CF={el:null, ev:'click', ok:null};
-  document.addEventListener('click',function(e){ if(!e.target.closest('#cfOv')){ CF.el=e.target; CF.ev='click'; } },true);
-  document.addEventListener('change',function(e){ CF.el=e.target; CF.ev='change'; },true);
-  function conf(msg){
-    if(CF.ok===msg){ CF.ok=null; return true; }
-    var el=CF.el, ev=CF.ev;
-    $('cfTxt').textContent=msg; $('cfOv').classList.add('v');
-    $('cfNo').onclick=function(){ $('cfOv').classList.remove('v'); };
-    $('cfForm').onsubmit=function(e){ e.preventDefault(); $('cfOv').classList.remove('v'); if(!el) return; CF.ok=msg;
-      if(ev==='click') el.click(); else el.dispatchEvent(new Event('change',{bubbles:true})); CF.ok=null; };
-    return false;
-  }
+  function conf(msg){ return window.confirm(msg); }   // confirmation dans la page, fournie par le socle
   var lastFw=null, INFO={};
   // 5.4.0 : une page restée ouverte (onglet en mémoire, retour arrière) garde l'ancien code après une mise à jour.
   // Dès que le module annonce une autre version que celle vue à l'ouverture, la page se recharge (une fois par version).
@@ -1110,9 +432,8 @@ html.dark .ch-filt{fill-opacity:.18}
     fwCheck(r.fw);
     INFO=r; for(var k in r) S[k]=r[k];
     render();
-    if(r.fw!==lastFw){ lastFw=r.fw; checkUpdate('boot'); }  // first time, and again after an update
+    lastFw=r.fw;   // 5.5.0 : la mise à jour est celle du socle (Plus › Mise à jour)
     // retour après une installation lancée depuis cette page : la nouvelle version tourne, la carte le dit
-    try{ var ov=localStorage.getItem('otaVer'); if(ov && ov===r.fw && UPC.tried!==false){ localStorage.removeItem('otaVer'); UPC.ok=true; updRender(); location.hash='#maj'; toast('Mise à jour réussie : version '+r.fw); } }catch(e){}
     otaAfterBoot();
   }
   function loadInfo(){ api('/api/info').then(onInfo); }
@@ -1243,7 +564,7 @@ html.dark .ch-filt{fill-opacity:.18}
       if(Date.now()-a.t<300000 && a.r && cmpVer(a.r.ver,S.fw||'0')!==0 ) setTimeout(function(){ otaStart(a.r,false); },3000); }catch(e){}
   }
 
-  function setConn(live){ $('dot').className='dot'+(live?' live':''); $('connTxt').textContent= live?'Connecté':'Hors ligne'; }
+  function setConn(live){ $('spa_dot').className='dot'+(live?' live':''); $('connTxt').textContent= live?'Connecté':'Hors ligne'; }
 
   // The WebSocket is closed after 30 s in the background (phone locked, other app, forgotten tab): the module
   // then has fewer clients to update. It is reopened, with a fresh status, as soon as the page is shown again.
@@ -1274,7 +595,7 @@ html.dark .ch-filt{fill-opacity:.18}
   });
   window.addEventListener('pageshow',function(e){ if(e.persisted) resume(); });
   window.addEventListener('focus',function(){ if(Date.now()-lastMsg>10000) resume(); });
-  $('rfBtn').onclick=function(){ this.classList.add('spin'); location.reload(); };
+  $('spa_rfBtn').onclick=function(){ this.classList.add('spin'); location.reload(); };
   function poll(){ api('/api/status').then(function(r){ if(r && r.data) onStatus(r.data); }); }
   function startPoll(){ if(!pollTimer && !wsPaused){ poll(); pollTimer=setInterval(poll,5000); } }
   function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
@@ -1371,8 +692,6 @@ html.dark .ch-filt{fill-opacity:.18}
   };
   $('secMoi').onclick=function(){ post('/api/deconnexion').then(function(){ toast('Cet appareil est déconnecté'); secLoad(); }); };
   $('secTous').onclick=function(){ if(conf('Déconnecter tous les appareils, celui-ci compris ?')) post('/api/deconnexion/tous').then(function(){ toast('Tous les appareils sont déconnectés'); secLoad(); }); };
-  window.addEventListener('hashchange',function(){ if(location.hash==='#securite'||location.hash==='#menu') secLoad(); });
-  secLoad();
 
   function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
   $('qClear').onclick=function(){ post('/api/queue/clear').then(function(r){ toast(r.ok?('File vidée ('+r.msg+')'):'Échec'); }); };
@@ -1987,7 +1306,7 @@ html.dark .ch-filt{fill-opacity:.18}
   function featName(k){ return feat(k).n; }
 
   function applyCfg(){
-    $('title').textContent=CFG.title; document.title=CFG.title; $('appTitle').setAttribute('content',CFG.title);
+    $('spa_title').textContent=CFG.title; document.title=CFG.title; $('appTitle').setAttribute('content',CFG.title);
     var anyTile=false;
     ['jet1','jet2','jet3','aux','light'].forEach(function(k){
       var f=feat(k), el=$(k), v=f.v && (k!=='jet3' || hasJet3()) && (k!=='aux' || hasKey('aux'));
@@ -1999,7 +1318,7 @@ html.dark .ch-filt{fill-opacity:.18}
     $('modeLabel').textContent=feat('mode').n; $('modeCard').classList.toggle('hide',!feat('mode').v);
     $('modes').classList.toggle('hide',!feat('modes').v); $('modeCard').classList.toggle('nomodes',!feat('modes').v);
     $('graphLabel').textContent=feat('graph').n; $('graphCard').classList.toggle('hide',!feat('graph').v);
-    $('wx').classList.toggle('hide',!(feat('weather').v && CFG.loc && wxData));
+    $('spa_wx').classList.toggle('hide',!(feat('weather').v && CFG.loc && wxData));
     renderErr();
   }
 
@@ -2125,13 +1444,13 @@ html.dark .ch-filt{fill-opacity:.18}
         var c=d && d.current; if(!c || typeof c.temperature_2m!=='number') return;
         wxData=c;
         var w=wxDesc(c.weather_code, c.is_day===1);
-        $('wxIcon').innerHTML=WX_ICONS[w[0]];
+        $('spa_wxIcon').innerHTML=WX_ICONS[w[0]];
         var place=CFG.loc.name.split(',')[0];
-        $('wxTxt').innerHTML='';
+        $('spa_wxTxt').innerHTML='';
         var lbl=document.createElement('span'); lbl.textContent=featName('weather')+': ';
         var b=document.createElement('b'); b.textContent=c.temperature_2m.toFixed(1)+' °C';
         var rest=document.createElement('span'); rest.textContent=(w[1]?' · '+w[1]:'')+' · '+place;
-        $('wxTxt').appendChild(lbl); $('wxTxt').appendChild(b); $('wxTxt').appendChild(rest);
+        $('spa_wxTxt').appendChild(lbl); $('spa_wxTxt').appendChild(b); $('spa_wxTxt').appendChild(rest);
         applyCfg();
       })
       .catch(function(){});
@@ -2564,7 +1883,7 @@ html.dark .ch-filt{fill-opacity:.18}
   var DEP_CODE='0000';
   function depOk(){ try{ return sessionStorage.getItem('depOk')==='1'; }catch(e){ return !!window.__depOk; } }
   function depOpen(){ if($('depPin').value===DEP_CODE){ try{ sessionStorage.setItem('depOk','1'); }catch(e){ window.__depOk=true; } $('depPin').value=''; $('depErr').textContent=''; syncPanels(); } else { $('depErr').textContent='Code incorrect'; $('depPin').select(); } }
-  $('depLockBtn').onclick=function(){ try{ sessionStorage.removeItem('depOk'); }catch(e){ window.__depOk=false; } location.hash='#menu'; syncPanels(); };
+  $('depLockBtn').onclick=function(){ try{ sessionStorage.removeItem('depOk'); }catch(e){ window.__depOk=false; } show('plus'); syncPanels(); };
   function setOpen(el,on){ if(!!el.open!==on){ el.open=on; el.dispatchEvent(new Event('toggle')); } }
   // memory figures: only while Plus → Mise à jour is shown (they are not in the live status)
   var memTimer=null;
@@ -2578,40 +1897,27 @@ html.dark .ch-filt{fill-opacity:.18}
     setOpen($('schedBox'), SCHED_PAGES.indexOf(curTab)>=0);
     var dep=curTab==='depannage' && depOk();
     $('depLock').hidden=depOk(); $('depBody').hidden=!depOk(); $('depLockBtn').classList.toggle('hide',!depOk());
-    setOpen($('logBox'), curTab==='etat' || curTab==='journal');   // 5.4.0 : résumé dans État du module, tout dans Journal
     setOpen($('spyBox'), curTab==='espion' || SP.mode>0);   // a running spy keeps recording
   }
-  // address forms: #spa, #historique, #menu, a page (#filtration, #reseau…), or #journal / #espion; old 3.x addresses still work
-  var OLD_HASH={programmes:'pret', chauffe:'pret', spaprog:'filtration', reglages:'menu', module:'etat'};
-  function showTab(t){
-    if(OLD_HASH[t]) t=OLD_HASH[t];
-    if(t==='touches') t='depannage';
-    if(TABS.indexOf(t)<0) t='spa';
-    var changed=t!==curTab; curTab=t;
-    var up=t; [].forEach.call(document.querySelectorAll('.panel'),function(p){ var on=p.dataset.tab===t; p.classList.toggle('act',on); if(on && p.dataset.up) up=p.dataset.up; });
-    [].forEach.call(document.querySelectorAll('.tabs a'),function(a){ var on=a.dataset.t===up; a.classList.toggle('act',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  // 5.5.0 : navigation du socle (show). Ses vues portent les noms du socle ; le code du spa garde les siens (curTab).
+  var VUE_TAB={home:'spa', hist:'historique', plus:'menu', module:'etat'};
+  ['pret','absence','filtration','horloge','depannage'].forEach(function(v){ SOCLE.ajouterVue(v,'plus'); });
+  SOCLE.ajouterVue('affichage','plus'); SOCLE.ajouterVue('pret','home'); SOCLE.ajouterVue('espion','plus');
+  function showTab(v){
+    var t=VUE_TAB[v]||v, changed=t!==curTab; curTab=t;
     [].forEach.call(document.querySelectorAll('.sub-panel'),function(p){ p.classList.toggle('act',p.dataset.s===SUB[p.dataset.grp]); });
-    [].forEach.call(document.querySelectorAll('.sseg button'),function(b){ b.classList.toggle('sel',b.dataset.s===SUB[b.parentNode.dataset.grp]); });
     syncPanels();
-    if(changed) window.scrollTo(0,0);
-    if(t==='reseau'||t==='wifi') loadWifi();
     if(t==='historique'){ $('histOff').classList.toggle('hide', !!feat('graph').v); if(GR.data[GR.h]) drawChart(); }
     if(t==='pret') suSlots();
     if(t==='menu') plusSum();
     if(t==='horloge') clockBig();
-    if(t==='maj') checkUpdate('open');
-    if(t==='etat') spyPeek();
-    if(t==='journal' || t==='etat') renderLog();
+    if(t==='etat'){ spyPeek(); spyRender(); }
     if(t==='espion') spyRender();
   }
+  var socleShow=show;
+  show=function(v){ socleShow(v); showTab(SOCLE.vue); };
   $('depGo').onclick=depOpen; $('depPin').onkeydown=function(e){ if(e.key==='Enter') depOpen(); };
-  [].forEach.call(document.querySelectorAll('.sseg'),function(sg){ sg.onclick=function(e){
-    var b=e.target.closest('button'); if(!b) return; SUB[sg.dataset.grp]=b.dataset.s;
-    try{ localStorage.setItem('subTabs',JSON.stringify(SUB)); }catch(x){}
-    showTab(b.dataset.s); history.replaceState(null,'','#'+b.dataset.s);
-  }; });
-  window.addEventListener('hashchange',function(){ showTab(location.hash.slice(1)); });
-  showTab(location.hash.slice(1));
+  showTab(SOCLE.vue);
 
   $('invBtn').onclick=function(){ post('/api/cmd?a=invert').then(function(r){ toast(r.ok?'Affichage du spa inversé':(r.msg==='no code'?'Code de la touche inconnu':'Impossible pour le moment')); if(r.ok){ $('invHint').classList.toggle('hide'); } }); };
   // format of the time, and language, from Réglages → Page
@@ -2726,7 +2032,7 @@ html.dark .ch-filt{fill-opacity:.18}
     });
     [].forEach.call(document.querySelectorAll('.lang button'),function(b){ b.classList.toggle('sel',b.dataset.l===LANG); });
   }
-  document.querySelector('.lang').onclick=function(e){
+  (document.querySelector('.lang')||document.createElement('div')).onclick=function(e){
     var b=e.target.closest('button'); if(!b || b.dataset.l===LANG) return;
     LANG=b.dataset.l; try{ localStorage.setItem('lang',LANG); }catch(x){}
     applyLang(); spaClock(); if(GR.data[GR.h]) drawChart(); if(typeof tfShow==='function') tfShow();
@@ -2740,6 +2046,5 @@ html.dark .ch-filt{fill-opacity:.18}
   loadCfg().then(function(){ loadHistory(); loadWeather(); });
   connectWs();
 })();
-</script>
-</body>
-</html>
+
+<!--/SCRIPT-->
