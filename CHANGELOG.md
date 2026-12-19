@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.4.1
+
+- Plus › Sécurité s'ouvre de nouveau (la page renvoyait à l'accueil) : le mot de passe peut être défini.
+
 ## 5.4.0
 
 - Journal et Espion présentés comme sur les radiateurs : dans État du module, les 10 dernières lignes du journal et les 5 dernières trames de l'espion, avec « Tout voir ».
