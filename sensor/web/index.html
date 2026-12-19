@@ -553,7 +553,7 @@ html.dark .ch-filt{fill-opacity:.18}
     <div class="grp">Application</div>
     <div class="list">
       <a href="#affichage"><span class="lt">Affichage de l'accueil</span><span class="lv" id="pAff"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#application"><span class="lt">Apparence</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#application"><span class="lt">Apparence et météo</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
     </div>
     <div class="grp">Module</div>
     <div class="list">
@@ -832,7 +832,7 @@ html.dark .ch-filt{fill-opacity:.18}
 
   <!-- ===================== Application ===================== -->
   <div class="panel" data-tab="application" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Apparence</h2></div>
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Apparence et météo</h2></div>
     <section class="card">
       <div class="label">Apparence</div>
       <div class="seg n3" id="thSeg"><button data-th="auto">Auto</button><button data-th="light">Clair</button><button data-th="dark">Sombre</button></div>
@@ -844,6 +844,13 @@ html.dark .ch-filt{fill-opacity:.18}
       <div class="small" id="tfPrev" style="margin-top:6px"></div>
       <p class="small">Apparence, langue et format sont gardés sur ce téléphone.</p>
     </section>
+    <section class="card">
+      <div class="label">Météo extérieure</div>
+      <label class="fld">Ville (pour la température extérieure)<input type="text" id="cfgLoc" maxlength="40" autocomplete="off" placeholder="par exemple Annecy"></label>
+      <div class="small" id="cfgLocHint" style="margin:-6px 0 12px"></div>
+      <button class="btn primary" id="locSave" style="margin-top:0">Enregistrer</button>
+      <p class="small">Affichée sur l'accueil, lue par le téléphone chez Open-Meteo (gratuit, sans compte). La ville est gardée dans le module, commune à tous les téléphones.</p>
+    </section>
   </div>
 
   <!-- ===================== Affichage de l'accueil ===================== -->
@@ -852,8 +859,6 @@ html.dark .ch-filt{fill-opacity:.18}
     <section class="card">
       <div class="label">Mon spa</div>
       <label class="fld">Nom affiché en haut<input type="text" id="cfgTitle" maxlength="30" autocomplete="off"></label>
-      <label class="fld">Ville (pour la température extérieure)<input type="text" id="cfgLoc" maxlength="40" autocomplete="off" placeholder="par exemple Annecy"></label>
-      <div class="small" id="cfgLocHint" style="margin:-6px 0 12px"></div>
       <div class="label" style="margin-top:14px">Éléments affichés</div>
       <div class="small">Nom de chaque élément ; désactivez ce que vous n'utilisez pas.</div>
       <div id="cfgRows"></div>
@@ -2051,6 +2056,7 @@ html.dark .ch-filt{fill-opacity:.18}
     });
   }
 
+  $('locSave').onclick=function(){ $('cfgSave').onclick(); };
   $('cfgSave').onclick=function(){
     var title=$('cfgTitle').value.trim();
     if(!title){ toast('Saisissez un nom'); $('cfgTitle').focus(); return; }
