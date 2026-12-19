@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.4.0"
+#define FW_VERSION "5.5.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -571,6 +571,10 @@ void setup() {
     };
     for (const R& r : routes) socle::web().route(r.p, r.m, r.f, r.prot);
 
+    // 5.5.0 : la sauvegarde des paramètres prend aussi les réglages du spa (programmes, codes des touches...),
+    // rangés dans « jacuzzi » ; pas le bain programmé ni les états du moment.
+    socle::sauvegarde().espaceApp("jacuzzi");
+    for (const char* k : {"bath", "fvalsAt", "clkok", "socle5"}) socle::sauvegarde().exclure(k);
     socle::demarrer(IDENTITE, "5.0.0", INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
     haSetup();   // Home Assistant (spa_ha.h)
     bootCount = socle::noyau().numeroDemarrage();

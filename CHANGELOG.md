@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.0
+
+- Sauvegarde des paramètres complète : en plus des réglages du module, les réglages du spa (programmes, veille hors-gel, codes des touches, affichage de l'accueil). Socle 0.24.0.
+
 ## 5.4.0
 
 - Journal et Espion présentés comme sur les radiateurs : dans État du module, les 10 dernières lignes du journal et les 5 dernières trames de l'espion, avec « Tout voir ».
