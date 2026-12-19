@@ -2,6 +2,21 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.4.0
+
+- Journal et Espion présentés comme sur les radiateurs : dans État du module, les 10 dernières lignes du journal et les 5 dernières trames de l'espion, avec « Tout voir ».
+- Journal sur sa propre page : note, Pause, Vider, Copier, Exporter, filtre Tout / Commandes / Spa / Erreurs, plus récentes en haut, séparateur à chaque démarrage.
+- Espion sur sa propre page, plus récentes en haut, avec une étiquette colorée par type de trame (FA état, AE message, FB touches) et « notre tour ». Le choix Arrêt / Simple / Avancé est dans État du module.
+- Prêt pour… : bouton « Modifier » à côté d'« Annuler » (et sur l'accueil) : il reprend l'heure, la température et la remise en veille du bain programmé et les remplace, sans annuler le bain ni toucher au mode du spa.
+- Prêt pour… : choix rapides « Aujourd'hui » puis « Demain » à 17 h, 19 h et 21 h ; « Autre moment » reste pour toute autre heure.
+- Plus de boîtes « OK » du navigateur : les confirmations s'affichent dans la page (Annuler / Confirmer) ; un repère de l'espion s'ajoute sans question.
+- Historique : « Énergie estimée » et « Temps de chauffe » comme sur les radiateurs, calculés sur la période affichée d'après la chauffe relevée et la puissance du réchauffeur (réglable, 3 kW par défaut).
+- Menu Plus aligné sur les radiateurs : groupe Application (Affichage de l'accueil, Apparence) et groupe Module (État du module, Mise à jour, Réseau Wi-Fi, Home Assistant, Sécurité).
+- La ville de la météo est dans Plus › Apparence et météo, comme sur les radiateurs.
+- État du module : sauvegarde et restauration des paramètres du module (fichier), comme sur les radiateurs.
+- Après une mise à jour, une page restée ouverte se recharge d'elle-même dès que le module annonce la nouvelle version (plus besoin de vider le cache).
+- Dépannage ne contient plus que les touches (toujours derrière le code d'accès).
+
 ## 5.3.3
 - Le **journal** passe dans **État du module** (comme sur les radiateurs), sans code d'accès. Dépannage garde l'espion du bus et les touches.
 
