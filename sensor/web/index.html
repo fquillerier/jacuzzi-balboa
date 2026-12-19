@@ -2238,7 +2238,7 @@ html.dark .ch-filt{fill-opacity:.18}
       $('suRes').textContent=(act.phase===0?'Votre spa commencera la mise en route '+fmtWhen(act.start)+' pour être prêt '+fmtWhen(act.at)+' ('+gs+').':(now<act.at?'Mise en route faite : spa prêt '+fmtWhen(act.at)+' ('+gs+').':'Heure du bain atteinte.'))
         +(act.back?' Remise en veille '+fmtWhen(act.back)+'.':'');
       SU.prog=0; $('suProg').textContent='Annuler'; $('suProg').disabled=false; return; }
-    $('suProg').textContent=SU.edit?'Enregistrer la modification':'Activer';
+    $('suProg').textContent=SU.edit?'Modifier le bain':'Activer';
     if(T0===null || !at || isNaN(goal)){ $('suRes').textContent=T0===null?'Température de l\'eau pas encore lue : calcul impossible pour le moment.':''; $('suProg').disabled=true; return; }
     if(at<=now){ $('suRes').textContent='Choisissez une date à venir.'; $('suProg').disabled=true; return; }
     // the water keeps cooling until the start: start = at - (goal - (T0 - cool*(start-now)))/heat - margin of 30 min
@@ -2246,7 +2246,7 @@ html.dark .ch-filt{fill-opacity:.18}
     for(var i=0;i<8;i++){ var Ts=T0-cool*Math.max(0,start-now)/3600; start=at-Math.max(0,goal-Ts)/heat*3600-1800; }
     start=Math.floor(start/900)*900;
     SU.at=at; SU.goal=goal;
-    $('suRes').classList.remove('late'); $('suProg').textContent=SU.edit?'Enregistrer la modification':'Activer';
+    $('suRes').classList.remove('late'); $('suProg').textContent=SU.edit?'Modifier le bain':'Activer';
     if(start<=now){ var rdy=Math.ceil((now+Math.max(0,goal-T0)/heat*3600)/900)*900;
       if(rdy>at){ $('suRes').innerHTML=''; $('suRes').classList.add('late'); $('suRes').appendChild(document.createTextNode('Trop tard pour '+fmtWhen(at)+' : l\'eau est à '+T0.toFixed(1).replace('.',',')+' °C. ')); var bb=document.createElement('b'); bb.textContent='Mise en route dès maintenant, prêt vers '+fmtWhen(rdy)+'.'; $('suRes').appendChild(bb); $('suProg').textContent='Activer quand même'; }
       else $('suRes').textContent='Votre spa commencera la mise en route dès maintenant pour être prêt '+fmtWhen(at)+' ('+String(goal).replace('.',',')+' °C).';
