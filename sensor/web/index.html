@@ -426,7 +426,7 @@ button,a.btn,.list a,.slot{transition:box-shadow .5s,background .2s}
 .slot.sel{border:2px solid var(--accent);background:var(--accent-bg)}
 .slot.sel span{color:var(--accent)}
 .suRes{font-size:15px;margin:4px 4px 0}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.stats.s2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .stat{margin:0;padding:11px 12px;display:flex;flex-direction:column;gap:2px}
 .stat b{font-size:20px;font-weight:800}
 #hIv{width:100%;margin:8px 0 0;accent-color:var(--accent)}
@@ -521,12 +521,17 @@ html.dark .ch-filt{fill-opacity:.18}
     <div class="card stat"><span class="small">Maxi</span><b class="t-hi" id="hMax">--</b></div>
     <div class="card stat"><span class="small">Chauffe</span><b id="hRate">--</b></div>
   </div>
+  <div class="stats s2">
+    <div class="card stat"><span class="small">Énergie estimée</span><b id="hKwh">--</b><span class="small" id="hKwhSub">sur 24 h</span></div>
+    <div class="card stat"><span class="small">Temps de chauffe</span><b id="hHrs">--</b><span class="small">cumulé, à pleine puissance</span></div>
+  </div>
   <section class="card">
     <div class="chead"><div class="label">Relevé</div><span class="cst" id="hIvVal">5 min</span></div>
     <label class="small" for="hIv">Relevé toutes les</label>
     <input type="range" id="hIv" min="1" max="30" step="1" value="5">
     <div class="ivtk"><span>1 min</span><span>10</span><span>20</span><span>30 min</span></div>
     <div class="small" id="hIvHint"></div>
+    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Puissance du réchauffeur <span class="small">(pour l'énergie estimée)</span></span><select id="hKw" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
     <button class="btn sm hide" id="hIvSave">Enregistrer</button>
   </section>
   <p class="small hide" id="histOff">L'historique est désactivé dans Plus → Application.</p>
@@ -545,15 +550,18 @@ html.dark .ch-filt{fill-opacity:.18}
       <a href="#filtration"><span class="lt">Filtration</span><span class="lv" id="pFil"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#horloge"><span class="lt">Horloge du spa</span><span class="lv" id="pClk"></span><span class="chev" aria-hidden="true">›</span></a>
     </div>
+    <div class="grp">Application</div>
+    <div class="list">
+      <a href="#affichage"><span class="lt">Affichage de l'accueil</span><span class="lv" id="pAff"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#application"><span class="lt">Apparence</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>
     <div class="grp">Module</div>
     <div class="list">
-      <a href="#maj"><span class="lt">Mise à jour</span><span class="lv" id="pFw"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#etat"><span class="lt">État du module</span><span class="lv" id="pMod"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#maj"><span class="lt">Mise à jour</span><span class="lv" id="pFw"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#reseau"><span class="lt">Réseau Wi-Fi</span><span class="lv" id="pNet"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#securite"><span class="lt">Mot de passe</span><span class="lv" id="pSec"></span><span class="chev" aria-hidden="true">›</span></a>
       <a href="#ha"><span class="lt">Home Assistant</span><span class="lv" id="pHa"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#affichage"><span class="lt">Affichage de l'accueil</span><span class="lv" id="pAff"></span><span class="chev" aria-hidden="true">›</span></a>
-      <a href="#application"><span class="lt">Application</span><span class="lv" id="pApp"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a href="#securite"><span class="lt">Sécurité</span><span class="lv" id="pSec"></span><span class="chev" aria-hidden="true">›</span></a>
     </div>
     <a class="lockrow" href="#depannage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lt">Dépannage</span><span class="small">code d'accès</span></a>
   </div>
@@ -693,7 +701,7 @@ html.dark .ch-filt{fill-opacity:.18}
 
   <!-- ===================== Mot de passe (socle) ===================== -->
   <div class="panel" data-tab="securite" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Mot de passe</h2><span class="cst" id="secSt">-</span></div>
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Sécurité</h2><span class="cst" id="secSt">-</span></div>
     <section class="card">
       <p class="small" style="margin:4px 0 6px">Sans mot de passe, tout appareil branché sur votre Wi-Fi peut piloter le spa. Avec un mot de passe, la page reste lisible par tous, mais chaque commande le demande une fois par appareil (10 jours).</p>
       <label class="fld">Nouveau mot de passe (8 à 32 caractères)<input type="password" id="secA" maxlength="32" autocomplete="new-password"></label>
@@ -764,6 +772,11 @@ html.dark .ch-filt{fill-opacity:.18}
       <button class="btn" id="qClear">Vider la file d'attente</button>
     </section>
     <section class="card">
+      <div class="label">Sauvegarde des paramètres</div>
+      <p class="small" style="margin:0 0 10px">Un fichier avec les réglages du module (Wi-Fi, Home Assistant, mot de passe exclu), à renvoyer après une réinstallation par USB. Comme sur les radiateurs ; les réglages propres au spa (programmes, codes des touches) n'y sont pas encore.</p>
+      <a class="btn" href="/api/reglages/export" download>Télécharger</a> <label class="btn" style="margin:0">Restaurer un fichier<input type="file" id="svImp" accept=".txt,text/plain" hidden></label>
+    </section>
+    <section class="card">
       <button class="btn danger wide" id="restart" style="margin-top:0">Redémarrer le module</button>
     </section>
   </div>
@@ -819,7 +832,7 @@ html.dark .ch-filt{fill-opacity:.18}
 
   <!-- ===================== Application ===================== -->
   <div class="panel" data-tab="application" data-up="menu">
-    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Application</h2></div>
+    <div class="phead"><a class="back" href="#menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Apparence</h2></div>
     <section class="card">
       <div class="label">Apparence</div>
       <div class="seg n3" id="thSeg"><button data-th="auto">Auto</button><button data-th="light">Clair</button><button data-th="dark">Sombre</button></div>
@@ -1358,6 +1371,17 @@ html.dark .ch-filt{fill-opacity:.18}
 
   function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
   $('qClear').onclick=function(){ post('/api/queue/clear').then(function(r){ toast(r.ok?('File vidée ('+r.msg+')'):'Échec'); }); };
+  $('svImp').onchange=function(e){
+    var inp=e.target, f=inp.files[0]; if(!f) return;
+    f.text().then(function(t){
+      if(t.indexOf('# socle-reglages ')!==0){ toast('Ce fichier n\'est pas une sauvegarde de paramètres'); inp.value=''; return; }
+      if(!conf('Remplacer les paramètres du module par ceux de ce fichier ? Le module redémarre ensuite.')) return;
+      inp.value='';
+      fetch('/api/reglages/import',{method:'POST',headers:{'Content-Type':'text/plain'},body:t}).then(function(r){ return r.json(); }).then(function(r){
+        if(r.ok===false){ toast(r.error||'Refusé'); return; } toast((r.n||0)+' réglages restaurés : le module redémarre…'); setTimeout(function(){ location.reload(); },15000);
+      }).catch(function(){ toast('Envoi impossible'); });
+    });
+  };
   $('restart').onclick=function(){
     if(!conf('Redémarrer le module ? Cela prend environ 10 secondes.')) return;
     post('/api/restart').then(function(){ toast('Redémarrage…'); });
@@ -2123,6 +2147,17 @@ html.dark .ch-filt{fill-opacity:.18}
     }
     return out;
   }
+  // 5.4.0 : comme les radiateurs, temps de chauffe cumulé et énergie estimée sur la période affichée (relevés avec
+  // la chauffe en marche × durée jusqu'au relevé suivant, au plus 2 intervalles ; puissance réglée sur ce téléphone).
+  function heatKw(){ var v=3; try{ v=parseFloat(localStorage.getItem('heatKw'))||3; }catch(e){} return v; }
+  function heatTiles(P,x0t,now){
+    var sec=0, gapMax=Math.max(2*(GR.iv||5)*60,1800);
+    for(var i=0;i<P.length;i++){ if(P[i][0]<x0t || !P[i][2]) continue; var nx=i+1<P.length?P[i+1][0]:now; sec+=Math.max(0,Math.min(nx-P[i][0],gapMax)); }
+    var h=sec/3600, f1=function(x){ return x.toFixed(1).replace('.',','); };
+    $('hHrs').textContent=f1(h)+' h'; $('hKwh').textContent=f1(h*heatKw())+' kWh'; $('hKwhSub').textContent='sur '+(GR.h>=168?'7 jours':GR.h+' h');
+  }
+  try{ $('hKw').value=String(heatKw()); }catch(e){}
+  $('hKw').onchange=function(){ try{ localStorage.setItem('heatKw',this.value); }catch(e){} if(GR.data[GR.h]) drawChart(); };
   function drawChart(){
     var D=GR.data[GR.h], svg=$('chart'), W=320, Ht=150, L=30, R=6, T=8, B=26;
     [].forEach.call($('gSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',+b.dataset.g===GR.h); });
@@ -2187,6 +2222,7 @@ html.dark .ch-filt{fill-opacity:.18}
     var leg=[]; if(hasF) leg.push('jaune : filtration'); if(hasH) leg.push('orange : chauffe'); if(hasT) leg.push('pointillés : consigne');
     $('histHint').textContent=leg.join(' · ');
     $('hMin').textContent=Math.min.apply(null,vals).toFixed(1).replace('.',',')+'°'; $('hMax').textContent=Math.max.apply(null,vals).toFixed(1).replace('.',',')+'°';
+    heatTiles(P,x0t,now);
     var rr=rates(); $('hRate').textContent=rr.heat?'+'+rr.heat.toFixed(1).replace('.',',')+'°/h':'--';
     suCalc();
   }

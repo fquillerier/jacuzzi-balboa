@@ -10,6 +10,9 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 - Prêt pour… : bouton « Modifier » à côté d'« Annuler » (et sur l'accueil) : il reprend l'heure, la température et la remise en veille du bain programmé et les remplace, sans annuler le bain ni toucher au mode du spa.
 - Prêt pour… : choix rapides « Aujourd'hui » puis « Demain » à 17 h, 19 h et 21 h ; « Autre moment » reste pour toute autre heure.
 - Plus de boîtes « OK » du navigateur : les confirmations s'affichent dans la page (Annuler / Confirmer) ; un repère de l'espion s'ajoute sans question.
+- Historique : « Énergie estimée » et « Temps de chauffe » comme sur les radiateurs, calculés sur la période affichée d'après la chauffe relevée et la puissance du réchauffeur (réglable, 3 kW par défaut).
+- Menu Plus aligné sur les radiateurs : groupe Application (Affichage de l'accueil, Apparence) et groupe Module (État du module, Mise à jour, Réseau Wi-Fi, Home Assistant, Sécurité).
+- État du module : sauvegarde et restauration des paramètres du module (fichier), comme sur les radiateurs.
 - Après une mise à jour, une page restée ouverte se recharge d'elle-même dès que le module annonce la nouvelle version (plus besoin de vider le cache).
 - Dépannage ne contient plus que les touches (toujours derrière le code d'accès).
 
