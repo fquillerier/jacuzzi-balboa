@@ -217,7 +217,7 @@ pio run -e esp32dev -t upload
 pio device monitor
 ```
 
-La page web se modifie dans `sensor/web/index.html`. Le fichier `sensor/src/webui.h` est régénéré automatiquement à chaque compilation. La page y est stockée compressée (gzip), et le téléphone la garde en cache tant qu'elle ne change pas (ETag).
+La page web est la page commune du socle (esp32-socle, `web/`), complétée par les écrans du spa dans `sensor/web/appareil.html`. Le fichier `sensor/src/webui.h` est régénéré à chaque compilation (assemblage par `outils/assembler.py` du socle, au commit épinglé dans `platformio.ini`).
 
 Le décodage des trames du bus (`sensor/src/glframe.h`) est testé sur le PC avec les captures de `reverse-engineering/dumps` : `cd sensor && pio test -e native` (aussi lancé par la compilation automatique sur GitHub). Les icônes se refont avec `python sensor/web/make_icons.py` (nécessite Pillow).
 
