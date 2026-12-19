@@ -573,6 +573,7 @@ html.dark .ch-filt{fill-opacity:.18}
       </div>
       <div class="suRes" id="suRes"></div>
       <button class="btn primary wide" id="suProg">Activer</button>
+      <button class="btn wide hide" id="suEdit">Modifier</button>
       <p class="small center">Calculé sur la chauffe mesurée de votre spa, avec 30 min de marge.</p>
     </section>
   </div>
@@ -2208,7 +2209,7 @@ html.dark .ch-filt{fill-opacity:.18}
     if(hT>0) res.heat=hU/hT; if(cT>0) res.cool=cU/cT;
     return res;
   }
-  var SU={init:false, prog:0};
+  var SU={init:false, prog:0, edit:false};
   function suCalc(){ suCalc0(); heroUpd(); }
   function suCalc0(){
     if(!SU.init){
@@ -2219,13 +2220,14 @@ html.dark .ch-filt{fill-opacity:.18}
     }
     var r=rates(), T0=fmtTemp(S.temp), goal=parseFloat($('suT').value), at=($('suDay').value&&$('suTime').value)?dayTime($('suDay').value,$('suTime').value):0;
     var heat=r.heat||60/45, cool=r.cool||0, now=Date.now()/1000;
-    var act=suActive();
-    $('suState').textContent=act?'Programmé':'Désactivé'; $('suState').className='cst'+(act?' ok':'');
+    var act=SU.edit?null:suActive();  // 5.4.0 : « Modifier » recalcule sans annuler le bain
+    $('suEdit').classList.toggle('hide',!suActive()); $('suEdit').textContent=SU.edit?'Ne pas modifier':'Modifier';
+    $('suState').textContent=suActive()?(SU.edit?'Modification':'Programmé'):'Désactivé'; $('suState').className='cst'+(act?' ok':'');
     if(act){ var gs=String(act.goal).replace('.',',')+' °C';
       $('suRes').textContent=(act.phase===0?'Votre spa commencera la mise en route '+fmtWhen(act.start)+' pour être prêt '+fmtWhen(act.at)+' ('+gs+').':(now<act.at?'Mise en route faite : spa prêt '+fmtWhen(act.at)+' ('+gs+').':'Heure du bain atteinte.'))
         +(act.back?' Remise en veille '+fmtWhen(act.back)+'.':'');
       SU.prog=0; $('suProg').textContent='Annuler'; $('suProg').disabled=false; return; }
-    $('suProg').textContent='Activer';
+    $('suProg').textContent=SU.edit?'Enregistrer la modification':'Activer';
     if(T0===null || !at || isNaN(goal)){ $('suRes').textContent=T0===null?'Température de l\'eau pas encore lue : calcul impossible pour le moment.':''; $('suProg').disabled=true; return; }
     if(at<=now){ $('suRes').textContent='Choisissez une date à venir.'; $('suProg').disabled=true; return; }
     // the water keeps cooling until the start: start = at - (goal - (T0 - cool*(start-now)))/heat - margin of 30 min
@@ -2233,7 +2235,7 @@ html.dark .ch-filt{fill-opacity:.18}
     for(var i=0;i<8;i++){ var Ts=T0-cool*Math.max(0,start-now)/3600; start=at-Math.max(0,goal-Ts)/heat*3600-1800; }
     start=Math.floor(start/900)*900;
     SU.at=at; SU.goal=goal;
-    $('suRes').classList.remove('late'); $('suProg').textContent='Activer';
+    $('suRes').classList.remove('late'); $('suProg').textContent=SU.edit?'Enregistrer la modification':'Activer';
     if(start<=now){ var rdy=Math.ceil((now+Math.max(0,goal-T0)/heat*3600)/900)*900;
       if(rdy>at){ $('suRes').innerHTML=''; $('suRes').classList.add('late'); $('suRes').appendChild(document.createTextNode('Trop tard pour '+fmtWhen(at)+' : l\'eau est à '+T0.toFixed(1).replace('.',',')+' °C. ')); var bb=document.createElement('b'); bb.textContent='Mise en route dès maintenant, prêt vers '+fmtWhen(rdy)+'.'; $('suRes').appendChild(bb); $('suProg').textContent='Activer quand même'; }
       else $('suRes').textContent='Votre spa commencera la mise en route dès maintenant pour être prêt '+fmtWhen(at)+' ('+String(goal).replace('.',',')+' °C).';
@@ -2331,8 +2333,19 @@ html.dark .ch-filt{fill-opacity:.18}
     var now=Date.now()/1000, st=((S.vST||260)/10).toFixed(1).replace('.',',');
     return now<act.start ? 'Annuler le bain prévu '+fmtWhen(act.at)+' ?' : 'Annuler le bain ? Le spa repasse en Veille maintenant, consigne '+st+' °C.';
   }
+  // Modifier : reprend l'heure, la température et la remise en veille du bain programmé
+  function suEditStart(){
+    var a=suActive(); if(!a) return;
+    suCalc0(); SU.edit=true; var d=new Date(a.at*1000);
+    setDay($('suDay'),d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime($('suTime'),p2(d.getHours())+':'+p2(d.getMinutes()));
+    $('suT').value=Math.round(a.goal*2)/2;
+    var h=Math.round((a.back-a.at)/3600); if([].some.call($('suBack').options,function(o){ return +o.value===h; })) $('suBack').value=h;
+    suCalc();
+  }
+  $('suEdit').onclick=function(){ if(SU.edit){ SU.edit=false; suCalc(); } else suEditStart(); };
+  $('heroGo').addEventListener('click',function(){ if(suActive()) suEditStart(); });
   function suToggle(){
-    var act=suActive();
+    var act=SU.edit?null:suActive(), wasEdit=SU.edit;
     if(act){
       post('/api/bath/cancel').then(function(x){ if(!x.ok){ toast('Annulation refusée'); return; }
         toast(x.msg==='sleep'?'Bain annulé : remise en veille':'Bain annulé'); S.bS=0; suCalc(); });
@@ -2342,10 +2355,10 @@ html.dark .ch-filt{fill-opacity:.18}
     var back=SU.at+(+$('suBack').value||48)*3600;
     post('/api/bath?start='+SU.prog+'&at='+SU.at+'&back='+back+'&goal='+SU.goal).then(function(x){
       if(!x.ok){ toast(x.msg==='time unknown'?'Heure du module inconnue : réessayez dans un instant':'Bain refusé'); return; }
-      toast('Bain programmé'); S.bS=SU.prog; S.bA=SU.at; S.bB=back; S.bG=Math.round(SU.goal*10); S.bP=0; suCalc();
+      SU.edit=false; toast(wasEdit?'Bain modifié':'Bain programmé'); S.bS=SU.prog; S.bA=SU.at; S.bB=back; S.bG=Math.round(SU.goal*10); S.bP=0; suCalc();
     });
   }
-  $('suProg').onclick=function(){ var a=suActive(); if(a && !confirm(suCancelText(a))) return; suToggle(); };
+  $('suProg').onclick=function(){ var a=SU.edit?null:suActive(); if(a && !confirm(suCancelText(a))) return; suToggle(); };
   $('heroCancel').onclick=function(){ var a=suActive(); if(a && confirm(suCancelText(a))) suToggle(); };
 
   // ---- 4.0.13: "J'ai fini": stop what runs, cancel the planned bath, Sleep at the frost-protection set point ----
