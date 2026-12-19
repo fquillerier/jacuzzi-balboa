@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.2
+
+- Le logo du spa revient (onglet du navigateur et écran d'accueil du téléphone) : depuis la 5.5.0, la page affichait la maison générique du socle.
+
 ## 5.5.1
 
 - Socle 0.25.0, qui comprend la 0.24.1 : la page web est contrôlée toutes les 10 s et relancée si elle ne répond plus après une coupure du Wi-Fi (redémarrage du module au bout de 2 min), et le point d'accès de réglage ne s'ouvre qu'après 5 min sans Wi-Fi.

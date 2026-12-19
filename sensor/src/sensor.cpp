@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.1"
+#define FW_VERSION "5.5.2"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -569,6 +569,12 @@ void setup() {
         {"/icon-180.png", HTTP_GET, handleIcon180, false},
         {"/icon-192.png", HTTP_GET, handleIcon192, false},
         {"/icon-512.png", HTTP_GET, handleIcon512, false},
+        // 5.5.2 : la page du socle demande /icone-180.png (et iOS /apple-touch-icon.png) : sans ces routes, le
+        // socle servait sa maison générique à la place du logo du spa.
+        {"/icone-180.png", HTTP_GET, handleIcon180, false},
+        {"/apple-touch-icon.png", HTTP_GET, handleIcon180, false},
+        {"/apple-touch-icon-precomposed.png", HTTP_GET, handleIcon180, false},
+        {"/favicon.ico", HTTP_GET, handleIcon192, false},
     };
     for (const R& r : routes) socle::web().route(r.p, r.m, r.f, r.prot);
 
