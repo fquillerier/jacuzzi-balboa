@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.1
+
+- Le module répond à http://spa.local (l'ancienne adresse jacuzzi.local marche encore). Home Assistant et MQTT ne changent pas. Socle 0.25.0.
+
 ## 5.5.0
 
 - La page du spa est maintenant la page commune du socle, la même que celle des radiateurs : menu Plus, État du module, journal, Mise à jour (avec ses étapes), Réseau Wi-Fi, Home Assistant, Sécurité, Apparence et météo viennent du socle ; le spa garde ses écrans (accueil, Prêt pour…, absence, filtration, horloge, affichage de l'accueil, espion, dépannage).
