@@ -1043,7 +1043,7 @@ html.dark .ch-filt{fill-opacity:.18}
     $('selTxt').textContent = S.panel===true ? 'Signal de sélection reçu : le module peut envoyer des commandes'+(S.p5?' ('+S.p5+' tours/s)':'') : (S.panel===false ? 'Signal de sélection absent : commandes impossibles' : 'Signal de sélection : en attente');
     spaClock();
     if(GR.tgt!==S.target || GR.tmp!==S.temp){ var ch=GR.tgt!==S.target; GR.tgt=S.target; GR.tmp=S.temp; if(ch && GR.data[GR.h]) drawChart(); else suCalc(); }
-    $('fw').textContent = S.fw || '-';
+    fwCheck(S.fw); $('fw').textContent = S.fw || '-';
     if(S.ip!==undefined){ $('nip').textContent=S.ip; $('nmac').textContent=S.mac; $('nhost').textContent=S.host; }
     $('uptime').textContent = fmtUptime(S.uptime);
     $('mqtt').textContent = !S.mqtt ? 'Désactivé' : (S.mqttOk ? ('Connecté' + (S.mqttTls ? ' (chiffré)' : '')) : ('Non connecté' + (S.mqttTls ? ' (chiffré)' : '')));
@@ -1062,8 +1062,19 @@ html.dark .ch-filt{fill-opacity:.18}
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
   var lastFw=null, INFO={};
+  // 5.4.0 : une page restée ouverte (onglet en mémoire, retour arrière) garde l'ancien code après une mise à jour.
+  // Dès que le module annonce une autre version que celle vue à l'ouverture, la page se recharge (une fois par version).
+  var PAGE_FW=null;
+  function fwCheck(v){
+    if(!v) return; if(!PAGE_FW){ PAGE_FW=v; return; }
+    if(v===PAGE_FW) return;
+    try{ if(sessionStorage.getItem('fwReload')===v) return; sessionStorage.setItem('fwReload',v); }catch(e){}
+    location.reload();
+  }
+  window.addEventListener('pageshow',function(e){ if(e.persisted) location.reload(); });
   function onInfo(r){
     if(!r || !r.fw) return;
+    fwCheck(r.fw);
     INFO=r; for(var k in r) S[k]=r[k];
     render();
     if(r.fw!==lastFw){ lastFw=r.fw; checkUpdate('boot'); }  // first time, and again after an update

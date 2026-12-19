@@ -8,6 +8,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 - Journal sur sa propre page : note, Pause, Vider, Copier, Exporter, filtre Tout / Commandes / Spa / Erreurs, plus récentes en haut, séparateur à chaque démarrage.
 - Espion sur sa propre page, plus récentes en haut, avec une étiquette colorée par type de trame (FA état, AE message, FB touches) et « notre tour ». Le choix Arrêt / Simple / Avancé est dans État du module.
 - Prêt pour… : bouton « Modifier » à côté d'« Annuler » (et sur l'accueil) : il reprend l'heure, la température et la remise en veille du bain programmé et les remplace, sans annuler le bain ni toucher au mode du spa.
+- Après une mise à jour, une page restée ouverte se recharge d'elle-même dès que le module annonce la nouvelle version (plus besoin de vider le cache).
 - Dépannage ne contient plus que les touches (toujours derrière le code d'accès).
 
 ## 5.3.3
