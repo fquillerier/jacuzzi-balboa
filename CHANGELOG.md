@@ -2,6 +2,9 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.3.3
+- Le **journal** passe dans **État du module** (comme sur les radiateurs), sans code d'accès. Dépannage garde l'espion du bus et les touches.
+
 ## 5.3.2
 - **Correction** : le socle refusait 23 de ses propres routes, faute de place après les 46 du spa (« trop de routes web » au journal). Le mot de passe, la connexion, le réseau Wi-Fi, le réglage MQTT, la mise à jour par Home Assistant et le contrôle du serveur web (/api/vie) ne répondaient pas. Socle 0.23.1 : 96 routes.
 
