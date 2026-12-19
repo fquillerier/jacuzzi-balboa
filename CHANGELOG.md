@@ -3,6 +3,7 @@
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
 ## 5.3.1
+- **Correction importante** : au premier démarrage après une version 4.x, la reprise de l'ancien historique écrivait les relevés un par un dans la mémoire flash. Cela prenait 10 à 20 minutes, pendant lesquelles la page restait injoignable alors que le Wi-Fi était connecté. La reprise se fait maintenant en une seule copie, en quelques secondes.
 - Écran de mise à jour : les étapes suivent l'installation par le socle (téléchargement avec son pourcentage réel, vérification et écriture, redémarrage), et une dernière étape **« Mise à jour réussie »** s'affiche quand la page revient avec la nouvelle version.
 
 ## 5.3.0

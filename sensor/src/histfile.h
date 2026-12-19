@@ -51,41 +51,58 @@ uint32_t hfFrom() {
   return from;
 }
 
-// 4.x file: 16-byte header (magic, capacity, head, count), then the records. Copied oldest first.
-void hfImportOld() {
+// 4.x file: 16-byte header (magic, capacity, head, count), then the records. 5.3.1: copied in one pass into a new
+// file in the socle format (20-byte header "HST2", then the records oldest first), with one file open each side.
+// 5.1.0 to 5.3.0 added them one by one through the history: one file write per record, 10 to 20 minutes at the
+// first start, page unreachable meanwhile.
+bool hfImportOld() {
   File f = LittleFS.open(HF_OLD_PATH, "r");
-  if (!f) return;
+  if (!f) return false;
   uint8_t h[16];
   uint32_t m = 0;
-  uint16_t cap = 0, head = 0, n = 0, copied = 0;
+  uint16_t cap = 0, head = 0, n = 0;
   if (f.read(h, 16) == 16) {
     memcpy(&m, h, 4);
     memcpy(&cap, h + 4, 2);
     memcpy(&head, h + 6, 2);
     memcpy(&n, h + 8, 2);
   }
-  if (m == HF_OLD_MAGIC && cap && head < cap && n <= cap && f.size() == 16 + (size_t)cap * sizeof(HfRec)) {
-    uint16_t pos = (head + cap - n) % cap;
-    HfRec r;
-    for (uint16_t i = 0; i < n; i++, pos = (pos + 1) % cap) {
+  bool good = m == HF_OLD_MAGIC && cap && head < cap && n <= cap && f.size() == 16 + (size_t)cap * sizeof(HfRec);
+  uint32_t copied = 0;
+  if (good) {
+    if (n > HF_CAP) n = HF_CAP;
+    File o = LittleFS.open(HF_PATH, "w");
+    if (!o) { f.close(); return false; }
+    struct { uint32_t magie; uint16_t version, taille; uint32_t capacite, tete, nombre; } e = {0x32545348UL, HF_VERSION, (uint16_t)sizeof(HfRec), HF_CAP, (uint32_t)n % HF_CAP, n};
+    o.write((const uint8_t*)&e, sizeof(e));
+    static HfRec buf[64];
+    uint16_t pos = (head + cap - n) % cap, left = n;
+    while (left) {
+      uint16_t run = min<uint16_t>(min<uint16_t>(left, 64), cap - pos);
       f.seek(16 + (size_t)pos * sizeof(HfRec));
-      if (f.read((uint8_t*)&r, sizeof(r)) != sizeof(r)) break;
-      hfHist.ajouter(&r);   // written by groups of 64 when the waiting list is full
-      copied++;
-      if ((copied & 255) == 0) yield();
+      if (f.read((uint8_t*)buf, run * sizeof(HfRec)) != run * sizeof(HfRec)) break;
+      o.write((const uint8_t*)buf, run * sizeof(HfRec));
+      copied += run;
+      left -= run;
+      pos = (pos + run) % cap;
+      yield();
     }
+    memset(buf, 0, sizeof(buf));   // the rest of the file, at its final size
+    for (uint32_t r = n; r < HF_CAP; r += 64) o.write((const uint8_t*)buf, min<uint32_t>(64, HF_CAP - r) * sizeof(HfRec));
+    o.close();
   }
   f.close();
-  if (!hfHist.ecrire()) return;   // keep the old file and try again at the next start
   LittleFS.remove(HF_OLD_PATH);
-  logAdd('S', "Historique 4.x repris : " + String(copied) + " relevés");
+  if (good) logAdd('S', "Historique 4.x repris : " + String(copied) + " relevés");
+  return good;
 }
 
 void hfBegin() {
   hfIv = constrain(prefs.getUChar("hiv", 5), 1, 30);
+  // the 4.x file is converted before the history opens the new one (LittleFS mounted here for it)
+  if (LittleFS.begin(true) && LittleFS.exists(HF_OLD_PATH)) hfImportOld();
   hfOk = socle::historiqueFlash(hfHist, hfStock, sizeof(HfRec), HF_CAP, HF_VERSION);
   if (!hfOk) return;
-  if (LittleFS.exists(HF_OLD_PATH)) hfImportOld();
   {   // the 24 h and 7-day copies kept in the NVS by 4.x and 5.0.0
     Preferences p;
     if (p.begin("hist7", false)) { p.clear(); p.end(); }
