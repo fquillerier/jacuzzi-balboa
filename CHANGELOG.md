@@ -4,6 +4,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 
 ## 5.5.1
 
+- Socle 0.25.0, qui comprend la 0.24.1 : la page web est contrôlée toutes les 10 s et relancée si elle ne répond plus après une coupure du Wi-Fi (redémarrage du module au bout de 2 min), et le point d'accès de réglage ne s'ouvre qu'après 5 min sans Wi-Fi.
 - Le module répond à http://spa.local (l'ancienne adresse jacuzzi.local marche encore). Home Assistant et MQTT ne changent pas. Socle 0.25.0.
 
 ## 5.5.0
