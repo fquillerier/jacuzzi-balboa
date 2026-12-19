@@ -2284,9 +2284,8 @@ html.dark .ch-filt{fill-opacity:.18}
     var box=$('suSlots'); box.textContent=''; var now=new Date(), L=[];
     function add(lbl,dd,h){ var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+dd,h,0,0); if(d.getTime()-now.getTime()<3600000) return;
       var v=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); if(L.some(function(x){ return x.v===v&&x.h===h; })) return; L.push({l:lbl,v:v,h:h}); }
-    add('Ce soir',0,21); add('Demain',1,18);
-    var DL=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
-    [[5,19],[6,10],[6,18],[0,10],[0,18]].forEach(function(x){ var dd=(x[0]-now.getDay()+7)%7; add(dd===0?'Aujourd\'hui':dd===1?'Demain':DL[x[0]],dd,x[1]); });
+    // 5.4.0 : aujourd'hui puis demain à 17 h, 19 h et 21 h (les heures d'aujourd'hui à moins d'une heure sont masquées)
+    [0,1].forEach(function(dd){ [17,19,21].forEach(function(h){ add(dd?'Demain':'Aujourd\'hui',dd,h); }); });
     L.slice(0,6).forEach(function(x){
       var b=document.createElement('button'); b.className='slot'; var a=document.createElement('span'); a.textContent=x.l; var h=document.createElement('b'); h.textContent=fmtHM(x.h,0);
       b.appendChild(a); b.appendChild(h);
