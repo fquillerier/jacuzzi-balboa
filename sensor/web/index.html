@@ -1055,6 +1055,8 @@ html.dark .ch-filt{fill-opacity:.18}
     INFO=r; for(var k in r) S[k]=r[k];
     render();
     if(r.fw!==lastFw){ lastFw=r.fw; checkUpdate('boot'); }  // first time, and again after an update
+    // retour après une installation lancée depuis cette page : la nouvelle version tourne, la carte le dit
+    try{ var ov=localStorage.getItem('otaVer'); if(ov && ov===r.fw && UPC.tried!==false){ localStorage.removeItem('otaVer'); UPC.ok=true; updRender(); location.hash='#maj'; toast('Mise à jour réussie : version '+r.fw); } }catch(e){}
     otaAfterBoot();
   }
   function loadInfo(){ api('/api/info').then(onInfo); }
@@ -1084,14 +1086,20 @@ html.dark .ch-filt{fill-opacity:.18}
   // 4.0.2: one card says where the module stands: checking, up to date, new version, installing, error.
   // Opening the page checks again when the last check is older than 10 min (GitHub allows 60 requests an hour).
   var UPC={k:'wait', at:0, msg:''}, OTA_KEY='otaAfter';
+  // 5.3.1 : étapes de l'installation par le socle, jusqu'à « Mise à jour réussie » (vue après le redémarrage)
+  function updSteps(cur, pct){
+    return ['Téléchargement depuis GitHub'+(cur===0?' : '+Math.max(0,pct)+' %':''),'Vérification et écriture','Redémarrage du module','Mise à jour réussie'].map(function(n,i){ return [n, i<cur?'done':(i===cur?'cur':'')]; });
+  }
   function updRender(){
     var st=S.ota||'', fw=S.fw||'-', nw=REL[0], k=UPC.k, title='', ver=fw, txt='', notes='', inst=false, retry=false, steps=null, pct=-1;
     if(st==='download' || st==='done'){
       k='busy'; var v=(function(){ try{ return localStorage.getItem('otaVer')||''; }catch(e){ return ''; } })();
       title='Installation'+(v?' de la version '+v:''); ver=v||ver; pct=st==='done'?100:Math.max(0,S.otaPct||0);
-      var cur=st==='done'?3:(pct>=100?2:1);
-      steps=['Arrêt de l\'espion du bus (mémoire)','Téléchargement depuis GitHub'+(cur===1?' : '+pct+' %':''),'Vérification et écriture','Redémarrage du module'].map(function(n,i){ return [n, i<cur?'done':(i===cur?'cur':'')]; });
+      var cur=st==='done'?2:(pct>=100?1:0);
+      steps=updSteps(cur, pct);
       txt=st==='done'?'Installée : le module redémarre, la page se recharge toute seule.':'Ne coupez pas le courant du spa.';
+    } else if(UPC.ok){
+      k='ok'; title='Mise à jour réussie'; ver=fw; txt='Le module fonctionne avec la version '+fw+'.'; steps=updSteps(4,100);
     } else if(st.indexOf('error:')===0 && UPC.tried){
       k='err'; title='L\'installation a échoué'; txt=st.slice(6).trim();
       retry=/connexion|mémoire|GitHub a répondu/.test(txt);
@@ -1165,7 +1173,7 @@ html.dark .ch-filt{fill-opacity:.18}
       else toast(OTA_ERR[x.msg]||'La mise à jour n\'a pas démarré');
     });
   }
-  $('updCheck').onclick=function(){ checkUpdate('manual'); };
+  $('updCheck').onclick=function(){ UPC.ok=false; checkUpdate('manual'); };
   $('updInstall').onclick=function(){ if(REL[0]) otaStart(REL[0],true); };
   $('updOld').onclick=function(){ if(UPD) otaStart(UPD,true); };
   // not enough memory for the download: restart the module, then this page starts the installation again by itself

@@ -106,8 +106,21 @@ size_t statusJson(char* out, size_t cap) {
   // true while the display text was seen in the last 60 s (Balboa alternates error codes with the temperature)
   j.boolean("msgActive", panelMsgSeen && millis() - panelMsgSeen < 60000UL);
   j.num("p5", pin5Rate);
-  j.str("ota", otaTask ? "download" : "");   // téléchargement par le socle (après redémarrage)
-  j.num("otaPct", -1);
+  {   // mise à jour par le socle : état et progression (5.3.1)
+    static String ota = "";
+    static int otaPct = -1;
+    static unsigned long otaLu = 0;
+    if (millis() - otaLu >= 500) {
+      otaLu = millis();
+      std::string me = socle::maj().jsonEtat(), et = socle::jsonLireTexte(me, nullptr, "etat");
+      float pc = -1;
+      socle::jsonLireNombre(me, nullptr, "progression", pc);
+      otaPct = (int)pc;
+      ota = et == "telechargement" ? "download" : et == "fait" ? "done" : et.rfind("erreur:", 0) == 0 ? String("error: ") + (et.c_str() + 7) : "";
+    }
+    j.str("ota", ota.c_str());
+    j.num("otaPct", otaPct);
+  }
   j.boolean("sniff", sniffOn);
   j.boolean("lfr", logFrames);
   j.boolean("filt", spaFilt);
