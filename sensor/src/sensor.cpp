@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.2"
+#define FW_VERSION "5.5.3"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -814,9 +814,9 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
     if (!havePrev || memcmp(prev + 17, s.cmd, 5) != 0) {
         if (commandPending && !sendBuffer.isEmpty() && !s.cmdIdle) {
             String h = headHex();
-            char c[11];
-            glHex(s.cmd, 0, 5, c);
-            logAdd('T', "Acceptée : " + cmdName(h) + " (" + String(headTries) + " envois), réponse cmd=" + c);
+            // 5.5.3 : le journal ne garde que l'important ; une commande acceptée du premier coup n'y va plus (le
+            // résultat est écrit par l'action qui l'a demandée, les échecs en E). Plusieurs envois : on le note.
+            if (headTries > 1) logAdd('T', "Acceptée : " + cmdName(h) + " après " + String(headTries) + " envois");
             dropHead();
             cmdAckCount++;
             cmdTimeUs = (int)timeSinceMsgStart;
@@ -904,10 +904,7 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             }
         }
 
-        // Log status changes, but not the clock ticking every minute (bytes 2-13 and 16-22)
-        if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0 || memcmp(prev + 16, b + 16, 7) != 0) {
-            if (logFrames) logAdd('R', "'" + String(clean) + "' " + state + " | " + faHexStr(2, 23));
-        }
+        // 5.5.3 : les trames du spa ne vont plus dans le journal (elles restent visibles dans l'Espion).
     } else {
         // the display shows text instead of the temperature (error codes, messages)
         notePanelMsg(clean);
@@ -915,7 +912,6 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             setState("Standby");
         }
         if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0) {
-            if (logFrames) logAdd('R', "Affichage '" + String(clean) + "' | " + faHexStr(2, 23));
             glHex(b, 2, 14, haRaw2);
         }
     }
@@ -974,7 +970,6 @@ void sendCommand() {
     headTries++;
     char hx[GL_FB_LEN * 2 + 1];
     glHex(frame, 0, GL_FB_LEN, hx);
-    if (headTries == 1) logAdd('T', "Envoi " + cmdName(hx) + " " + hx);
     if (lost) {
         logAdd('E', "Signal de sélection changé pendant l'envoi, " + cmdName(hx) + " perdue");
         delayTime = DELAY_TIME_DEFAULT;
