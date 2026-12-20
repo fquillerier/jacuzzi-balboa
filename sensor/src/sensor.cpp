@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.8"
+#define FW_VERSION "5.6.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -172,6 +172,10 @@ void setModeIdx(int m);
 void setOption(int currentIndex, int targetIndex, int options, const String& command);
 String cmdName(const String& hex);
 bool queueKey(const String& hex);
+extern int lcIdx;
+void pumpSeen(int i, int from, int to);
+unsigned long pumpOnMs[2] = {0, 0};  // depuis quand la pompe tourne (0 = arrêtée)
+extern int lcPresses;
 String headHex();
 void dropHead();
 int queueClear();
@@ -196,6 +200,7 @@ extern bool finPend, finSeq;          // finish.h
 #include "finish.h"
 #include "spaclock.h"
 #include "spa_ha.h"
+#include "couleur.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
 void handleApiInit();
@@ -534,6 +539,7 @@ void setup() {
         {"/api/cmd", HTTP_ANY, handleApiCmd, true},
         {"/api/target", HTTP_ANY, handleApiTarget, true},
         {"/api/mode", HTTP_ANY, handleApiMode, true},
+        {"/api/couleur", HTTP_ANY, handleApiCouleur, true},
         {"/api/finish", HTTP_POST, handleApiFinish, true},
         {"/api/wifi/strongest", HTTP_POST, handleApiWifiStrongest, true},
         {"/api/config", HTTP_GET, handleApiConfigGet, false},
@@ -741,6 +747,7 @@ void loop() {
             lastWebServe = millis();
             socle::boucle();
             haTick();
+            lcTick();
             webSocket.loop();
 
             // The status is built a few times a second (not at every turn of the loop), in a fixed buffer,
@@ -859,6 +866,8 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         // pumps, heater, light
         static const float P1[4] = {0, POWER_PUMP1_LOW, POWER_PUMP1_HIGH, POWER_PUMP1_HIGH};
         static const float P2[4] = {0, POWER_PUMP2_LOW, POWER_PUMP2_HIGH, POWER_PUMP2_HIGH};
+        pumpSeen(0, pump1Lvl, s.pump1Lvl);
+        pumpSeen(1, pump2Lvl, s.pump2Lvl);
         pump1Lvl = s.pump1Lvl;
         pump2Lvl = s.pump2Lvl;
         pump3Lvl = (b[6] >> 4) & 0x03;
@@ -872,6 +881,7 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         else if (s.heat == 1 || s.heat == 2) heaterState = true;  // 2: checking the temperature, heater off (false would flicker)
         if (s.lightNib == 0) lightState = false;
         else if (s.lightNib == 3) lightState = true;
+        if (s.lightNib == 0 || s.lightNib == 3) lcSeen(lightState);
         tubpowerCalc = P1[pump1Lvl] + P2[pump2Lvl] + (s.heat == 1 ? POWER_HEATER : 0);  // 2: heater not powered
 
         // temperature, or the set point while its menu is open

@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.0
+
+- Éclairage : petit bouton « Changer de couleur » sous les équipements, qui éteint puis rallume la lumière pour passer à l'effet suivant.
+- Pompes : le temps restant avant l'arrêt automatique du spa s'affiche (« Vitesse 2 · encore 14 min »), d'après une durée réglable dans Plus › Le spa › Consommation (20 min par défaut). Le journal note la durée réelle à chaque arrêt (« Pompe 2 arrêtée après 19 min 58 s »).
+
 ## 5.5.8
 
 - Plus de redémarrage par le chien de garde quand un téléphone arrête de lire en pleine réponse (écran éteint, répéteur Wi-Fi) : la connexion est fermée après 10 s au lieu de bloquer le module jusqu'à 30 s, et le journal le note (« Envoi abandonné »). Concerne la page, l'historique, le journal et l'espion (socle 0.25.3).

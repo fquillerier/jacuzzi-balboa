@@ -61,6 +61,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <button class="tile" id="aux"><span class="name">Blower</span><span class="st">Marche / arrêt</span></button>
     <button class="tile" id="light"><span class="name">Éclairage</span><span class="st">Éteint</span></button>
     </div>
+    <div style="text-align:right;margin-top:10px"><button type="button" class="btn sm" style="margin:0" id="lcNext">Changer de couleur</button></div>
   </section>
   <section class="wxcard hide" id="wx"><span class="wxi" id="wxIcon"></span><span id="wxTxt"></span></section>
   </section>
@@ -149,6 +150,11 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="frow"><span style="flex:1;font-size:15px">Puissance du réchauffeur</span><select id="hKw" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
     <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh</span><input type="number" id="hPrix" min="0" max="2" step="0.01" style="width:90px"> €</div>
       <p class="small" style="margin:8px 0 0">Servent aux cartes Puissance, Coût et Énergie estimée de l'historique. Enregistrés sur ce téléphone.</p>
+    </section>
+    <section class="card">
+      <div class="label">Pompes</div>
+      <div class="frow"><span style="flex:1;font-size:15px">Arrêt automatique du spa après</span><input type="number" id="pMin" min="1" max="240" step="1" style="width:80px"> min</div>
+      <p class="small" style="margin:8px 0 0">Sert au temps restant affiché sur les pompes. Le journal note la durée réelle à chaque arrêt (« Pompe 2 arrêtée après … ») pour ajuster. Enregistré sur ce téléphone.</p>
     </section>
   </section>
   <section class="view" id="v-horloge" data-retour="plus">
@@ -385,9 +391,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     // pump 1 at low speed during a filter cycle is the filter cycle itself; high speed suspends it (seen 03/12/2026)
     var l1=lvl(S.p1l,S.pump1);
     if(S.filt) FSUSP=true; else if(l1!==2) FSUSP=false;
-    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)));
-    setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2)));
+    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)+pRest(S.p1s)));
+    setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2))+pRest(S.p2s));
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
+    lcRender();
     if(S.p3!==undefined) setTile('jet3', S.p3>0, S.p3>0?'En marche':'Arrêtée');
     if(S.bl!==undefined) setTile('aux', S.bl>0, S.bl>0?'En marche':'Arrêté');
 
@@ -423,6 +430,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 
   function lvl(l,p){ var n=parseInt(l,10); return isNaN(n) ? (p>0?1:0) : n; }
   var FSUSP=false;
+  // Temps restant avant l'arrêt automatique des pompes, d'après la durée réglée (20 min par défaut).
+  function pMin(){ var v=parseFloat(localStorage.getItem('pumpMin')); return v>0?v:20; }
+  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' · encore '+r+' min':''; }
+  (function(){ var e=$('pMin'); if(!e.addEventListener) return; e.value=pMin(); e.onchange=function(){ var v=parseFloat(e.value); if(v>0){ localStorage.setItem('pumpMin',v); toast('Durée des pompes : '+v+' min'); render(); } }; })();
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
@@ -647,6 +658,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   setInterval(function(){ if(PEND.mode || Object.keys(PEND.tile).length) render(); },1000);
   // after a command the status is also asked 1 s and 3 s later, in case the live connection is slow or frozen
   function pendPoll(){ [1000,3000].forEach(function(d){ setTimeout(function(){ if(PEND.mode || Object.keys(PEND.tile).length) poll(); },d); }); }
+  // Couleur de l'éclairage : le spa passe à l'effet suivant à chaque allumage ; le bouton éteint puis rallume.
+  function lcRender(){ $('lcNext').disabled=+S.lcb>0; }
+  $('lcNext').onclick=function(){ api('/api/couleur?a=next').then(function(r){ toast(r.ok?'Changement de couleur…':(r.msg==='busy'?'Des commandes sont encore en cours, réessayez':r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':'La commande a échoué')); if(r.ok) setTimeout(poll,800); }); };
   ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), v:tileVal(k)}; render(); cmd(k, featName(k)); pendPoll(); }; });
   var mb=$('modes').querySelectorAll('button');
   for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); pendPoll(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
