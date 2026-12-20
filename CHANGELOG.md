@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.7
+
+- Page plus rapide à ouvrir : le navigateur garde la page et le module ne la renvoie que si elle a changé (socle 0.25.2).
+- Journal : la ligne « Sélection (circuit 2) : N impulsions/s » n'est plus écrite à chaque variation (le rythme varie normalement de 12 à 40/s), seulement après le démarrage et si le signal devient anormal. Plus de faux « signal absent » juste après le démarrage.
+- Mise à jour sans redémarrage seulement avec 120 Ko libres et un bloc de 80 Ko (le 20/12, la mémoire est descendue à 3 Ko pendant l'installation de la 5.5.6).
+
 ## 5.5.6
 
 - La puissance du réchauffeur et le prix du kWh passent de la carte Relevé de l'historique à une page **Plus › Le spa › Consommation**.
