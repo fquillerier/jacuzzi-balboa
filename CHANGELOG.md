@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.6
+
+- La puissance du réchauffeur et le prix du kWh passent de la carte Relevé de l'historique à une page **Plus › Le spa › Consommation**.
+
 ## 5.5.5
 
 - Historique : deux cartes au-dessus d'Énergie estimée, comme sur les radiateurs. « Puissance » affiche la puissance consommée en ce moment (réchauffeur à la puissance réglée, plus les pompes). « Coût » affiche le coût sur la période affichée, avec le prix du kWh réglable dans la carte Relevé (0,20 € par défaut, enregistré sur le téléphone).

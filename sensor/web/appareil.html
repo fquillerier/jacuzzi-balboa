@@ -90,8 +90,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <input type="range" id="hIv" min="1" max="30" step="1" value="5">
     <div class="ivtk"><span>1 min</span><span>10</span><span>20</span><span>30 min</span></div>
     <div class="small" id="hIvHint"></div>
-    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Puissance du réchauffeur <span class="small">(pour l'énergie estimée)</span></span><select id="hKw" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
-    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh <span class="small">(pour le coût)</span></span><input type="number" id="hPrix" min="0" max="2" step="0.01" style="width:90px"> €</div>
     <button class="btn sm hide" id="hIvSave">Enregistrer</button>
   </section>
   <p class="small hide" id="histOff">L'historique est désactivé dans Plus → Application.</p>
@@ -145,6 +143,14 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     </section>
   </section>
 
+  <section class="view" id="v-conso" data-retour="plus">
+    <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Consommation</h2></div>
+    <section class="card">
+    <div class="frow"><span style="flex:1;font-size:15px">Puissance du réchauffeur</span><select id="hKw" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
+    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh</span><input type="number" id="hPrix" min="0" max="2" step="0.01" style="width:90px"> €</div>
+      <p class="small" style="margin:8px 0 0">Servent aux cartes Puissance, Coût et Énergie estimée de l'historique. Enregistrés sur ce téléphone.</p>
+    </section>
+  </section>
   <section class="view" id="v-horloge" data-retour="plus">
     <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Horloge du spa</h2><span class="cst" id="ckSt"></span></div>
     <section class="card clock">
@@ -264,6 +270,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="list">
       <a data-go="filtration"><span class="lt">Filtration</span><span class="lv" id="pFil"></span><span class="chev" aria-hidden="true">›</span></a>
       <a data-go="horloge"><span class="lt">Horloge du spa</span><span class="lv" id="pClk"></span><span class="chev" aria-hidden="true">›</span></a>
+      <a data-go="conso"><span class="lt">Consommation</span><span class="lv" id="pConso"></span><span class="chev" aria-hidden="true">›</span></a>
     </div>
     <a class="lockrow" data-go="depannage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lt">Dépannage</span><span class="small">code d'accès</span></a>
 <!--/MENU-->
@@ -1491,7 +1498,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   try{ $('hKw').value=String(heatKw()); }catch(e){}
   function kwhPrix(){ var v=0.20; try{ var x=parseFloat(localStorage.getItem('kwhPrix')); if(x>=0&&x<=2) v=x; }catch(e){} return v; }
   try{ $('hPrix').value=kwhPrix().toFixed(2); }catch(e){}
-  $('hPrix').onchange=function(){ var x=parseFloat(this.value); if(!(x>=0&&x<=2)) x=0.20; try{ localStorage.setItem('kwhPrix',String(x)); }catch(e){} this.value=x.toFixed(2); if(GR.data[GR.h]) drawChart(); };
+  $('hPrix').onchange=function(){ var x=parseFloat(this.value); if(!(x>=0&&x<=2)) x=0.20; try{ localStorage.setItem('kwhPrix',String(x)); }catch(e){} this.value=x.toFixed(2); consoResume(); if(GR.data[GR.h]) drawChart(); };
   // 5.5.5 : puissance en ce moment : réchauffeur (s'il est alimenté, heat 1) à la puissance réglée, plus les pompes
   // (mêmes valeurs que le module pour Home Assistant)
   function pwNow(){
@@ -1499,8 +1506,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     var P1=[0,0.31,1.3,1.3], P2=[0,0.3,0.6,0.6];
     return (S.heat===1?heatKw():0)+(P1[S.p1l|0]||0)+(P2[S.p2l|0]||0);
   }
+  function consoResume(){ try{ $('pConso').textContent=String(heatKw()).replace('.',',')+' kW · '+kwhPrix().toFixed(2).replace('.',',')+' €/kWh'; }catch(e){} }
+  consoResume();
   function pwShow(){ var w=pwNow(); $('hPw').textContent=w===null?'--':w.toFixed(1).replace('.',',')+' kW'; }
-  $('hKw').onchange=function(){ try{ localStorage.setItem('heatKw',this.value); }catch(e){} if(GR.data[GR.h]) drawChart(); };
+  $('hKw').onchange=function(){ try{ localStorage.setItem('heatKw',this.value); }catch(e){} consoResume(); if(GR.data[GR.h]) drawChart(); };
   function drawChart(){
     var D=GR.data[GR.h], svg=$('chart'), W=320, Ht=150, L=30, R=6, T=8, B=26;
     [].forEach.call($('gSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',+b.dataset.g===GR.h); });
@@ -1919,7 +1928,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   }
   // 5.5.0 : navigation du socle (show). Ses vues portent les noms du socle ; le code du spa garde les siens (curTab).
   var VUE_TAB={home:'spa', hist:'historique', plus:'menu', module:'etat'};
-  ['pret','absence','filtration','horloge','depannage'].forEach(function(v){ SOCLE.ajouterVue(v,'plus'); });
+  ['pret','absence','filtration','horloge','conso','depannage'].forEach(function(v){ SOCLE.ajouterVue(v,'plus'); });
   SOCLE.ajouterVue('affichage','plus'); SOCLE.ajouterVue('pret','home'); SOCLE.ajouterVue('espion','plus');
   function showTab(v){
     var t=VUE_TAB[v]||v, changed=t!==curTab; curTab=t;
