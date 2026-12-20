@@ -5,6 +5,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 ## 5.5.3
 
 - Journal épuré : il ne garde que les informations importantes. Les trames du spa (lignes R) n'y vont plus, elles restent dans l'Espion, et la case « Enregistrer les trames du spa » disparaît. Une commande acceptée du premier coup n'est plus notée, seuls les échecs et les commandes renvoyées plusieurs fois le sont.
+- Démarrage noté comme sur les radiateurs : nombre de relevés en flash, et une ligne « Bus RS485 prêt ».
 
 ## 5.5.2
 

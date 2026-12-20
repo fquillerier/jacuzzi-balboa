@@ -110,7 +110,8 @@ void hfBegin() {
   }
   // last temperature recorded: shown (dated) until the spa shows it again (e.g. "----" in Sleep)
   HfRec last = {0, INT16_MIN, 0, 0};
-  hfForEach(0, [&](const HfRec& r) { if (r.c != INT16_MIN) last = r; });
+  unsigned n = 0;
+  hfForEach(0, [&](const HfRec& r) { n++; if (r.c != INT16_MIN) last = r; });
   if (last.t > tubTempAt) {
     tubTempLast = last.c / 10.0;
     tubTempAt = last.t;
@@ -118,7 +119,8 @@ void hfBegin() {
     snprintf(b, sizeof(b), "%.1f", tubTempLast);
     logAdd('S', String("Dernière température connue : ") + b + " °C (affichée jusqu'à la prochaine mesure du spa)");
   }
-  logAdd('S', "Historique : un relevé toutes les " + String(hfIv) + " min");
+  // 5.5.3 : même ligne de démarrage que les radiateurs (nombre de relevés en flash)
+  logAdd('S', "Historique : " + String(n) + " relevés en flash, un toutes les " + String(hfIv) + " min");
 }
 
 void hfFlush() {

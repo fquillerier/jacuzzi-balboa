@@ -611,6 +611,8 @@ void setup() {
     xTaskCreatePinnedToCore(rxFlushLoop, "rxFlush", 2048, NULL, configMAX_PRIORITIES - 1, &rxFlushTask,
                             xPortGetCoreID());
     attachPanelInterrupt();
+    // 5.5.3 : comme la ligne « Radio CC1101 prête » des radiateurs, une ligne pour le matériel propre au spa
+    logAdd('S', "Bus RS485 prêt (115200 bauds), signal de sélection sur le circuit 2 (J70)");
 
     webSocket.begin();
     webSocket.onEvent(webSocketEvent);
