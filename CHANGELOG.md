@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.4
+
+- Journal : plus de ligne « RS485 dernière minute : N octets inconnus » au démarrage (le module prend le bus en pleine trame) ni pour quelques octets parasites ; elle n'apparaît qu'à partir de 50 octets inconnus en une minute ou d'un message incomplet.
+- Plus de lignes en double au démarrage (« Historique : N enregistrements ») ni de ligne « Mémoire libre », déjà donnée par le Bilan.
+- Prêt pour… : avant la mise en route, l'heure de début est recalculée toutes les 15 min avec la température du moment, et avancée si l'eau a refroidi plus vite que prévu (jamais reculée). Sans baisse mesurée dans l'historique, le calcul compte 0,5 °C/h de refroidissement au lieu de 0, et la dernière température connue est vieillie du temps écoulé depuis sa mesure.
+- Mise à jour sans redémarrage préalable quand la mémoire suffit (socle 0.25.1).
+
 ## 5.5.3
 
 - Journal épuré : il ne garde que les informations importantes. Les trames du spa (lignes R) n'y vont plus, elles restent dans l'Espion, et la case « Enregistrer les trames du spa » disparaît. Une commande acceptée du premier coup n'est plus notée, seuls les échecs et les commandes renvoyées plusieurs fois le sont.
