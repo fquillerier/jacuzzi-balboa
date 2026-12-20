@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.5.5
+
+- Historique : deux cartes au-dessus d'Énergie estimée, comme sur les radiateurs. « Puissance » affiche la puissance consommée en ce moment (réchauffeur à la puissance réglée, plus les pompes). « Coût » affiche le coût sur la période affichée, avec le prix du kWh réglable dans la carte Relevé (0,20 € par défaut, enregistré sur le téléphone).
+
 ## 5.5.4
 
 - Journal : plus de ligne « RS485 dernière minute : N octets inconnus » au démarrage (le module prend le bus en pleine trame) ni pour quelques octets parasites ; elle n'apparaît qu'à partir de 50 octets inconnus en une minute ou d'un message incomplet.
