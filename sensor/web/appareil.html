@@ -179,7 +179,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div id="depBody" hidden>
     <section class="card">
       <div class="label">Journal du bus</div>
-      <div class="frow"><input type="checkbox" id="lfr"><label for="lfr" style="font-size:15px">Enregistrer les trames du spa (lignes R)</label></div>
       <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
       <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Jets 3" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
       <p class="small" style="margin:6px 0 0">Cochez, appuyez sur une touche du clavier du spa, puis notez ce que vous avez pressé. Les lignes apparaissent dans le journal (Plus › État du module), lettre « P » pour le clavier, « R » pour les trames.</p>
@@ -405,7 +404,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     $('boot').textContent = S.boot || '-';
     $('boots').textContent = S.boots || '-';
     if (document.activeElement!==$('sniff')) $('sniff').checked = !!S.sniff;
-    if (document.activeElement!==$('lfr')) $('lfr').checked = !!S.lfr;
     var busy=q>0;
     ['jet1','jet2','jet3','aux','light'].forEach(function(id){ $(id).classList.toggle('busy', busy); });
   }
@@ -806,7 +804,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       .then(function(){ $('note').value=''; loadLog(); });
   };
   $('note').addEventListener('keydown',function(e){ if(e.key==='Enter') $('noteAdd').onclick(); });
-  $('lfr').onchange=function(){ var on=this.checked; post('/api/log/frames?on='+(on?1:0)).then(function(r){ toast(r.ok?(on?'Trames enregistrées dans le journal':'Trames retirées du journal'):'Échec'); loadLog(); }); };
   $('sniff').onchange=function(){ var on=this.checked; post('/api/log/sniff?on='+(on?1:0)).then(function(r){ toast(r.ok?(on?'Capture activée':'Capture arrêtée'):'Échec'); loadLog(); }); };
 
   // ---- bus spy: the module keeps a short ring buffer, this page accumulates everything ----

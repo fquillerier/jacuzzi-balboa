@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.2"
+#define FW_VERSION "5.5.3"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -611,6 +611,8 @@ void setup() {
     xTaskCreatePinnedToCore(rxFlushLoop, "rxFlush", 2048, NULL, configMAX_PRIORITIES - 1, &rxFlushTask,
                             xPortGetCoreID());
     attachPanelInterrupt();
+    // 5.5.3 : comme la ligne « Radio CC1101 prête » des radiateurs, une ligne pour le matériel propre au spa
+    logAdd('S', "Bus RS485 prêt (115200 bauds), signal de sélection sur le circuit 2 (J70)");
 
     webSocket.begin();
     webSocket.onEvent(webSocketEvent);
@@ -691,6 +693,28 @@ void readSerial(bool panelSelect) {
     }
 }
 
+// 5.5.3 : comme « pilotage … » sur les radiateurs, une ligne quand le mode ou la consigne du spa change, quelle
+// que soit la source (page, clavier, programme), une fois la valeur stable 10 s (pas une ligne par appui sur +).
+void journalEtatTick() {
+    static int lMode = -2, cMode = -2;
+    static double lT = -2, cT = -2;
+    static unsigned long depuis = 0;
+    if (modeIdx < 0 || tubTargetTemp < 0) return;
+    if (modeIdx != cMode || tubTargetTemp != cT) {
+        cMode = modeIdx;
+        cT = tubTargetTemp;
+        depuis = millis();
+        return;
+    }
+    if ((cMode == lMode && cT == lT) || millis() - depuis < 10000) return;
+    static const char* NOMS[] = {"Standard", "Économie", "Veille"};
+    char b[64];
+    snprintf(b, sizeof(b), "Spa : mode %s, consigne %.1f °C", cMode >= 0 && cMode <= 2 ? NOMS[cMode] : "?", cT);
+    logAdd('R', b);
+    lMode = cMode;
+    lT = cT;
+}
+
 void setState(const char* s) {
     if (state != s) state = s;
 }
@@ -742,6 +766,7 @@ void loop() {
     finishTick();
     clockTick();
     veilleTick();
+    journalEtatTick();
     hfTick();
     targetPeekTick();
     watchdogTick();
@@ -814,9 +839,9 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
     if (!havePrev || memcmp(prev + 17, s.cmd, 5) != 0) {
         if (commandPending && !sendBuffer.isEmpty() && !s.cmdIdle) {
             String h = headHex();
-            char c[11];
-            glHex(s.cmd, 0, 5, c);
-            logAdd('T', "Acceptée : " + cmdName(h) + " (" + String(headTries) + " envois), réponse cmd=" + c);
+            // 5.5.3 : le journal ne garde que l'important ; une commande acceptée du premier coup n'y va plus (le
+            // résultat est écrit par l'action qui l'a demandée, les échecs en E). Plusieurs envois : on le note.
+            if (headTries > 1) logAdd('T', "Acceptée : " + cmdName(h) + " après " + String(headTries) + " envois");
             dropHead();
             cmdAckCount++;
             cmdTimeUs = (int)timeSinceMsgStart;
@@ -904,10 +929,7 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             }
         }
 
-        // Log status changes, but not the clock ticking every minute (bytes 2-13 and 16-22)
-        if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0 || memcmp(prev + 16, b + 16, 7) != 0) {
-            if (logFrames) logAdd('R', "'" + String(clean) + "' " + state + " | " + faHexStr(2, 23));
-        }
+        // 5.5.3 : les trames du spa ne vont plus dans le journal (elles restent visibles dans l'Espion).
     } else {
         // the display shows text instead of the temperature (error codes, messages)
         notePanelMsg(clean);
@@ -915,7 +937,6 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             setState("Standby");
         }
         if (!havePrev || memcmp(prev + 2, b + 2, 12) != 0) {
-            if (logFrames) logAdd('R', "Affichage '" + String(clean) + "' | " + faHexStr(2, 23));
             glHex(b, 2, 14, haRaw2);
         }
     }
@@ -974,7 +995,6 @@ void sendCommand() {
     headTries++;
     char hx[GL_FB_LEN * 2 + 1];
     glHex(frame, 0, GL_FB_LEN, hx);
-    if (headTries == 1) logAdd('T', "Envoi " + cmdName(hx) + " " + hx);
     if (lost) {
         logAdd('E', "Signal de sélection changé pendant l'envoi, " + cmdName(hx) + " perdue");
         delayTime = DELAY_TIME_DEFAULT;
