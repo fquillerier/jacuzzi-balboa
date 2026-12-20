@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.7"
+#define FW_VERSION "5.5.8"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -785,10 +785,10 @@ void handleApiInit() {
     if (tubTargetTemp < 0) peekWanted = true;   // the page opens without the set point: read it (Warm, once)
     webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
     webserver.send(200, "application/json", "{\"info\":" + infoJson());
-    webserver.sendContent(",\"config\":" + configJson());
-    webserver.sendContent(",\"keys\":" + keysJson());
-    webserver.sendContent(",\"veille\":" + veilleJson() + "}");
-    webserver.sendContent("");
+    socle::web().morceau(",\"config\":" + configJson());
+    socle::web().morceau(",\"keys\":" + keysJson());
+    socle::web().morceau(",\"veille\":" + veilleJson() + "}");
+    socle::web().morceau("");
 }
 
 // ---------------------------------------------------------------------------

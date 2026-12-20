@@ -239,11 +239,11 @@ void handleApiSpy() {
     }
     chunk += "\"]";
     if (chunk.length() > 2000) {
-      webserver.sendContent(chunk);
+      socle::web().morceau(chunk);
       chunk = "";
     }
   }
   chunk += "]}";
-  webserver.sendContent(chunk);
-  webserver.sendContent("");
+  socle::web().morceau(chunk);
+  socle::web().morceau("");
 }

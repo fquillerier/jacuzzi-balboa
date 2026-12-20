@@ -272,7 +272,7 @@ void handleApiHist() {
     gN = gTsum = gCnt = 0;
     gC = 0;
     gHeat = 0;
-    if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+    if (b.length() > 1000) { socle::web().morceau(b); b = ""; }
   };
   auto add = [&](const HfRec& x) {
     gTsum += x.t - t0;
@@ -286,8 +286,8 @@ void handleApiHist() {
   hfForEach(since, [&](const HfRec& r) { if (r.t <= now + 60) add(r); });
   emit();
   b += "]}";
-  webserver.sendContent(b);
-  webserver.sendContent("");
+  socle::web().morceau(b);
+  socle::web().morceau("");
 }
 
 // GET/POST /api/hist/cfg?iv=1..30   (POST /api/hist/cfg?clear=1 empties the file)
@@ -330,13 +330,13 @@ void hfSendCurve(const String& head, HfCurve& cv, FH fh) {
     if (i > first) b += ',';
     if (cv.t[i] == INT16_MIN) b += "null";
     else b += String(cv.t[i] / 10.0, 1);
-    if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+    if (b.length() > 1000) { socle::web().morceau(b); b = ""; }
   }
   b += "], \"h\": ";
   fh(b, first);
   b += "}";
-  webserver.sendContent(b);
-  webserver.sendContent("");
+  socle::web().morceau(b);
+  socle::web().morceau("");
 }
 
 // GET /api/history -> {"interval": 300, "age": <s since the newest point>, "t": [...], "h": "0101.."} (last 24 h)
@@ -367,7 +367,7 @@ void handleApiHistory7() {
     for (uint16_t i = first; i < cv.n; i++) {
       if (i > first) b += ',';
       b += String(h[i]);
-      if (b.length() > 1000) { webserver.sendContent(b); b = ""; }
+      if (b.length() > 1000) { socle::web().morceau(b); b = ""; }
     }
     b += ']';
   });
