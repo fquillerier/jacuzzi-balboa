@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.3
+
+- Page de nouveau accessible sur iPhone : la 5.6.2 fermait trop tôt les connexions qu'iOS ouvre d'avance ; elles attendent maintenant dans une file et la première qui parle est servie (socle 0.25.6).
+- Le module redémarre en 5 min environ si sa page se fige (au lieu de 30), et garde les lignes de démarrage après une coupure de courant.
+
 ## 5.6.2
 
 - Page plus réactive, surtout sur iPhone et Safari : une connexion ouverte d'avance sans rien demander ne bloque plus les autres requêtes jusqu'à 5 s (socle 0.25.4).
