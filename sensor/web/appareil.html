@@ -77,6 +77,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="card stat"><span class="small">Chauffe</span><b id="hRate">--</b></div>
   </div>
   <div class="stats s2">
+    <div class="card stat"><span class="small">Puissance</span><b id="hPw" style="color:var(--ok)">--</b><span class="small">en ce moment</span></div>
+    <div class="card stat"><span class="small">Coût</span><b id="hEur">--</b><span class="small" id="hEurSub">sur 24 h</span></div>
+  </div>
+  <div class="stats s2">
     <div class="card stat"><span class="small">Énergie estimée</span><b id="hKwh">--</b><span class="small" id="hKwhSub">sur 24 h</span></div>
     <div class="card stat"><span class="small">Temps de chauffe</span><b id="hHrs">--</b><span class="small">cumulé, à pleine puissance</span></div>
   </div>
@@ -87,6 +91,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="ivtk"><span>1 min</span><span>10</span><span>20</span><span>30 min</span></div>
     <div class="small" id="hIvHint"></div>
     <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Puissance du réchauffeur <span class="small">(pour l'énergie estimée)</span></span><select id="hKw" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
+    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh <span class="small">(pour le coût)</span></span><input type="number" id="hPrix" min="0" max="2" step="0.01" style="width:90px"> €</div>
     <button class="btn sm hide" id="hIvSave">Enregistrer</button>
   </section>
   <p class="small hide" id="histOff">L'historique est désactivé dans Plus → Application.</p>
@@ -325,6 +330,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function fmtUptime(s){ s=parseInt(s||0,10); var d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return (d?d+' j ':'')+h+' h '+m+' min'; }
 
   function render(){
+    try{ pwShow(); }catch(e){}
     pendClear(); if(typeof finUpd==='function') finUpd();
     var t=fmtTemp(S.temp);
     var tl=(t===null && S.tempLast>0) ? +S.tempLast : null;
@@ -1476,9 +1482,24 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     var sec=0, gapMax=Math.max(2*(GR.iv||5)*60,1800);
     for(var i=0;i<P.length;i++){ if(P[i][0]<x0t || !P[i][2]) continue; var nx=i+1<P.length?P[i+1][0]:now; sec+=Math.max(0,Math.min(nx-P[i][0],gapMax)); }
     var h=sec/3600, f1=function(x){ return x.toFixed(1).replace('.',','); };
-    $('hHrs').textContent=f1(h)+' h'; $('hKwh').textContent=f1(h*heatKw())+' kWh'; $('hKwhSub').textContent='sur '+(GR.h>=168?'7 jours':GR.h+' h');
+    var per='sur '+(GR.h>=168?'7 jours':GR.h+' h');
+    $('hHrs').textContent=f1(h)+' h'; $('hKwh').textContent=f1(h*heatKw())+' kWh'; $('hKwhSub').textContent=per;
+    // 5.5.5 : coût sur la période affichée, au prix réglé sur ce téléphone (comme la puissance du réchauffeur)
+    $('hEur').textContent=(h*heatKw()*kwhPrix()).toFixed(2).replace('.',',')+' €';
+    $('hEurSub').textContent=per+' · '+kwhPrix().toFixed(2).replace('.',',')+' €/kWh';
   }
   try{ $('hKw').value=String(heatKw()); }catch(e){}
+  function kwhPrix(){ var v=0.20; try{ var x=parseFloat(localStorage.getItem('kwhPrix')); if(x>=0&&x<=2) v=x; }catch(e){} return v; }
+  try{ $('hPrix').value=kwhPrix().toFixed(2); }catch(e){}
+  $('hPrix').onchange=function(){ var x=parseFloat(this.value); if(!(x>=0&&x<=2)) x=0.20; try{ localStorage.setItem('kwhPrix',String(x)); }catch(e){} this.value=x.toFixed(2); if(GR.data[GR.h]) drawChart(); };
+  // 5.5.5 : puissance en ce moment : réchauffeur (s'il est alimenté, heat 1) à la puissance réglée, plus les pompes
+  // (mêmes valeurs que le module pour Home Assistant)
+  function pwNow(){
+    if(!S || S.heat===undefined) return null;
+    var P1=[0,0.31,1.3,1.3], P2=[0,0.3,0.6,0.6];
+    return (S.heat===1?heatKw():0)+(P1[S.p1l|0]||0)+(P2[S.p2l|0]||0);
+  }
+  function pwShow(){ var w=pwNow(); $('hPw').textContent=w===null?'--':w.toFixed(1).replace('.',',')+' kW'; }
   $('hKw').onchange=function(){ try{ localStorage.setItem('heatKw',this.value); }catch(e){} if(GR.data[GR.h]) drawChart(); };
   function drawChart(){
     var D=GR.data[GR.h], svg=$('chart'), W=320, Ht=150, L=30, R=6, T=8, B=26;
