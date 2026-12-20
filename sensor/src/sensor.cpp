@@ -693,6 +693,28 @@ void readSerial(bool panelSelect) {
     }
 }
 
+// 5.5.3 : comme « pilotage … » sur les radiateurs, une ligne quand le mode ou la consigne du spa change, quelle
+// que soit la source (page, clavier, programme), une fois la valeur stable 10 s (pas une ligne par appui sur +).
+void journalEtatTick() {
+    static int lMode = -2, cMode = -2;
+    static double lT = -2, cT = -2;
+    static unsigned long depuis = 0;
+    if (modeIdx < 0 || tubTargetTemp < 0) return;
+    if (modeIdx != cMode || tubTargetTemp != cT) {
+        cMode = modeIdx;
+        cT = tubTargetTemp;
+        depuis = millis();
+        return;
+    }
+    if ((cMode == lMode && cT == lT) || millis() - depuis < 10000) return;
+    static const char* NOMS[] = {"Standard", "Économie", "Veille"};
+    char b[64];
+    snprintf(b, sizeof(b), "Spa : mode %s, consigne %.1f °C", cMode >= 0 && cMode <= 2 ? NOMS[cMode] : "?", cT);
+    logAdd('R', b);
+    lMode = cMode;
+    lT = cT;
+}
+
 void setState(const char* s) {
     if (state != s) state = s;
 }
@@ -744,6 +766,7 @@ void loop() {
     finishTick();
     clockTick();
     veilleTick();
+    journalEtatTick();
     hfTick();
     targetPeekTick();
     watchdogTick();
