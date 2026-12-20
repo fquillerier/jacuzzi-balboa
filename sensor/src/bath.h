@@ -9,6 +9,8 @@
 
 // struct Bath, bath and bathOn are declared in sensor.cpp (the live status reads them)
 unsigned long bathTickAt = 0;
+unsigned long bathRecalcAt = 0;
+uint32_t bathStartFor(uint32_t at, float goal);
 
 void bathSave() {
   if (!bathOn) { prefs.putString("bath", ""); return; }
@@ -55,6 +57,23 @@ void bathTick() {
     else if (now - bath.back > BATH_GIVE_UP_S) { logAdd('E', "Bain programmé : remise en veille impossible (module occupé)"); bathClear("abandonné"); }
     return;
   }
+  // 5.5.4 : avant la mise en route, l'heure est recalculée toutes les 15 min avec la température du moment (l'eau
+  // refroidit parfois plus vite que prévu) ; elle ne peut qu'avancer, jamais reculer.
+  if (bath.phase == 0 && now < bath.start && millis() - bathRecalcAt >= 15UL * 60 * 1000) {
+    bathRecalcAt = millis();
+    uint32_t s = bathStartFor(bath.at, bath.goal);
+    if (s + 600 <= bath.start) {
+      bath.start = s;
+      bathSave();
+      char b[80];
+      time_t t = s;
+      struct tm lt;
+      localtime_r(&t, &lt);
+      snprintf(b, sizeof(b), "Bain programmé : mise en route avancée à %02d:%02d (eau à %.1f °C)", lt.tm_hour, lt.tm_min,
+               tubTempLast);
+      logAdd('S', b);
+    }
+  }
   if (bath.phase == 0 && now >= bath.start) {
     if (bathRun(true)) { bath.phase = 1; bathSave(); }
     else if (now - bath.start > BATH_GIVE_UP_S) { logAdd('E', "Bain programmé : mise en route impossible (module occupé)"); bath.phase = 1; bathSave(); }
@@ -74,8 +93,11 @@ void handleApiBathGet() { webserver.send(200, "application/json", bathJson()); }
 // the start, heating at the measured rate, 30 min of margin, rounded down to the quarter of an hour.
 uint32_t bathStartFor(uint32_t at, float goal) {
   uint32_t now = nowEpoch();
-  float heat = rateHeat > 0 ? rateHeat : 60.0 / 45.0, cool = rateCool > 0 ? rateCool : 0;
+  // 5.5.4 : sans baisse mesurée, 0,5 °C/h (avant : 0, l'eau était supposée ne pas refroidir). La dernière
+  // température connue est vieillie du temps écoulé depuis sa mesure (en Veille, le spa ne l'affiche qu'en filtration).
+  float heat = rateHeat > 0 ? rateHeat : 60.0 / 45.0, cool = rateCool > 0 ? rateCool : 0.5;
   double T0 = tubTempLast > 0 ? tubTempLast : goal;
+  if (tubTempLast > 0 && tubTempAt && tubTempAt < now) T0 -= cool * (now - tubTempAt) / 3600.0;
   double start = at;
   for (int i = 0; i < 8; i++) {
     double Ts = T0 - cool * max(0.0, start - (double)now) / 3600.0;

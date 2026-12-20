@@ -1602,7 +1602,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       var tdef=(typeof VE==='object'&&VE&&VE.wt)?VE.wt:(fmtTemp(S.target)!==null&&fmtTemp(S.target)>=30?fmtTemp(S.target):37); su.value=Math.round(tdef*2)/2;
     }
     var r=rates(), T0=fmtTemp(S.temp), goal=parseFloat($('suT').value), at=($('suDay').value&&$('suTime').value)?dayTime($('suDay').value,$('suTime').value):0;
-    var heat=r.heat||60/45, cool=r.cool||0, now=Date.now()/1000;
+    var heat=r.heat||60/45, cool=r.cool||0.5, now=Date.now()/1000;  // 5.5.4 : 0,5 °C/h sans baisse mesurée
     var act=SU.edit?null:suActive();  // 5.4.0 : « Modifier » recalcule sans annuler le bain
     $('suEdit').classList.toggle('hide',!suActive()); $('suEdit').textContent=SU.edit?'Ne pas modifier':'Modifier';
     $('suState').textContent=suActive()?(SU.edit?'Modification':'Programmé'):'Désactivé'; $('suState').className='cst'+(act?' ok':'');
