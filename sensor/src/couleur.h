@@ -4,6 +4,20 @@
 // affiché ; le compte repart de là.
 #pragma once
 
+// Pompes : depuis quand elles tournent, pour afficher le temps restant avant l'arrêt automatique du spa, et la
+// durée réelle notée au journal à l'arrêt (vitesse 1 de la pompe 1 pendant la filtration exclue).
+void pumpSeen(int i, int from, int to) {
+  if (from == to) return;
+  if (to > 0 && from == 0) pumpOnMs[i] = millis() | 1;
+  if (i == 0 && to == 2 && from == 1) pumpOnMs[i] = millis() | 1;  // passage en vitesse 2 : le compte repart
+  if (to == 0 && pumpOnMs[i]) {
+    unsigned long s = (millis() - pumpOnMs[i]) / 1000;
+    pumpOnMs[i] = 0;
+    if (s >= 60 && !(i == 0 && from == 1 && spaFilt))
+      logAdd('S', "Pompe " + String(i + 1) + " arrêtée après " + String(s / 60) + " min " + String(s % 60) + " s");
+  }
+}
+
 #define LC_N 13
 #define LC_PAUSE_MS 1500  // entre deux appuis sur Light, le temps que le spa suive
 

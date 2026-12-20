@@ -156,6 +156,11 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh</span><input type="number" id="hPrix" min="0" max="2" step="0.01" style="width:90px"> €</div>
       <p class="small" style="margin:8px 0 0">Servent aux cartes Puissance, Coût et Énergie estimée de l'historique. Enregistrés sur ce téléphone.</p>
     </section>
+    <section class="card">
+      <div class="label">Pompes</div>
+      <div class="frow"><span style="flex:1;font-size:15px">Arrêt automatique du spa après</span><input type="number" id="pMin" min="1" max="240" step="1" style="width:80px"> min</div>
+      <p class="small" style="margin:8px 0 0">Sert au temps restant affiché sur les pompes. Le journal note la durée réelle à chaque arrêt (« Pompe 2 arrêtée après … ») pour ajuster. Enregistré sur ce téléphone.</p>
+    </section>
   </section>
   <section class="view" id="v-horloge" data-retour="plus">
     <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Horloge du spa</h2><span class="cst" id="ckSt"></span></div>
@@ -391,8 +396,8 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     // pump 1 at low speed during a filter cycle is the filter cycle itself; high speed suspends it (seen 03/12/2026)
     var l1=lvl(S.p1l,S.pump1);
     if(S.filt) FSUSP=true; else if(l1!==2) FSUSP=false;
-    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)));
-    setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2)));
+    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)+pRest(S.p1s)));
+    setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2))+pRest(S.p2s));
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
     lcRender();
     if(S.p3!==undefined) setTile('jet3', S.p3>0, S.p3>0?'En marche':'Arrêtée');
@@ -430,6 +435,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 
   function lvl(l,p){ var n=parseInt(l,10); return isNaN(n) ? (p>0?1:0) : n; }
   var FSUSP=false;
+  // Temps restant avant l'arrêt automatique des pompes, d'après la durée réglée (20 min par défaut).
+  function pMin(){ var v=parseFloat(localStorage.getItem('pumpMin')); return v>0?v:20; }
+  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' · encore '+r+' min':''; }
+  (function(){ var e=$('pMin'); if(!e.addEventListener) return; e.value=pMin(); e.onchange=function(){ var v=parseFloat(e.value); if(v>0){ localStorage.setItem('pumpMin',v); toast('Durée des pompes : '+v+' min'); render(); } }; })();
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 

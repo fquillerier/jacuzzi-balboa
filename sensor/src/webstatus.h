@@ -91,6 +91,8 @@ size_t statusJson(char* out, size_t cap) {
   j.num("pump2", pump2State);
   j.num("p1l", pump1Lvl);
   j.num("p2l", pump2Lvl);
+  j.num("p1s", pumpOnMs[0] ? (millis() - pumpOnMs[0]) / 60000 : -1);  // minutes de marche (-1 arrêtée)
+  j.num("p2s", pumpOnMs[1] ? (millis() - pumpOnMs[1]) / 60000 : -1);
   j.num("p3", pump3Lvl);
   j.num("bl", blowerLvl);
   j.key("mode"); j.fmt("\"%d\"", modeIdx);

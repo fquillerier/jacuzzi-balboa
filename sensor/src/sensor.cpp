@@ -173,6 +173,8 @@ void setOption(int currentIndex, int targetIndex, int options, const String& com
 String cmdName(const String& hex);
 bool queueKey(const String& hex);
 extern int lcIdx;
+void pumpSeen(int i, int from, int to);
+unsigned long pumpOnMs[2] = {0, 0};  // depuis quand la pompe tourne (0 = arrêtée)
 extern int lcPresses;
 String headHex();
 void dropHead();
@@ -864,6 +866,8 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         // pumps, heater, light
         static const float P1[4] = {0, POWER_PUMP1_LOW, POWER_PUMP1_HIGH, POWER_PUMP1_HIGH};
         static const float P2[4] = {0, POWER_PUMP2_LOW, POWER_PUMP2_HIGH, POWER_PUMP2_HIGH};
+        pumpSeen(0, pump1Lvl, s.pump1Lvl);
+        pumpSeen(1, pump2Lvl, s.pump2Lvl);
         pump1Lvl = s.pump1Lvl;
         pump2Lvl = s.pump2Lvl;
         pump3Lvl = (b[6] >> 4) & 0x03;
