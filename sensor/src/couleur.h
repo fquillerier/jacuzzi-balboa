@@ -80,10 +80,10 @@ void handleApiCouleur() {
   if (why.length()) return sendApiResult(false, why);
   int t = a == "next" ? (lcIdx + 1) % LC_N : i;
   if (t < 0 || t >= LC_N) return sendApiResult(false, "index");
-  int n = lcPressesTo(t);
+  int n = a == "next" ? (lightState ? 2 : 1) : lcPressesTo(t);  // suivante : éteindre puis rallumer
   if (n == 0) return sendApiResult(true, "no change");
   lcPresses = n;
   lcLastMs = millis() - LC_PAUSE_MS;
-  logAdd('W', "Page : éclairage, effet n°" + String(t + 1) + " (" + String(n) + " appuis sur Light)");
+  logAdd('W', "Page : éclairage, changement de couleur");
   sendApiResult(true, "");
 }

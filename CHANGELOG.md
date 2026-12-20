@@ -4,7 +4,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 
 ## 5.6.0
 
-- Couleur de l'éclairage : sous les équipements, l'effet affiché (le spa en a 13, et passe au suivant à chaque allumage), un bouton « Couleur suivante » (éteint puis rallume) et une liste pour aller directement à un effet. Le module compte les allumages, clavier compris ; si le compte se décale, on indique l'effet réellement affiché.
+- Éclairage : petit bouton « Changer de couleur » sous les équipements, qui éteint puis rallume la lumière pour passer à l'effet suivant.
 - Pompes : le temps restant avant l'arrêt automatique du spa s'affiche (« Vitesse 2 · encore 14 min »), d'après une durée réglable dans Plus › Le spa › Consommation (20 min par défaut). Le journal note la durée réelle à chaque arrêt (« Pompe 2 arrêtée après 19 min 58 s »).
 
 ## 5.5.8
