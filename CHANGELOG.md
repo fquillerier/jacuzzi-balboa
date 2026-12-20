@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.2
+
+- Page plus réactive, surtout sur iPhone et Safari : une connexion ouverte d'avance sans rien demander ne bloque plus les autres requêtes jusqu'à 5 s (socle 0.25.4).
+
 ## 5.6.1
 
 - Prêt pour… : 35 °C et remise en veille 12 h après, proposés par défaut.
