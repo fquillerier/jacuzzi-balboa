@@ -518,7 +518,7 @@ bool setTargetTemperature(float temperatureFloat) {
 void migration5();
 
 // Socle commun (5.0.0) : identité, Wi-Fi, page, journal, mise à jour, surveillance, MQTT.
-// 5.5.1 : la page répond à http://spa.local (et encore à jacuzzi.local) ; « jacuzzi » reste le nom MQTT / HA.
+// 5.6.4 : la page répond seulement à http://spa.local ; « jacuzzi » reste le nom MQTT / HA.
 static const socle::Identite IDENTITE = {"jacuzzi", "Spa", FW_VERSION, "fquillerier/jacuzzi-balboa", SETUP_AP_NAME,
                                          nullptr, "spa"};
 
