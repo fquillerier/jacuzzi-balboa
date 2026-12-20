@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.3"
+#define FW_VERSION "5.5.4"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -449,18 +449,19 @@ void watchdogTick() {
     }
 
     // Memory, every 6 hours (and 10 minutes after boot): shows a slow leak or fragmentation over days
-    static unsigned long memAt = 0;
-    if ((memAt == 0 && now > 600000UL) || (memAt && now - memAt >= 6UL * 3600UL * 1000UL)) {
-        memAt = now;
-        logAdd('S', "Mémoire libre " + String(ESP.getFreeHeap() / 1024) + " Ko, minimum depuis le démarrage " +
-                        String(ESP.getMinFreeHeap() / 1024) + " Ko, plus grand bloc " + String(ESP.getMaxAllocHeap() / 1024) + " Ko");
-    }
+    // 5.5.4 : plus de ligne « Mémoire libre » : le Bilan du socle (toutes les 6 h) donne déjà la mémoire.
 
     // Serial noise summary, once a minute
     static unsigned long noiseCheck = 0;
     if (now - noiseCheck >= 60000) {
         noiseCheck = now;
-        if (badStartBytes || readTimeouts) {
+        // 5.5.4 : au démarrage, le module prend le bus en pleine trame : quelques octets sans début reconnu les 2
+        // premières minutes, sans conséquence. Ensuite, quelques octets isolés (parasites) ne sont pas notés non plus :
+        // seulement 50 octets inconnus ou plus en une minute, ou un message incomplet.
+        if (now < 120000UL || (badStartBytes < 50 && !readTimeouts)) {
+            badStartBytes = 0;
+            readTimeouts = 0;
+        } else {
             logAdd('E', "RS485 dernière minute : " + String(badStartBytes) + " octets inconnus, " + String(readTimeouts) +
                             " messages incomplets");
             badStartBytes = 0;
