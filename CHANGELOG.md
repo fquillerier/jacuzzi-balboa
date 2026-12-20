@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.4
+
+- Correction d'une erreur de la 5.6.3 : après une connexion coupée par un téléphone, les suivantes pouvaient être jetées avant d'être servies, et la page ne répondait plus du tout (socle 0.25.7).
+
 ## 5.6.3
 
 - Page de nouveau accessible sur iPhone : la 5.6.2 fermait trop tôt les connexions qu'iOS ouvre d'avance ; elles attendent maintenant dans une file et la première qui parle est servie (socle 0.25.6).
