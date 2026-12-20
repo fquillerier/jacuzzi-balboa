@@ -2,6 +2,11 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.1
+
+- Prêt pour… : 35 °C et remise en veille 12 h après, proposés par défaut.
+- Port série : plus d'avertissements de la bibliothèque web (« content length is zero »), seulement les erreurs.
+
 ## 5.6.0
 
 - Éclairage : petit bouton « Changer de couleur » sous les équipements, qui éteint puis rallume la lumière pour passer à l'effet suivant.

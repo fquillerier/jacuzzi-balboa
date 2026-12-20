@@ -105,7 +105,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
         <div class="label">Autre moment</div>
         <div class="dtrow"><select class="tsel" id="suDay" aria-label="Jour"></select><select class="tsel" id="suTime" aria-label="Heure"></select></div>
         <div class="frow" style="margin-top:6px"><span style="flex:1;font-size:15px;font-weight:600">Eau à</span><select class="tsel" id="suT" aria-label="Température" style="width:auto"></select></div>
-        <div class="frow"><span style="flex:1;font-size:15px;font-weight:600">Remise en veille</span><select class="tsel" id="suBack" aria-label="Remise en veille" style="width:auto"><option value="3">3 h après</option><option value="6">6 h après</option><option value="12">12 h après</option><option value="24">24 h après</option><option value="48">48 h après</option></select></div>
+        <div class="frow"><span style="flex:1;font-size:15px;font-weight:600">Remise en veille</span><select class="tsel" id="suBack" aria-label="Remise en veille" style="width:auto"><option value="3">3 h après</option><option value="6">6 h après</option><option value="12" selected>12 h après</option><option value="24">24 h après</option><option value="48">48 h après</option></select></div>
       </div>
       <div class="suRes" id="suRes"></div>
       <button class="btn primary wide" id="suProg">Activer</button>
@@ -1643,7 +1643,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       SU.init=true; var d=new Date(Date.now()+86400000); d.setHours(18,0,0,0);
       setDay($('suDay'),d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime($('suTime'),'18:00');
       var su=$('suT'); for(var tq=30;tq<=40;tq+=0.5){ var oq=document.createElement('option'); oq.value=tq; oq.textContent=String(tq.toFixed(1)).replace('.',',')+' °C'; su.appendChild(oq); }
-      var tdef=(typeof VE==='object'&&VE&&VE.wt)?VE.wt:(fmtTemp(S.target)!==null&&fmtTemp(S.target)>=30?fmtTemp(S.target):37); su.value=Math.round(tdef*2)/2;
+      su.value=35;  // 5.6.1 : 35 °C par défaut
     }
     var r=rates(), T0=fmtTemp(S.temp), goal=parseFloat($('suT').value), at=($('suDay').value&&$('suTime').value)?dayTime($('suDay').value,$('suTime').value):0;
     var heat=r.heat||60/45, cool=r.cool||0.5, now=Date.now()/1000;  // 5.5.4 : 0,5 °C/h sans baisse mesurée
@@ -1753,8 +1753,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   themeApply();
   // Activate: two one-time entries of the module (Standard at the start, Veille after the bath); Cancel removes both.
   // They run even when the weekly schedule ("Semaine type") is off: its switch is sent back unchanged.
-  try{ var sb=localStorage.getItem('suBack'); if(sb) $('suBack').value=sb; else $('suBack').value='48'; }catch(e){ $('suBack').value='48'; }
-  $('suBack').onchange=function(){ try{ localStorage.setItem('suBack',this.value); }catch(e){} };
+  // 5.6.1 : 12 h par défaut ; le dernier choix est retenu (nouvelle clé, l'ancien choix de 48 h n'est pas repris)
+  try{ var sb=localStorage.getItem('suBack2'); $('suBack').value=sb||'12'; }catch(e){ $('suBack').value='12'; }
+  $('suBack').onchange=function(){ try{ localStorage.setItem('suBack2',this.value); }catch(e){} };
   function suCancelText(act){
     var now=Date.now()/1000, st=((S.vST||260)/10).toFixed(1).replace('.',',');
     return now<act.start ? 'Annuler le bain prévu '+fmtWhen(act.at)+' ?' : 'Annuler le bain ? Le spa repasse en Veille maintenant, consigne '+st+' °C.';
@@ -1778,7 +1779,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       return;
     }
     if(!SU.prog) return;
-    var back=SU.at+(+$('suBack').value||48)*3600;
+    var back=SU.at+(+$('suBack').value||12)*3600;
     post('/api/bath?start='+SU.prog+'&at='+SU.at+'&back='+back+'&goal='+SU.goal).then(function(x){
       if(!x.ok){ toast(x.msg==='time unknown'?'Heure du module inconnue : réessayez dans un instant':'Bain refusé'); return; }
       SU.edit=false; toast(wasEdit?'Bain modifié':'Bain programmé'); S.bS=SU.prog; S.bA=SU.at; S.bB=back; S.bG=Math.round(SU.goal*10); S.bP=0; suCalc();
