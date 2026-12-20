@@ -85,6 +85,8 @@ size_t statusJson(char* out, size_t cap) {
   j.num("heat", heaterVal);
   j.boolean("standby", faMenu == MENU_STANDBY);
   j.boolean("light", lightState);
+  j.num("lc", lcIdx);
+  j.num("lcb", lcPresses);
   j.num("pump1", pump1State);
   j.num("pump2", pump2State);
   j.num("p1l", pump1Lvl);

@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.0
+
+- Couleur de l'éclairage : sous les équipements, l'effet affiché (le spa en a 13, et passe au suivant à chaque allumage), un bouton « Couleur suivante » (éteint puis rallume) et une liste pour aller directement à un effet. Le module compte les allumages, clavier compris ; si le compte se décale, on indique l'effet réellement affiché.
+
 ## 5.5.8
 
 - Plus de redémarrage par le chien de garde quand un téléphone arrête de lire en pleine réponse (écran éteint, répéteur Wi-Fi) : la connexion est fermée après 10 s au lieu de bloquer le module jusqu'à 30 s, et le journal le note (« Envoi abandonné »). Concerne la page, l'historique, le journal et l'espion (socle 0.25.3).
