@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.5.6"
+#define FW_VERSION "5.5.7"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -425,8 +425,9 @@ void watchdogTick() {
         pin5Edges = 0;
         uint32_t rate = e / 5;
         static unsigned long rateLogAt = 0;
-        bool big = pin5Rate == 0 ? rate > 0 : (rate > pin5Rate * 3 / 2 || rate < pin5Rate * 2 / 3);
-        if (rate > 0 && (rateLogAt == 0 || (big && now - rateLogAt > 60000))) {
+        // 5.5.7 : le rythme varie normalement (12 à 40/s selon l'activité du spa) : il n'est plus noté à chaque
+        // variation, seulement une fois après le démarrage, puis s'il devient anormal (signal parasité).
+        if (rate > 0 && (rateLogAt == 0 || (rate > 20000 && now - rateLogAt > 600000))) {
             rateLogAt = now;
             logAdd(rate > 20000 ? 'E' : 'S', "Sélection (circuit 2) : " + String(rate) + " impulsions/s" + (rate > 20000 ? " (trop, signal parasité ?)" : ""));
         }
@@ -435,7 +436,8 @@ void watchdogTick() {
         // ours, could send over the controller and never served the page (restart after 60 s with a misleading
         // reason). The panel counts as not detected again until the signal is seen high (loop()), and the
         // waiting commands are dropped.
-        if (e == 0 && panelDetected && !p5Lost) {
+        // 5.5.7 : pas pendant les 15 premières secondes (le comptage commence avec le bus : faux « absent » au démarrage)
+        if (e == 0 && panelDetected && !p5Lost && now > 15000) {
             p5Lost = true;
             panelDetected = false;
             int n = queueClear();
