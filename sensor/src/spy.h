@@ -90,6 +90,7 @@ void spyRecord(const uint8_t* d, uint8_t len, uint8_t ours) {
   if (!spyMode || !spyBuf || len == 0) return;
   if (len > SPY_FRAME_MAX) len = SPY_FRAME_MAX;
   spySeen++;
+  spyTickRate();  // trames vues par seconde (affichées par l'Espion), recalculé une fois par seconde
   if (spyMode == 1 && !spyIsNew(d, len, ours)) return;
   SpyFrame& f = spyBuf[spySeq % spyCap];
   f.seq = spySeq++;

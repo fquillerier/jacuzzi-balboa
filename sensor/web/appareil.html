@@ -391,8 +391,8 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     // pump 1 at low speed during a filter cycle is the filter cycle itself; high speed suspends it (seen 03/12/2026)
     var l1=lvl(S.p1l,S.pump1);
     if(S.filt) FSUSP=true; else if(l1!==2) FSUSP=false;
-    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)+pRest(S.p1s)));
-    setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2))+pRest(S.p2s));
+    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : l1>0 ? lvlTxt(l1)+pRest(S.p1s) : 'Arrêtée'));
+    var l2=lvl(S.p2l,S.pump2); setTile('jet2', l2>0, l2>0 ? 'Marche'+pRest(S.p2s) : 'Arrêtée');
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
     lcRender();
     if(S.p3!==undefined) setTile('jet3', S.p3>0, S.p3>0?'En marche':'Arrêtée');
@@ -432,7 +432,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   var FSUSP=false;
   // Temps restant avant l'arrêt automatique des pompes, d'après la durée réglée (20 min par défaut).
   function pMin(){ var v=parseFloat(localStorage.getItem('pumpMin')); return v>0?v:20; }
-  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' · encore '+r+' min':''; }
+  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' – reste '+r+'′':''; }
   (function(){ var e=$('pMin'); if(!e.addEventListener) return; e.value=pMin(); e.onchange=function(){ var v=parseFloat(e.value); if(v>0){ localStorage.setItem('pumpMin',v); toast('Durée des pompes : '+v+' min'); render(); } }; })();
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
@@ -473,15 +473,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   var UPD=null, REL=[], REPO_API='https://api.github.com/repos/fquillerier/jacuzzi-balboa/releases?per_page=40';
   var OTA_MIN='1.7.0';  // older versions have no online update (no way back without the manual update or USB)
   function cmpVer(a,b){ a=String(a).split('.'); b=String(b).split('.'); for(var i=0;i<4;i++){ var x=parseInt(a[i]||0,10), y=parseInt(b[i]||0,10); if(x!==y) return x<y?-1:1; } return 0; }
-  function relFrom(d){
-    var ver=String(d.tag_name||'').replace(/^v/,'');
-    var a=(d.assets||[]).filter(function(x){ return x.name==='jacuzzi-update.bin'; })[0];
-    var m=String(d.body||'').match(/sha256:\s*([0-9a-f]{64})/i);
-    var sha=(a && a.digest && a.digest.indexOf('sha256:')===0) ? a.digest.slice(7) : (m?m[1]:'');
-    if(d.draft || d.prerelease || !/^\d+(\.\d+)*$/.test(ver) || !a || !sha || cmpVer(ver,OTA_MIN)<0) return null;
-    return {ver:ver, url:a.browser_download_url, sha:sha.toLowerCase(), date:String(d.published_at||'').slice(0,10),
-            notes:String(d.body||'').replace(/^.*sha256:.*$/gim,'').replace(/\r/g,'').trim()};
-  }
   // 4.0.2: one card says where the module stands: checking, up to date, new version, installing, error.
   // Opening the page checks again when the last check is older than 10 min (GitHub allows 60 requests an hour).
   var UPC={k:'wait', at:0, msg:''}, OTA_KEY='otaAfter';
@@ -518,47 +509,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     $('updRetry').classList.toggle('hide',!retry);
     $('updCheck').classList.toggle('hide',k==='busy');
   }
-  function pickUpd(){
-    var r=REL[$('updSel').selectedIndex]; UPD=r||null;
-    var w=$('updWarn'), b=$('updOld');
-    if(!r){ w.classList.add('hide'); b.classList.add('hide'); return; }
-    var c=cmpVer(r.ver,S.fw||'0');
-    b.textContent= c>0 ? 'Installer la version '+r.ver : (c===0 ? 'Réinstaller la version '+r.ver : 'Revenir à la version '+r.ver);
-    w.textContent= c<0 ? 'Version plus ancienne que celle installée ('+(S.fw||'-')+') : les fonctions ajoutées depuis ne seront plus disponibles. Les réglages (Wi-Fi, programmes, codes des touches…) sont gardés.' : '';
-    w.classList.toggle('hide',c>=0); b.classList.remove('hide');
-  }
   // The list is kept on the phone: 6 h for the background check (red dot), 10 min when the page is opened; the button always asks again.
   var REL_KEY='relCache';
-  function getReleases(maxAge){
-    if(maxAge>0){ try{ var c=JSON.parse(localStorage.getItem(REL_KEY)||'null'); if(c && c.list && Date.now()-c.t<maxAge){ UPC.at=c.t; return Promise.resolve(c.list); } }catch(e){} }
-    // GitHub's list of releases can lag behind a new release by a long while: the "latest" release is asked too
-    var latest=fetch(REPO_API.replace(/\?.*$/,'/latest'),{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; });
-    return Promise.all([fetch(REPO_API,{cache:'no-store'}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }), latest]).then(function(two){
-      var list=two[0]||[], lt=two[1];
-      if(lt && lt.tag_name && !list.some(function(x){ return x.tag_name===lt.tag_name; })) list=[lt].concat(list);
-      var rel=list.map(relFrom).filter(function(x){ return x; });
-      UPC.at=Date.now();
-      try{ localStorage.setItem(REL_KEY, JSON.stringify({t:UPC.at, list:rel})); }catch(e){}
-      return rel;
-    });
-  }
   // how: 'boot' (silent, red dot only), 'open' (page opened), 'manual' (button)
-  function checkUpdate(how){
-    if(how===false||how===undefined) how='boot';
-    if(how!=='boot'){ UPC.k='wait'; updRender(); }
-    getReleases(how==='manual'?0:(how==='open'?600000:6*3600000)).then(function(list){
-      REL=list.slice().sort(function(a,b){ return cmpVer(b.ver,a.ver); });
-      var newer=!!REL.length && cmpVer(REL[0].ver,S.fw||'0')>0;
-      $('updDot').classList.toggle('hide',!newer);
-      UPC.k=!REL.length?'err':(newer?'new':'ok'); UPC.msg=!REL.length?'Fichier de mise à jour introuvable sur GitHub.':'';
-      var sel=$('updSel'); sel.innerHTML=''; var cur=0;
-      REL.forEach(function(r,i){ var o=document.createElement('option'), c=cmpVer(r.ver,S.fw||'0');
-        o.textContent=r.ver+(r.date?' ('+r.date+')':'')+(i===0?' – la plus récente':'')+(c===0?' – installée':''); sel.appendChild(o); if(c===0) cur=i; });
-      sel.selectedIndex=cur; $('updPick').classList.toggle('hide',!REL.length); pickUpd();
-      updRender(); plusSum();
-    }).catch(function(){ if(how==='boot') return; UPC.k='err'; UPC.msg='Le téléphone n\'a pas pu joindre GitHub. A-t-il accès à Internet ?'; updRender(); });
-  }
-  $('updSel').onchange=pickUpd;
   var OTA_ERR={'busy':'Des commandes sont en cours d\'envoi, réessayez dans quelques secondes','not newer':'Cette version n\'est pas plus récente','too old':'Version trop ancienne : elle n\'a pas la mise à jour en ligne','bad version':'Numéro de version incorrect','already running':'La mise à jour est déjà en cours','bad url':'Adresse incorrecte','bad sha':'Empreinte du fichier manquante'};
   function renderOta(){ if(curTab==='maj' || (S.ota||'')!=='') updRender(); }
   function otaStart(r, ask){
@@ -572,15 +525,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       else toast(OTA_ERR[x.msg]||'La mise à jour n\'a pas démarré');
     });
   }
-  $('updCheck').onclick=function(){ UPC.ok=false; checkUpdate('manual'); };
-  $('updInstall').onclick=function(){ if(REL[0]) otaStart(REL[0],true); };
-  $('updOld').onclick=function(){ if(UPD) otaStart(UPD,true); };
   // not enough memory for the download: restart the module, then this page starts the installation again by itself
-  $('updRetry').onclick=function(){
-    var r=REL[0]; if(!r) return;
-    try{ localStorage.setItem(OTA_KEY,JSON.stringify({r:r, t:Date.now()})); }catch(e){}
-    post('/api/restart').then(function(){ toast('Redémarrage du module…'); UPC.k='wait'; S.ota=''; updRender(); });
-  };
   function otaAfterBoot(){
     try{ var a=JSON.parse(localStorage.getItem(OTA_KEY)||'null'); if(!a) return; localStorage.removeItem(OTA_KEY);
       if(Date.now()-a.t<300000 && a.r && cmpVer(a.r.ver,S.fw||'0')!==0 ) setTimeout(function(){ otaStart(a.r,false); },3000); }catch(e){}
@@ -617,7 +562,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   });
   window.addEventListener('pageshow',function(e){ if(e.persisted) resume(); });
   window.addEventListener('focus',function(){ if(Date.now()-lastMsg>10000) resume(); });
-  $('spa_rfBtn').onclick=function(){ this.classList.add('spin'); location.reload(); };
   function poll(){ api('/api/status').then(function(r){ if(r && r.data) onStatus(r.data); }); }
   function startPoll(){ if(!pollTimer && !wsPaused){ poll(); pollTimer=setInterval(poll,5000); } }
   function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
@@ -664,17 +608,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), v:tileVal(k)}; render(); cmd(k, featName(k)); pendPoll(); }; });
   var mb=$('modes').querySelectorAll('button');
   for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); pendPoll(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
-  $('otaLink').onclick=function(e){ e.preventDefault(); $('otaFile').click(); };
-  $('otaFile').onchange=function(){
-    var f=this.files[0]; if(!f) return;
-    if(!conf('Installer le fichier '+f.name+' ? Le module redémarre ensuite.')) return;
-    var fd=new FormData(); fd.append('firmware',f,f.name); toast('Envoi du fichier…');
-    fetch('/update',{method:'POST',body:fd}).then(function(r){ return r.json(); }).then(function(r){ toast(r.ok?'Installé, redémarrage…':('Échec : '+(r.error||''))); }).catch(function(){ toast('Échec de l\'envoi'); });
-  };
-  $('wifiReset').onclick=function(){
-    if(!conf('Effacer le réseau Wi-Fi enregistré ? Le module redémarre en mode configuration.')) return;
-    fetch('/api/wifi/oublier',{method:'POST'}).then(function(){ toast('Redémarrage. Connectez-vous à « Jacuzzi-Setup ».'); });
-  };
 
   // ---- MQTT settings ----
   var MQ={passSet:false};
@@ -685,56 +618,11 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     }).catch(function(){});
   }
   mqLoad();
-  $('mqSave').onclick=function(){
-    var host=$('mqHost').value.trim(), port=$('mqPort').value.trim()||'1883', pass=$('mqPass').value;
-    if(host && /\s|:\/\//.test(host)){ toast('Serveur : le nom seul, sans http:// ni espace'); return; }
-    if(!conf(host?'Enregistrer et redémarrer le module ?':'Désactiver MQTT et redémarrer le module ?')) return;
-    // Socle : mot de passe vide = inchangé ; port 8883 = connexion chiffrée. Appliqué sans redémarrer.
-    var body='actif='+(host?'1':'0')+'&hote='+encodeURIComponent(host)+'&port='+encodeURIComponent(port)+'&util='+encodeURIComponent($('mqUser').value.trim())+'&mdp='+encodeURIComponent(pass)+'&tls='+(port==='8883'?'1':'0');
-    fetch('/api/mqtt',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
-      .then(function(r){ return r.json(); })
-      .then(function(r){ toast(r.ok?'Enregistré':('Refusé : '+(r.error||r.msg||''))); mqLoad(); })
-      .catch(function(){ toast('Échec de l\'enregistrement'); });
-  };
 
   // ---------- mot de passe (socle)
-  function secLoad(){
-    fetch('/api/module').then(function(r){ return r.json(); }).then(function(m){
-      $('secSt').textContent=m.auth?'Actif':'Aucun'; $('secSt').className='cst'+(m.auth?' ok':' warn');
-      $('pSec').textContent=m.auth?'Actif':'Aucun';
-      $('secSess').textContent=m.auth?((m.connecte?'Cet appareil est connecté. ':'Cet appareil n\'est pas connecté. ')+m.sessions+' appareil(s) connecté(s) au total.'):'Aucun mot de passe : personne n\'a besoin de se connecter.';
-      $('secMoi').classList.toggle('hide',!m.auth); $('secTous').classList.toggle('hide',!m.auth);
-    }).catch(function(){});
-  }
-  $('secSave').onclick=function(){
-    var a=$('secA').value, b=$('secB').value;
-    if(a.length<8 || a.length>32){ toast('8 à 32 caractères'); return; }
-    if(a!==b){ toast('Les deux mots de passe diffèrent'); return; }
-    post('/api/securite?mdp='+encodeURIComponent(a)).then(function(r){
-      if(r.ok===false){ toast('Refusé : '+(r.error||'')); return; }
-      $('secA').value=$('secB').value=''; toast('Enregistré : les autres appareils devront se reconnecter'); secLoad();
-    });
-  };
-  $('secMoi').onclick=function(){ post('/api/deconnexion').then(function(){ toast('Cet appareil est déconnecté'); secLoad(); }); };
-  $('secTous').onclick=function(){ if(conf('Déconnecter tous les appareils, celui-ci compris ?')) post('/api/deconnexion/tous').then(function(){ toast('Tous les appareils sont déconnectés'); secLoad(); }); };
 
   function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
   $('qClear').onclick=function(){ post('/api/queue/clear').then(function(r){ toast(r.ok?('File vidée ('+r.msg+')'):'Échec'); }); };
-  $('svImp').onchange=function(e){
-    var inp=e.target, f=inp.files[0]; if(!f) return;
-    f.text().then(function(t){
-      if(t.indexOf('# socle-reglages ')!==0){ toast('Ce fichier n\'est pas une sauvegarde de paramètres'); inp.value=''; return; }
-      if(!conf('Remplacer les paramètres du module par ceux de ce fichier ? Le module redémarre ensuite.')) return;
-      inp.value='';
-      fetch('/api/reglages/import',{method:'POST',headers:{'Content-Type':'text/plain'},body:t}).then(function(r){ return r.json(); }).then(function(r){
-        if(r.ok===false){ toast(r.error||'Refusé'); return; } toast((r.n||0)+' réglages restaurés : le module redémarre…'); setTimeout(function(){ location.reload(); },15000);
-      }).catch(function(){ toast('Envoi impossible'); });
-    });
-  };
-  $('restart').onclick=function(){
-    if(!conf('Redémarrer le module ? Cela prend environ 10 secondes.')) return;
-    post('/api/restart').then(function(){ toast('Redémarrage…'); });
-  };
 
   // ---- debug log ----
   var LG={seq:0, lines:[], paused:false, timer:null, busy:false, f:''};
@@ -789,35 +677,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   $('logBox').addEventListener('toggle',function(){
     if($('logBox').open){ loadLog(); LG.timer=setInterval(loadLog,3000); } else { clearInterval(LG.timer); }
   });
-  $('lf').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; LG.f=b.dataset.f; [].forEach.call($('lf').querySelectorAll('button'),function(x){ x.classList.toggle('sel',x===b); }); renderLog(); };
-  $('lPause').onclick=function(){ LG.paused=!LG.paused; this.textContent=LG.paused?'Reprendre':'Pause'; renderLog(); if(!LG.paused) loadLog(); };
-  $('lClear').onclick=function(){ if(!conf('Vider le journal ?')) return; post('/api/log/clear').then(function(){ LG.lines=[]; renderLog(); loadLog(); }); };
-  function logText(St){
-    if(!LG.lines.length) return '';
-    var S=St||{};
-    var head=['Journal '+CFG.title+' · '+new Date().toLocaleString('fr-FR'),
-      'Firmware '+(S.fw||'-')+' · allumé depuis '+fmtUptime(S.uptime)+' · dernier redémarrage : '+(S.boot||'-')+' · redémarrages : '+(S.boots||'-'),
-      'Sélection (circuit 2) : '+(S.panel?'détectée':'non détectée')+(S.p5!==undefined?' ('+S.p5+' impulsions/s)':'')+' · file : '+(S.queue||0)+' · état : '+(S.state||'-')+' · eau '+((S.temp!==undefined&&S.temp!==null&&+S.temp>-1)?S.temp+' °C':'inconnue'+(+S.tempLast>-1?' (dernière : '+S.tempLast+' °C)':'')),
-      ''];
-    return head.concat(LG.lines.map(function(l){ return l.when+' '+l.ty+' '+l.text; })).join('\n')+'\n';
-  }
   function fresh(){ return api('/api/status').then(function(r){ return (r&&r.data)||S; }); }
-  $('lExport').onclick=function(){ fresh().then(function(St){
-    var txt=logText(St);
-    if(!txt){ toast('Le journal est vide'); return; }
-    var d=new Date(), name='journal-spa-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.txt';
-    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'})); a.download=name;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function(){ URL.revokeObjectURL(a.href); },5000);
-    toast('Enregistré : '+name);
-  }); };
-  $('lCopy').onclick=function(){ (function(St){  // stays synchronous: phones only allow copying right after the tap
-    var txt=logText(St);
-    if(!txt){ toast('Le journal est vide'); return; }
-    var done=function(){ toast('Copié'); };
-    if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(done,function(){ fallbackCopy(txt); }); }
-    else fallbackCopy(txt);
-  })(S); };
   function fallbackCopy(txt){
     var ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.position='absolute'; ta.style.left='-9999px';
     document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,txt.length);
@@ -1221,17 +1081,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       $('schedClock').textContent=txt;
     });
   }
-  $('schedAddW').onclick=function(){ if(SC.w.length>=8){ toast('8 horaires au maximum'); return; } SC.w.push([16,18,0,0,1]); renderSched(); };
-  $('schedAddO').onclick=function(){ if(SC.o.length>=6){ toast('6 dates au maximum'); return; } var d=new Date(Date.now()+86400000); d.setMinutes(0,0,0); SC.o.push([Math.floor(d.getTime()/1000),0]); renderSched(); };
-  $('schedEn').onchange=function(){ SC.en=this.checked?1:0; };
-  $('schedSave').onclick=function(){
-    var bad=SC.w.filter(function(w){ return !w[0]; }).length;
-    if(bad){ toast('Choisissez au moins un jour pour chaque horaire'); return; }
-    var now=Date.now()/1000;
-    if(SC.o.some(function(o){ return o[0]<now; })){ toast('Une date est déjà passée'); return; }
-    var q='en='+(SC.en?1:0)+'&w='+SC.w.map(function(w){ return w.join('-'); }).join(',')+'&o='+SC.o.map(function(o){ return o.join('-'); }).join(',');
-    post('/api/sched?'+q).then(function(r){ toast(r.ok?'Programmation enregistrée':'Programmation refusée'); loadSched(); });
-  };
   $('schedBox').addEventListener('toggle',function(){ if($('schedBox').open){ loadSched(); loadClock(); loadVeille(); } });
 
   // ---- sleep set-point rule ("veille hors-gel") ----
@@ -1399,7 +1248,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     });
   }
 
-  $('locSave').onclick=function(){ $('cfgSave').onclick(); };
   $('cfgSave').onclick=function(){
     var title=$('cfgTitle').value.trim();
     if(!title){ toast('Saisissez un nom'); $('cfgTitle').focus(); return; }
@@ -1605,7 +1453,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   $('gSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; GR.h=+b.dataset.g; try{ localStorage.setItem('gHours',GR.h); }catch(x){} drawChart(); loadHistory(); };
   setInterval(loadHistory, 300000);
   // recording interval
-  function ivSpan(m){ var h=GR.cap*m/60; return h<72?Math.round(h)+' h':Math.round(h/24)+' jours'; }
   function ivShow(){ if(document.activeElement!==$('hIv') && $('hIvSave').classList.contains('hide')) $('hIv').value=GR.iv; ivHint(); }
   function ivHint(){
     var m=+$('hIv').value; $('hIvVal').textContent=m+' min';
@@ -1749,7 +1596,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     $('thTxt').textContent=THEME==='auto'?'Suit le réglage du téléphone':(THEME==='light'?'Toujours clair':'Toujours sombre');
   }
   if(MQ){ if(MQ.addEventListener) MQ.addEventListener('change',themeApply); else if(MQ.addListener) MQ.addListener(themeApply); }
-  $('thSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; THEME=b.dataset.th; try{ localStorage.setItem('theme',THEME); }catch(x){} themeApply(); };
   themeApply();
   // Activate: two one-time entries of the module (Standard at the start, Veille after the bath); Cancel removes both.
   // They run even when the weekly schedule ("Semaine type") is off: its switch is sent back unchanged.
@@ -1849,69 +1695,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 
   // ---- Wi-Fi survey ----
   var WF={timer:null, open:''};
-  function wq(r){ return r>=-60?4:(r>=-67?3:(r>=-75?2:1)); }
-  function wqTxt(r){ return r>=-60?'excellent':(r>=-67?'bon':(r>=-75?'moyen':(r>=-82?'faible':'très faible'))); }
-  function wBars(r){ var b=document.createElement('span'); b.className='bars q'+wq(r); for(var i=0;i<4;i++) b.appendChild(document.createElement('i')); b.setAttribute('aria-hidden','true'); return b; }
   var WIFI='';
-  function wifiSocle(r){ // 5.0.0 : état Wi-Fi du socle, aux noms qu'utilise cette page
-    if(!r || r.ssid===undefined) return r;
-    r.ch=r.canal; r.scanning=r.recherche?1:0; r.scanAt=r.rechercheA; r.job=r.travail; r.last=r.dernier; r.lastOk=r.dernierOk?1:0; r.lastAt=r.dernierA;
-    r.nets=(r.reseaux||[]).map(function(n){ return {ssid:n.ssid,bssid:n.bssid,rssi:n.rssi,ch:n.canal,open:n.ouvert?1:0}; });
-    return r;
-  }
-  function loadWifi(){
-    api('/api/wifi').then(wifiSocle).then(function(r){
-      if(!r || r.ssid===undefined) return;
-      var c=$('wCur'); c.textContent='';
-      $('wGauge').style.width=r.ssid?Math.max(5,Math.min(100,(r.rssi+90)*2.5))+'%':'0'; $('wGauge').className=r.ssid&&r.rssi<-80?'lo':'ok';
-      $('wSt').textContent=r.ssid?'Connecté':'Non connecté'; WIFI=r.ssid?r.ssid+' · '+wqTxt(r.rssi):'';
-      if(r.ssid){ c.appendChild(wBars(r.rssi)); var t=document.createElement('span'); t.innerHTML='<b></b> · '+r.rssi+' dBm ('+wqTxt(r.rssi)+') · canal '+r.ch; t.firstChild.textContent=r.ssid; c.appendChild(t); }
-      else c.textContent='Non connecté';
-      var l=r.job?'Changement de réseau en cours… la page va se reconnecter.':(r.last?((r.lastOk?'✓ ':'⚠ ')+(r.lastAt?fmtWhen(r.lastAt)+' : ':'')+r.last):'');
-      $('wLast').textContent=l;
-      $('wScan').disabled=!!(r.scanning||r.job); $('wScan').textContent=r.scanning?'Recherche…':'Rechercher les réseaux';
-      // group access points by network name
-      var g={}; (r.nets||[]).forEach(function(n){ var k=n.ssid||'(réseau masqué)'; (g[k]=g[k]||[]).push(n); });
-      var names=Object.keys(g).sort(function(a,b){ return Math.max.apply(null,g[b].map(function(x){return x.rssi;}))-Math.max.apply(null,g[a].map(function(x){return x.rssi;})); });
-      var curAps=r.ssid&&g[r.ssid]?g[r.ssid]:[];
-      var best=curAps.reduce(function(m,x){ return x.rssi>m.rssi?x:m; },{rssi:-999});
-      $('wBestCard').classList.toggle('hide', !(curAps.length>1 && best.bssid && best.bssid.toLowerCase()!==String(r.bssid).toLowerCase() && best.rssi>=r.rssi+6));
-      var box=$('wList'); box.textContent='';
-      if(r.scanAt && !names.length){ var e=document.createElement('p'); e.className='small'; e.textContent='Aucun réseau trouvé.'; box.appendChild(e); }
-      if(r.scanAt && names.length){ var h=document.createElement('div'); h.className='small'; h.textContent='Réseaux vus '+fmtWhen(r.scanAt)+' (du plus fort au plus faible) :'; box.appendChild(h); }
-      names.forEach(function(nm){
-        var aps=g[nm].sort(function(a,b){return b.rssi-a.rssi;}), top=aps[0], cur=(nm===r.ssid);
-        var d=document.createElement('div'); d.className='wnet';
-        var b=document.createElement('button'); b.className='wrow'; b.appendChild(wBars(top.rssi));
-        var n=document.createElement('span'); n.className='nm'; n.textContent=nm; b.appendChild(n);
-        if(cur){ var tg=document.createElement('span'); tg.className='wtag'; tg.textContent='connecté'; b.appendChild(tg); }
-        var db=document.createElement('span'); db.className='db'; db.textContent=top.rssi+' dBm'; b.appendChild(db);
-        d.appendChild(b);
-        var det=document.createElement('div'); det.className='wdet';
-        det.textContent=wqTxt(top.rssi)+' · canal '+top.ch+(top.open?' · ouvert':' · protégé')+(aps.length>1?' · '+aps.length+' points d\'accès ('+aps.map(function(a){return a.rssi;}).join(', ')+' dBm)':'');
-        d.appendChild(det);
-        if(!cur && nm!=='(réseau masqué)'){
-          b.onclick=function(){ WF.open = WF.open===nm?'':nm; loadWifi(); };
-          if(WF.open===nm){
-            var f=document.createElement('div'); f.className='wform';
-            var pw=document.createElement('input'); pw.type='password'; pw.placeholder=top.open?'(réseau ouvert)':'Mot de passe du Wi-Fi'; pw.autocomplete='off'; pw.setAttribute('aria-label','Mot de passe de '+nm);
-            var go=document.createElement('button'); go.className='btn primary'; go.textContent='Se connecter';
-            go.onclick=function(){
-              if(!top.open && !pw.value){ toast('Mot de passe nécessaire'); return; }
-              if(!conf('Connecter le module à « '+nm+' » ? La page sera coupée quelques secondes ; en cas d\'échec, retour automatique à « '+r.ssid+' ».')) return;
-              fetch('/api/wifi/connect?ssid='+encodeURIComponent(nm)+'&pass='+encodeURIComponent(pw.value),{method:'POST'}).then(function(x){return x.json();}).then(function(x){ toast(x.ok?'Connexion en cours…':'Impossible pour le moment'); WF.open=''; setTimeout(loadWifi,30000); }).catch(function(){});
-            };
-            f.appendChild(pw); f.appendChild(go); d.appendChild(f); setTimeout(function(){ pw.focus(); },50);
-          }
-        }
-        box.appendChild(d);
-      });
-      clearTimeout(WF.timer);
-      if(r.scanning||r.job) WF.timer=setTimeout(loadWifi, r.job?4000:1200);
-    });
-  }
-  $('wScan').onclick=function(){ post('/api/wifi/scan').then(function(r){ if(!r.ok) toast('Recherche impossible pour le moment'); setTimeout(loadWifi,1500); }); };
-  $('wBest').onclick=function(){ if(!conf('Reconnecter le module au point d\'accès le plus fort du même réseau ? Coupure de quelques secondes.')) return; post('/api/wifi/strongest').then(function(r){ toast(r.ok?'Reconnexion en cours…':'Impossible pour le moment'); setTimeout(loadWifi,8000); }); };
 
   // ---- tabs (Spa, Programmes, Historique, Réglages, Dépannage) ----
   // The sections that load their data when opened (programmes, journal, spy) keep their 'toggle' listeners:
@@ -1965,13 +1749,8 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   // format of the time, and language, from Réglages → Page
   function tfShow(){
     [].forEach.call($('tfSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',(b.dataset.h==='12')===H12); });
-    [].forEach.call($('lgSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',b.dataset.l===LANG); });
     $('tfPrev').textContent='Aperçu : '+fmtHM(19,12)+' · filtration '+fmtHM(23,0)+' → '+fmtHM(4,0);
   }
-  $('tfSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; H12=b.dataset.h==='12'; try{ localStorage.setItem('h12',H12?'1':'0'); }catch(x){}
-    [].forEach.call(document.querySelectorAll('select.tsel option'),function(o){ if(/^\d\d:\d\d$/.test(o.value)) o.textContent=fmtHM(o.value.substr(0,2),o.value.substr(3,2)); });
-    tfShow(); spaClock(); if(GR.data[GR.h]) drawChart(); if($('schedBox').open){ loadSched(); loadClock(); } suCalc(); };
-  $('lgSeg').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; var h=document.querySelector('.lang button[data-l="'+b.dataset.l+'"]'); if(h) h.click(); tfShow(); };
   // ---- keypad codes 01..0F: test each one, note what it does (the 12 keys of an ML900), apply to the application ----
   // ML700 header fb 06 64 d4 06 00; byte 7 = ~code; byte 8 = linear function of the code, measured on this spa
   function tkHex(c){ var n=parseInt(c,16), k=(n&1?0x12:0)^(n&2?0x24:0)^(n&4?0x48:0)^(n&8?0x90:0)^0x40; return 'fb0664d40600'+p2h(n)+p2h(~n&255)+p2h(k); }
@@ -2053,33 +1832,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   $('tkReset').onclick=function(){ if(!conf('Revenir aux résultats relevés le 02/12 (vos choix sur ce téléphone seront effacés) ?')) return; try{ localStorage.removeItem('tkRes3'); }catch(e){} tkLoad(); tkRender(); };
   tkLoad();
 
-  // ---- language: English for the fixed texts of the page (menus, titles, buttons, help); messages built by
-  // the page or the module stay in French. The choice is kept on each phone. ----
-  var I18N_EN={"Affichage de l'accueil":"Home tab display","Éléments affichés":"Shown items","Actualiser la page":"Reload the page","Actualiser":"Reload","Réseau Wi-Fi":"Wi-Fi network","Basculer dessus":"Switch to it","Changer de réseau":"Change network","Oublier ce réseau":"Forget this network","Avancé":"Advanced","Adresse de la page":"Page address","Rechercher les réseaux":"Scan networks","Changer le mode chaque semaine":"Change the mode every week","Indépendant des bains « Prêt pour… »":"Independent of \"Ready for…\" baths","Baisser la consigne en Veille":"Lower the set point in Sleep","Consigne en Veille":"Set point in Sleep","Consigne au retour":"Set point on return","minimum du spa":"spa minimum","en quittant la Veille":"when leaving Sleep","Aussi depuis le clavier du spa":"Also from the spa keypad","quand le mode est changé sur le spa":"when the mode is changed on the spa","Cycle 1":"Cycle 1","Cycle 2":"Cycle 2","Ce qui est affiché à l'accueil":"What the home tab shows","Bandeau des codes d'erreur":"Error code banner","Filtration":"Filtration","Ozonateur en marche":"Ozonator on","Revenir à une autre version":"Go back to another version","Installer cette version":"Install this version","Choisir le fichier":"Choose the file","Rechercher maintenant":"Check now","Redémarrer et installer":"Restart and install","État du module":"Module status","En marche":"Running","Fonctionnement":"Operation","Version":"Version","En marche depuis":"Running for","Mémoire":"Memory","Changer de réseau":"Change network","Recherche d'une mise à jour…":"Checking for an update…","Réglage du spa":"Spa settings","Inverser l'affichage":"Flip display","Annuler":"Cancel","Remise en veille":"Back to Sleep","3 h après":"3 h after","6 h après":"6 h after","12 h après":"12 h after","24 h après":"24 h after","48 h après":"48 h after","Enregistrer les trames du spa (lignes R)":"Record the spa frames (R lines)","Désactivée par défaut. Les bains programmés avec « Prêt pour… » fonctionnent même quand elle est désactivée.":"Off by default. Baths planned with \"Ready for…\" run even when it is off.","Accueil": "Home", "Plus": "More", "Prochain bain": "Next bath", "Prêt pour…": "Ready for…", "Quand voulez-vous votre bain ?": "When do you want your bath?", "Autre moment": "Other time", "Eau à": "Water at", "Mode et consigne": "Mode and set point", "Le spa": "The spa", "Semaine type": "Weekly schedule", "Absence (veille hors-gel)": "Away (frost-protection sleep)", "Absence": "Away", "Touches du clavier": "Keypad keys", "Mise à jour": "Update", "Apparence": "Appearance", "Auto": "Auto", "Clair": "Light", "Sombre": "Dark", "Retour": "Back", "Français": "Français", "English": "English", "Format des heures": "Time format", "Mini": "Min", "Maxi": "Max", "Relevé": "Recording", "Module": "Module", "Mon spa": "My spa", "Inverser l'écran": "Flip display", "Sur 24 heures": "Over 24 hours", "Cycle 1 · début": "Cycle 1 · start", "Cycle 1 · fin": "Cycle 1 · end", "Cycle 2 · début": "Cycle 2 · start", "Cycle 2 · fin": "Cycle 2 · end", "Relire sur le spa": "Read from the spa", "Version installée": "Installed version", "Rechercher": "Check", "Depuis un fichier .bin": "From a .bin file", "Espion du bus": "Bus spy", "Verrouiller": "Lock", "code d'accès": "access code", "Calculé sur la chauffe mesurée de votre spa, avec 30 min de marge.": "Based on the heating rate measured on your spa, with a 30 min margin.", "Apparence, langue et format sont gardés sur ce téléphone.": "Appearance, language and format are kept on this phone.", "L'historique est désactivé dans Plus → Application.": "History is turned off in More → App.", "Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Il suit l'heure exacte d'Internet (changements d'heure compris).": "The module changes the mode at the set time, as if you pressed the keys. It follows the exact Internet time (summer / winter time included).", "Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Si la connexion à un nouveau réseau échoue, le module revient seul à l'ancien après 25 s.": "Above −67 dBm: good; below −80 dBm: unstable. If connecting to a new network fails, the module goes back to the previous one after 25 s.","Connexion…":"Connecting…","Heure du spa":"Spa clock","Langue":"Language","Onglets":"Tabs","Programmes":"Schedules","Réglages":"Settings","Mise à jour disponible":"Update available","Dépannage":"Troubleshoot","Aucune donnée reçue du spa. Vérifiez le fil du signal de sélection (circuit 2) et le câble RS485.":"No data from the spa. Check the panel-select wire (circuit 2) and the RS485 cable.","Code d'erreur":"Error code","Température de l'eau":"Water temperature","Chauffe arrêtée":"Heater off","Consigne":"Set point","Baisser la consigne":"Lower the set point","Monter la consigne":"Raise the set point","Historique de température":"Temperature history","7 j":"7 d","Température de l'eau sur les dernières 24 heures":"Water temperature over time","Mode de chauffe":"Heating mode","Économie":"Economy","Veille":"Sleep","Équipements":"Equipment","Pompe 1":"Pump 1","Arrêtée":"Off","Pompe 2":"Pump 2","Pompe 3":"Pump 3","Marche / arrêt":"On / off","Éclairage":"Light","Éteint":"Off","Chauffe":"Heating","Changements de mode":"Mode changes","Programmation active":"Schedule enabled","Chaque semaine":"Every week","+ Ajouter un horaire":"+ Add a time","Une seule fois":"Once","+ Ajouter une date":"+ Add a date","Enregistrer la programmation":"Save schedule","Le module change le mode à l'heure dite, comme si vous appuyiez sur les touches. Exemple pour un spa peu utilisé : Standard le vendredi à 18:00, Économie le dimanche à 20:00. Prévoyez la montée en température (environ 12 à 24 h en hiver).":"The module changes the mode at the set time, as if you pressed the keys. Example for a spa used at weekends: Standard on Friday at 18:00, Economy on Sunday at 20:00. Allow time to heat up (about 12 to 24 h in winter).","Cette programmation est celle du":"This schedule is run by the","module":"module",": il suit l'heure exacte d'Internet (changements d'heure été/hiver compris) et envoie les ordres au spa le moment venu.":": it follows the exact Internet time (summer / winter time included) and sends the orders to the spa when due.","Veille hors-gel":"Frost-protection sleep","En veille, abaisser la consigne":"In Sleep, lower the set point","Consigne en veille":"Set point in Sleep","Consigne au retour de veille":"Set point after Sleep","Appliquer aussi quand le mode est changé au clavier du spa":"Also apply when the mode is changed on the spa keypad","Enregistrer":"Save","Horloge du spa":"Spa clock","Mise à l'heure automatique du spa":"Set the spa clock automatically","Le spa a sa propre horloge, qui commande ses cycles de filtration. Le module la lit en appuyant sur Time, puis la règle au clavier en vérifiant l'écran du spa à chaque appui. Contrôle automatique 5 min après le démarrage puis chaque nuit à 3 h 05 (changements d'heure compris), seulement après une":"The spa has its own clock, which runs its filter cycles. The module reads it by pressing Time, then sets it with the keys, checking the spa display at each press. Automatic check 5 min after start-up, then every night at 03:05 (summer / winter time included), only after a","première mise à l'heure réussie":"first successful setting","avec le bouton ci-dessous, et jamais pendant que la pompe 2, la pompe 1 en vitesse 2 ou l'éclairage sont en marche.":"with the button below, and never while pump 2, pump 1 at high speed or the light is on.","Mettre le spa à l'heure maintenant":"Set the spa clock now","Cycles de filtration du spa":"Spa filter cycles","F1 début":"F1 start","F1 fin":"F1 end","F2 début":"F2 start","F2 fin":"F2 end","Envoyer au spa":"Send to the spa","Relire depuis le spa":"Read from the spa","Les cycles sont exécutés par le spa, selon":"The cycles are run by the spa, following","son":"its","horloge, par pas de 5 min. En Économie et en Veille, le spa ne chauffe que pendant ces cycles. Le module règle chaque valeur au clavier en lisant l'écran du spa à chaque appui, puis relit tout pour vérifier. Durée totale conseillée : 3 à 4 h par jour, en deux cycles.":"own clock, in 5-minute steps. In Economy and Sleep, the spa only heats during these cycles. The module sets each value with the keys, reading the spa display at each press, then reads everything back to check. Recommended total: 3 to 4 h a day.","Détail du dernier relevé":"Details of the last read-out","Réseau":"Network","Nom affiché en haut":"Name shown at the top","Ville (pour la température extérieure)":"Town (for the outdoor temperature)","par exemple Annecy":"for example Annecy","Fonctions affichées (décochez celles que vous n'utilisez pas) et leur nom :":"Functions shown (untick those you don't use) and their names:","Codes d'erreur":"Error codes","(bandeau en haut de l'accueil quand le spa signale une erreur)":"(banner at the top of the home tab when the spa reports an error)","Les réglages sont enregistrés dans le module et s'appliquent à tous les téléphones.":"Settings are stored in the module and apply to every phone.","Icône sur l'écran du téléphone : sur Android, dans Chrome, menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone, dans Safari, bouton Partager → « Sur l'écran d'accueil ».":"Phone home-screen icon: on Android, in Chrome, menu ⋮ → \"Add to Home screen\". On iPhone, in Safari, Share button → \"Add to Home Screen\".","Rechercher les réseaux":"Scan networks","Passer au point d'accès le plus fort":"Switch to the strongest access point","Le signal est mesuré par le module, dans le boîtier du spa. Au-dessus de −67 dBm : bon ; en dessous de −80 dBm : connexion instable. Pour changer de réseau, il doit rester sur votre réseau local (même box) pour que la page reste accessible ; si la connexion échoue, le module revient seul à l'ancien réseau après 25 s.":"The signal is measured by the module, inside the spa cabinet. Above −67 dBm: good; below −80 dBm: unstable. A new network must be on the same local network (same router) for this page to stay reachable; if the connection fails, the module goes back to the previous network after 25 s.","Adresse du module":"Module address","Nom sur le réseau":"Network name","Adresse IP":"IP address","Adresse MAC":"MAC address","Pour une adresse IP fixe : dans votre box, réservez une adresse (« bail statique ») pour l'appareil":"For a fixed IP address: in your router, reserve an address (\"static lease\") for the device",", identifiable aussi par son adresse MAC.":", also identified by its MAC address.","État":"Status","Facultatif. Le spa envoie ses données à un serveur MQTT et apparaît tout seul dans Home Assistant. Serveur sur votre réseau : port":"Optional. The spa sends its data to an MQTT server and shows up by itself in Home Assistant. Server on your network: port",". Serveur en ligne (HiveMQ Cloud…) : port":". Online server (HiveMQ Cloud…): port",", la connexion est alors chiffrée.":", the connection is then encrypted.","Serveur (vide = désactivé)":"Server (empty = off)","ex. xxxx.s1.eu.hivemq.cloud":"e.g. xxxx.s1.eu.hivemq.cloud","Utilisateur":"User","Mot de passe":"Password","Enregistrer et redémarrer":"Save and restart","Le module redémarre pour appliquer les réglages (environ 10 secondes).":"The module restarts to apply the settings (about 10 seconds).","Allumé depuis":"Up for","Commandes en attente":"Queued commands","Dernier redémarrage":"Last restart","Redémarrages":"Restarts","Mémoire libre":"Free memory","Mise à jour en ligne":"Online update","Version à installer":"Version to install","Rechercher une mise à jour":"Check for updates","Installer":"Install","Mise à jour manuelle (fichier)":"Manual update (file)","Ancienne page":"Old page","Vider la file d'attente":"Clear the queue","Redémarrer le module":"Restart the module","Changer de réseau Wi-Fi":"Change Wi-Fi network","« Changer de réseau Wi-Fi » efface le réseau enregistré. Le module ouvre alors le point d'accès « Jacuzzi-Setup » : connectez-y votre téléphone pour choisir le nouveau réseau.":"\"Change Wi-Fi network\" erases the saved network. The module then opens the \"Jacuzzi-Setup\" access point: connect your phone to it to choose the new network.","Journal":"Log","Espion":"Bus spy","Touches":"Keys","Capturer les touches du clavier du spa":"Capture the spa keypad keys","Cochez, appuyez sur une touche du clavier du spa, puis notez ci-dessous ce que vous avez pressé. Le code apparaît dans le journal avec la lettre « P ».":"Tick, press a key on the spa keypad, then note below what you pressed. The code appears in the log with the letter \"P\".","appui une fois sur Jets 3":"pressed Jets 3 once","Ajouter la note":"Add the note","Filtre":"Filter","Tout":"All","Tout voir":"See all","Noter":"Add","Commandes":"Commands","Erreurs":"Errors","Spa":"Spa","Commandes et clavier":"Commands and keypad","Clavier et notes":"Keypad and notes","Erreurs seulement":"Errors only","Messages du spa":"Spa messages","Copier":"Copy","Exporter":"Export","Vider":"Clear","Le journal est conservé après un redémarrage. Après une coupure de courant, seules les 40 dernières lignes environ restent.":"The log is kept across restarts. After a power cut, only about the last 40 lines remain.","R reçu · T envoyé · P clavier du spa · W depuis la page · S système · E erreur · M note":"R received · T sent · P spa keypad · W from this page · S system · E error · M note","Arrêt":"Off","Avancé":"Advanced",": une trame n'est gardée que si elle diffère de la précédente du même type.":": a frame is kept only if it differs from the previous one of the same type.",": toutes les trames. Le module ne garde que les dernières trames ;":": every frame. The module only keeps the latest frames;","c'est ce téléphone qui accumule tout l'historique":"this phone keeps the whole history","tant que la page reste ouverte, même sur un autre onglet. Gardez l'écran allumé pendant l'enregistrement.":"as long as the page stays open, even on another tab. Keep the screen on while recording.","Espion arrêté.":"Spy stopped.","Filtre des trames":"Frame filter","Toutes les trames":"All frames","FA (état du spa)":"FA (spa status)","FB (touches des claviers)":"FB (keypad keys)","Notre tour seulement":"Our slot only","Autres ports seulement":"Other ports only","Pause affichage":"Pause display","Ajouter un repère":"Add a marker","Copier les trames":"Copy frames","Enregistrer sur le téléphone":"Save to the phone","Partager":"Share","Effacer":"Erase","N = notre tour (J70) · A = autre port · octets":"N = our slot (J70) · A = other port · bytes","surlignés":"highlighted","= changés depuis la trame précédente du même type.":"= changed since the previous frame of the same type.","Codes des touches (avancé)":"Key codes (advanced)","Codes envoyés au spa pour chaque touche du clavier. Le plus simple : l'":"Codes sent to the spa for each keypad key. The easiest way: the","apprentissage guidé":"guided learning",", qui vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste. Un champ vide remet le code par défaut.":", which asks you to press each key of the spa keypad, reads its code, compares it with the saved code and tests it. An empty field restores the default code.","Apprentissage guidé des touches":"Guided key learning","Signal de sélection : en attente":"Panel-select signal: waiting","Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.":"The panel-select signal comes on the brown wire (circuit 2 of the J70 connector). The spa board uses it to tell the module when it may talk on the bus. Without it, the module can read the spa but cannot send commands.","48 h":"48 h","Relevé toutes les":"Record every","Mise en route":"Start-up planner","Quand passer le spa en Standard pour qu'il soit chaud à votre arrivée, d'après la montée et la baisse de température mesurées sur votre spa.":"When to switch the spa to Standard so it is warm when you arrive, from the heating and cooling rates measured on your spa.","Je veux en profiter le":"I want to use it on","À la température":"At the temperature","Programmer":"Schedule","Température de l'eau dans le temps":"Water temperature over time","Apprentissage guidé":"Guided learning","Eau":"Water","Affichage":"Display","Format de l'heure":"Time format","Format et langue s'appliquent à toute la page et sont gardés sur ce téléphone.":"Time format and language apply to the whole page and are kept on this phone.","Inverser l'affichage du spa":"Flip the spa display","Envoyé : l'écran du spa se retourne. Rappuyez pour le remettre à l'endroit.":"Sent: the spa display turns upside down. Press again to turn it back.","Codes du clavier":"Keypad codes","Combinaison retenue":"Chosen combination","Appliquer ces codes à l'application":"Apply these codes to the app","Copier le résumé":"Copy the summary","Revenir aux résultats relevés":"Back to the recorded results","Les 15 codes possibles du clavier (01 à 0F). Testez-les un par un en regardant l'écran du spa, puis choisissez ce que fait chacun parmi les 12 touches du ML900. L'écho prouve que le spa a accepté le code. Les résultats déjà relevés sur votre spa sont pré-remplis.":"The 15 possible keypad codes (01 to 0F). Test them one at a time while watching the spa display, then choose what each does among the 12 keys of an ML900. The echo proves the spa accepted the code. Results already recorded on your spa are pre-filled.","Un code peut ouvrir un menu ou changer un réglage. Un seul test à la fois, 10 s entre deux ; renvoyez le même code pour annuler un changement.":"A code may open a menu or change a setting. One test at a time, 10 s apart; send the same code again to undo a change.","Si une touche a deux codes, l'application garde celui qu'elle utilise déjà s'il en fait partie, sinon le premier. Option et Fiber n'ont pas de fonction dans l'application.":"If a key has two codes, the app keeps the one it already uses if it is among them, else the first. Option and Fiber have no function in the app.","froid":"cold","Température pas encore lue":"Temperature not read yet","Historique":"History","Mode automatique":"Automatic start","Dites quand vous voulez utiliser le spa : le module le passe en Standard au bon moment pour que l'eau soit chaude.":"Say when you want to use the spa: the module switches it to Standard at the right time so the water is hot.","Je veux utiliser mon spa":"I want to use my spa","Activer":"Activate","Accès protégé":"Protected access","Cet onglet envoie des codes au spa : entrez le code d'accès.":"This tab sends codes to the spa: enter the access code.","Ouvrir":"Open","Code":"Code","Code d'accès":"Access code","L'historique est désactivé dans Réglages → Application.":"History is turned off in Settings → App.","Application":"App","Inverser":"Flip","Inverser l'affichage du spa":"Flip the spa display","consigne hors-gel":"frost-protection set point","consigne":"set point","Désactivé":"Off","Filtration":"Filtration","Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.":"Spa display flipped. Press again to turn it back.","J'ai fini":"I'm done","Mettre le spa en veille ?":"Put the spa to sleep?","Mettre en veille":"Put to sleep","Mise en veille…":"Going to sleep…","Aucun bain programmé":"No bath planned"};
-  function applyLang(){
-    document.documentElement.lang=LANG;
-    var skip={SCRIPT:1,STYLE:1};
-    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null), n, list=[];
-    while((n=w.nextNode())) list.push(n);
-    list.forEach(function(t){
-      var p=t.parentNode; if(!p || skip[p.nodeName] || p.closest('#log,#spyLog,#frSteps,#learn,#keyRows,#schedW,#schedO,#cfgRows,#wList')) return;
-      if(t.__fr===undefined){ var k=t.nodeValue.replace(/\s+/g,' ').trim(); if(!k || !I18N_EN[k]) return; t.__fr=t.nodeValue; t.__k=k; }
-      t.nodeValue = LANG==='en' ? (t.__fr.match(/^\s*/)[0]+I18N_EN[t.__k]+t.__fr.match(/\s*$/)[0]) : t.__fr;
-    });
-    ['placeholder','aria-label','title'].forEach(function(a){
-      [].forEach.call(document.querySelectorAll('['+a+']'),function(el){
-        var key='__fr_'+a; if(el[key]===undefined){ var v=el.getAttribute(a); if(!I18N_EN[v]) return; el[key]=v; }
-        el.setAttribute(a, LANG==='en'?I18N_EN[el[key]]:el[key]);
-      });
-    });
-    [].forEach.call(document.querySelectorAll('.lang button'),function(b){ b.classList.toggle('sel',b.dataset.l===LANG); });
-  }
-  (document.querySelector('.lang')||document.createElement('div')).onclick=function(e){
-    var b=e.target.closest('button'); if(!b || b.dataset.l===LANG) return;
-    LANG=b.dataset.l; try{ localStorage.setItem('lang',LANG); }catch(x){}
-    applyLang(); spaClock(); if(GR.data[GR.h]) drawChart(); if(typeof tfShow==='function') tfShow();
-  };
-  applyLang();
   tfShow();
 
   render();
