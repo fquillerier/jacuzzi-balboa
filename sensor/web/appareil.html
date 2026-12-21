@@ -391,8 +391,8 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     // pump 1 at low speed during a filter cycle is the filter cycle itself; high speed suspends it (seen 03/12/2026)
     var l1=lvl(S.p1l,S.pump1);
     if(S.filt) FSUSP=true; else if(l1!==2) FSUSP=false;
-    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : lvlTxt(l1)+pRest(S.p1s)));
-    setTile('jet2', lvl(S.p2l,S.pump2)>0, lvlTxt(lvl(S.p2l,S.pump2))+pRest(S.p2s));
+    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : l1>0 ? lvlTxt(l1)+pRest(S.p1s) : 'Arrêtée · '+pMin()+' min max'));
+    var l2=lvl(S.p2l,S.pump2); setTile('jet2', l2>0, l2>0 ? 'Marche'+pRest(S.p2s) : 'Arrêtée · '+pMin()+' min max');
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
     lcRender();
     if(S.p3!==undefined) setTile('jet3', S.p3>0, S.p3>0?'En marche':'Arrêtée');
@@ -432,7 +432,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   var FSUSP=false;
   // Temps restant avant l'arrêt automatique des pompes, d'après la durée réglée (20 min par défaut).
   function pMin(){ var v=parseFloat(localStorage.getItem('pumpMin')); return v>0?v:20; }
-  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' · encore '+r+' min':''; }
+  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' · encore '+r+' min':' · '+pMin()+' min max'; }
   (function(){ var e=$('pMin'); if(!e.addEventListener) return; e.value=pMin(); e.onchange=function(){ var v=parseFloat(e.value); if(v>0){ localStorage.setItem('pumpMin',v); toast('Durée des pompes : '+v+' min'); render(); } }; })();
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
