@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.6.7"
+#define FW_VERSION "5.6.8"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -175,6 +175,7 @@ String cmdName(const String& hex);
 bool queueKey(const String& hex);
 extern int lcIdx;
 void pumpSeen(int i, int from, int to);
+void journalEquip(const uint8_t niv[4], uint8_t cycles, bool chauffe);  // couleur.h
 unsigned long pumpOnMs[2] = {0, 0};  // depuis quand la pompe tourne (0 = arrêtée)
 extern int lcPresses;
 String headHex();
@@ -733,9 +734,18 @@ void setState(const char* s) {
     if (state != s) state = s;
 }
 
+// 5.6.8 : ce qui bloque la boucle plus de 2 s est noté au journal (le bus n'est pas lu pendant ce temps).
+static void noterBlocage(unsigned long& depuis, const char* quoi) {
+    unsigned long d = millis() - depuis;
+    if (d > 2000) logAdd('S', "Module bloqué " + String(d / 1000.0, 1) + " s pendant : " + quoi);
+    depuis = millis();
+}
+
 void loop() {
+    unsigned long t = millis();
     bool panelSelect = (GPIO.in >> PIN_5_PIN_DEF) & 0x1;  // LOW when we are meant to read data
     readSerial(panelSelect);
+    noterBlocage(t, "lecture du bus");
 
     if (panelSelect == HIGH || !panelDetected) {  // Controller talking to other topside panels - we are in effect idle
 
@@ -751,7 +761,9 @@ void loop() {
         if (sendBuffer.isEmpty() || !panelDetected || (millis() - lastWebServe >= WEB_SLICE_MS)) {
             lastWebServe = millis();
             socle::boucle();
+            noterBlocage(t, "page, Wi-Fi ou MQTT");
             haTick();
+            noterBlocage(t, "envoi à Home Assistant");
             lcTick();
             webSocket.loop();
 
@@ -770,6 +782,7 @@ void loop() {
                     }
                 }
             }
+            noterBlocage(t, "envoi de l'état à la page");
         }
     }
 
@@ -785,6 +798,7 @@ void loop() {
     hfTick();
     targetPeekTick();
     watchdogTick();
+    noterBlocage(t, "programmes du spa");
 
     esp_task_wdt_reset();
 }
@@ -892,6 +906,10 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         if (s.lightNib == 0) lightState = false;
         else if (s.lightNib == 3) lightState = true;
         if (s.lightNib == 0 || s.lightNib == 3) lcSeen(lightState);
+        if (s.menu == MENU_IDLE) {
+            const uint8_t niv[4] = {(uint8_t)pump1Lvl, (uint8_t)pump2Lvl, pump3Lvl, blowerLvl};
+            journalEquip(niv, b[12] & 0x06, s.heat != 0);
+        }
         tubpowerCalc = P1[pump1Lvl] + P2[pump2Lvl] + (s.heat == 1 ? POWER_HEATER : 0);  // 2: heater not powered
 
         // temperature, or the set point while its menu is open

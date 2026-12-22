@@ -4,18 +4,82 @@
 // affiché ; le compte repart de là.
 #pragma once
 
-// Pompes : depuis quand elles tournent, pour afficher le temps restant avant l'arrêt automatique du spa, et la
-// durée réelle notée au journal à l'arrêt (vitesse 1 de la pompe 1 pendant la filtration exclue).
+// Pompes : depuis quand elles tournent, pour afficher le temps restant avant l'arrêt automatique du spa.
 void pumpSeen(int i, int from, int to) {
   if (from == to) return;
   if (to > 0 && from == 0) pumpOnMs[i] = millis() | 1;
   if (i == 0 && to == 2 && from == 1) pumpOnMs[i] = millis() | 1;  // passage en vitesse 2 : le compte repart
-  if (to == 0 && pumpOnMs[i]) {
-    unsigned long s = (millis() - pumpOnMs[i]) / 1000;
-    pumpOnMs[i] = 0;
-    if (s >= 60 && !(i == 0 && from == 1 && spaFilt))
-      logAdd('S', "Pompe " + String(i + 1) + " arrêtée après " + String(s / 60) + " min " + String(s % 60) + " s");
+  if (to == 0) pumpOnMs[i] = 0;
+}
+
+// 5.6.8 : journal de la filtration, des pompes et du blower. Ce qui change dans la même trame tient sur une ligne.
+static String evDuree(unsigned long ms) {
+  unsigned long s = ms / 1000;
+  if (s < 60) return String(s) + " s";
+  if (s < 3600) return String(s / 60) + " min " + String(s % 60) + " s";
+  return String(s / 3600) + " h " + String(s / 60 % 60) + " min";
+}
+
+// cycles : octet 12 de la trame, bit 1 = filtration F1, bit 2 = F2 (relevé du 22/12/2026, cycles qui se chevauchent).
+// À appeler seulement hors des menus : l'octet 12 y change de sens.
+void journalEquip(const uint8_t niv[4], uint8_t cycles, bool chauffe) {
+  static const char* const NOMS[4] = {"pompe 1", "pompe 2", "pompe 3", "blower"};
+  static bool premier = true;
+  static uint8_t vu[4], cyc;             // niveau noté au journal (0 arrêté)
+  static unsigned long debut[4], cycDebut[2];  // 0 : déjà en marche au démarrage du module, durée inconnue
+  static bool p1Auto = false;            // pompe 1 en petite vitesse pour la filtration ou la chauffe : pas notée
+  static unsigned long p1Depuis = 0;     // petite vitesse sans raison connue : attendre 10 s (la chauffe la suit)
+  unsigned long now = millis() | 1;
+
+  uint8_t n[4] = {niv[0], niv[1], niv[2], niv[3]};
+  if (n[0] != 1) {
+    p1Auto = false;
+    p1Depuis = 0;
+  } else {
+    if (vu[0] != 1 && ((cycles & 6) || chauffe)) p1Auto = true;  // déjà notée (mise en marche au clavier) : on la suit jusqu'à l'arrêt
+    if (!p1Depuis) p1Depuis = now;
+    if (p1Auto || (!vu[0] && now - p1Depuis < 10000)) n[0] = 0;
   }
+  if (premier) {
+    premier = false;
+    memcpy(vu, n, 4);
+    cyc = cycles;
+    return;
+  }
+
+  for (int i = 0; i < 2; i++) {
+    uint8_t bit = 2 << i;
+    if (!((cycles ^ cyc) & bit)) continue;
+    String l = "Filtration F" + String(i + 1);
+    if (cycles & bit) {
+      cycDebut[i] = now;
+      l += " : début";
+    } else {
+      l += cycDebut[i] ? " : fin après " + evDuree(now - cycDebut[i]) : String(" : fin");
+    }
+    logAdd('S', l);
+  }
+  cyc = cycles;
+
+  String marche, arret, duree;
+  for (int i = 0; i < 4; i++) {
+    if (n[i] == vu[i]) continue;
+    if (n[i]) {
+      if (marche.length()) marche += ", ";
+      marche += NOMS[i];
+      if (i == 0) marche += n[0] == 1 ? " (vitesse 1)" : " (vitesse 2)";
+      debut[i] = i == 0 && n[0] == 1 ? p1Depuis : now;
+    } else {
+      String d = debut[i] ? " (" + evDuree(now - debut[i]) + ")" : String("");
+      if (arret.length()) arret += d == duree ? String(", ") : duree + ", ";  // même durée : écrite une fois, à la fin
+      arret += NOMS[i];
+      duree = d;
+      debut[i] = 0;
+    }
+    vu[i] = n[i];
+  }
+  if (arret.length()) logAdd('S', "Arrêt : " + arret + duree);
+  if (marche.length()) logAdd('S', "Marche : " + marche);
 }
 
 #define LC_N 13
