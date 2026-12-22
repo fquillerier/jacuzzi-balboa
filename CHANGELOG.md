@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.7
+
+- Mises à jour signées, comme celles des radiateurs : le module refuse en ligne un fichier qui ne vient pas de ce dépôt.
+- Les versions précédentes ne sont pas signées : pour y revenir, télécharger leur fichier `jacuzzi-update.bin`, puis l'envoyer depuis la page Mise à jour (envoi d'un fichier).
+- Trames abîmées (parasites, deux trames collées) : le module vérifie l'octet de contrôle et ne les prend plus pour l'état du spa. Elles restent visibles dans l'espion, et le journal le signale à partir de 10 en une minute.
+
 ## 5.6.5
 
 - L'accueil se lit sans mot de passe : la connexion n'est demandée que pour une action.

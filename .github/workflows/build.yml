@@ -57,6 +57,27 @@ jobs:
           name: jacuzzi-firmware
           path: out/*.bin
 
+      # 5.6.7: signature read by the module (cle_publique.h). It is checked here with the module's own public key, so a
+      # wrong key stops the build instead of publishing a version that every module would refuse. A pull request
+      # without the secret only gets a warning; main refuses to publish.
+      - name: Sign the firmware
+        env:
+          CLE: ${{ secrets.SPA_CLE_SIGNATURE }}
+        run: |
+          set -e
+          if [ -z "$CLE" ]; then
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error::Secret SPA_CLE_SIGNATURE absent : version non signée, publication refusée."; exit 1
+            fi
+            echo "::warning::Secret SPA_CLE_SIGNATURE absent : signature non vérifiée."; exit 0
+          fi
+          T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+          printf '%s\n' "$CLE" | tr -d '\r' > "$T/cle.pem"
+          sed -n 's/^ *"\(.*\)\\n";\{0,1\}$/\1/p' sensor/src/cle_publique.h > "$T/pub.pem"
+          openssl dgst -sha256 -sign "$T/cle.pem" -out "$T/f.sig" out/jacuzzi-update.bin
+          openssl dgst -sha256 -verify "$T/pub.pem" -signature "$T/f.sig" out/jacuzzi-update.bin
+          echo "SIG=$(od -An -v -tx1 "$T/f.sig" | tr -d ' \n')" >> "$GITHUB_ENV"
+
       # Every build of main publishes (or refreshes) the release for the version in sensor.cpp.
       # The module's "Rechercher une mise à jour" button reads the newest release from the GitHub API.
       - name: Publish release
@@ -66,6 +87,7 @@ jobs:
         run: |
           set -e
           VER=$(grep -oP '#define FW_VERSION "\K[^"]+' sensor/src/sensor.cpp)
+          [ -n "$SIG" ]
           SHA=$(sha256sum out/jacuzzi-update.bin | cut -d' ' -f1)
           # version.json: read by Home Assistant through releases/latest/download/version.json
           # (a plain file download, not the GitHub API and its limit of 60 requests per hour per address)
@@ -73,7 +95,7 @@ jobs:
           # 5.0.0: one firmware. version.json keeps its 4.x format (the page and a 4.x module read it);
           # manifest.json is the socle's format (installation of a given version, Home Assistant).
           printf '{"version":"%s","sha256":"%s","url":"%s/jacuzzi-update.bin"}\n' "$VER" "$SHA" "$D" > out/version.json
-          printf '{"version":"%s","complet":{"url":"%s/jacuzzi-update.bin","sha256":"%s"}}\n' "$VER" "$D" "$SHA" > out/manifest.json
+          printf '{"version":"%s","complet":{"url":"%s/jacuzzi-update.bin","sha256":"%s","sig":"%s"}}\n' "$VER" "$D" "$SHA" "$SIG" > out/manifest.json
           # notes: this version's section of CHANGELOG.md, else the commit message
           awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d' > notes.md || true
           if [ ! -s notes.md ]; then git log -1 --format=%B | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md; fi

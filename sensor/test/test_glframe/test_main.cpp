@@ -227,6 +227,42 @@ void test_reject_short_or_wrong_frames() {
   TEST_ASSERT_FALSE(glDecodeFA(f, GL_FA_LEN, s));
 }
 
+static std::vector<uint8_t> hexFrame(const char* h) {
+  std::vector<uint8_t> f;
+  for (size_t i = 0; h[i] && h[i + 1]; i += 2) f.push_back((uint8_t)strtol(std::string(h + i, 2).c_str(), nullptr, 16));
+  return f;
+}
+
+// Frames recorded on the spa (December 2026): idle, filter cycle, pumps, light, menus, button echo, panel keys.
+void test_check_byte() {
+  const char* good[] = {
+      "fa142d2d2d2d0000040000008002ffffff000000000068", "fa143233354301006c0004008202ffff4a000000000061",
+      "fa14323330430200640004008202ffff4a0b000000002a", "fa14323435432110610014008002ffff4c0d000000002e",
+      "fa1432343543c100640004048002ffff4c1000000000f0", "fa14323435430000640000008002ffff4c0000000000a9",
+      "fa14323132340000110000008002ffffff00000000001e", "fa14323330350000114a00008002ffffff000000000073",
+      "ae0d000000000000000000000000002d", "ae0d010000000000000000000000005a", "ae0d02000000000000000000000000c3",
+      "ae0d03000000000000000000000000b4", "ae0d0055534552205052454653202050", "fb0664d4060000ff40",
+      "fb0664d4060001fe52", "fb0664d4060004fb08", "fb0603450e0001fe66"};
+  for (const char* g : good) {
+    auto f = hexFrame(g);
+    TEST_ASSERT_TRUE_MESSAGE(glCheckOk(f.data(), f.size()), g);
+    for (size_t i = 0; i < f.size() * 8; i++) {  // any single wrong bit is seen
+      f[i / 8] ^= (uint8_t)(1 << (i % 8));
+      if (i >= 8) TEST_ASSERT_FALSE_MESSAGE(glCheckOk(f.data(), f.size()), g);  // byte 0 chooses the frame type
+      f[i / 8] ^= (uint8_t)(1 << (i % 8));
+    }
+  }
+  // Damaged frames that versions up to 5.6.5 took for a state (two frames run together)
+  const char* bad[] = {"fa143233304301006c0004008202ffff4afa1432333043", "fa142d2d2d2d00000400000080022d2d2d2d0000040000",
+                       "fa142d000d000000000000000000000000002dfa142d2d", "fa1432ae0d02000000000000000000000000c3fa143233"};
+  for (const char* b : bad) {
+    auto f = hexFrame(b);
+    GlStatus s;
+    TEST_ASSERT_TRUE(glDecodeFA(f.data(), f.size(), s));
+    TEST_ASSERT_FALSE_MESSAGE(glCheckOk(f.data(), f.size()), b);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_same_as_v2_on_captures);
@@ -236,5 +272,6 @@ int main(int, char**) {
   RUN_TEST(test_clean_display);
   RUN_TEST(test_frame_len_and_hex);
   RUN_TEST(test_reject_short_or_wrong_frames);
+  RUN_TEST(test_check_byte);
   return UNITY_END();
 }
