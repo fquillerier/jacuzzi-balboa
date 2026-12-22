@@ -339,7 +339,7 @@ Section **Espion du bus (trames)** en bas de la page.
 | **Simple** | une trame seulement si elle diffère de la précédente du même type : idéal pour voir ce qui change |
 | **Avancé** | toutes les trames (FA, AE, FB), de tous les ports |
 
-- Le module garde les dernières trames dans un **tampon tournant en mémoire vive** (environ 1 500 trames, rien n'est écrit en mémoire flash). Quand il est plein, les plus anciennes sont écrasées.
+- Le module garde les dernières trames dans un **tampon tournant en mémoire vive** (300 trames, soit environ 15 s en mode avancé ; rien n'est écrit en mémoire flash). Quand il est plein, les plus anciennes sont écrasées.
 - **C'est le téléphone qui accumule tout l'historique**, tant que la section est ouverte. Gardez l'écran allumé ; si le téléphone se met en veille, les trames manquées sont signalées « perdues ».
 - Le compteur **trames/s** indique le débit réel du bus : en mode avancé, 10 minutes ≈ 600 × ce nombre de trames (≈ 70 octets chacune dans le fichier).
 - **Ajouter un repère** : note horodatée dans l'historique (« démarrage pompe 3 »…), pour retrouver le moment d'une action.

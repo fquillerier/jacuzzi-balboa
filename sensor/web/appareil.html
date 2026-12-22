@@ -233,7 +233,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div id="spyBox">
     <section class="card">
       <p class="small" style="margin:0"><b>Simple</b> : une trame n'est gardée que si elle diffère de la précédente du même type. <b>Avancé</b> : toutes les trames (mode choisi dans État du module).
-      Le module ne garde que les dernières trames ; <b>c'est ce téléphone qui accumule tout l'historique</b> tant que la page reste ouverte. Gardez l'écran allumé pendant l'enregistrement.</p>
+      Le module ne garde que les dernières trames ; <b>c'est ce téléphone qui accumule tout l'historique</b> tant que la page reste ouverte. Gardez l'écran allumé pendant l'enregistrement : écran éteint plus de 15 s en mode Avancé, des trames sont perdues. Avant de fermer ou de recharger la page, touchez « Enregistrer sur le téléphone », sinon l'historique est effacé.</p>
       <div class="lrow" style="margin-top:10px">
         <select id="spyF" aria-label="Filtre des trames">
           <option value="">Toutes les trames</option>
@@ -746,12 +746,20 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   }
   // État du module : lit une fois le mode de l'espion (il peut tourner depuis un autre téléphone)
   function spyPeek(){ if(SP.mode || SP.busy) return; api('/api/spy?max=1').then(function(r){ if(r && r.mode){ SP.mode=r.mode; spySetSeg(); syncPanels(); } spyRender(); spyStatus(); }); }
+  // Mode simple : dit pourquoi la liste ne bouge plus quand le spa ne change pas.
+  function spySame(){
+    var same=Math.max(0,SP.seen-(SP.seq||0)), l=null;
+    for(var i=SP.frames.length-1;i>=0 && !l;i--) if(SP.frames[i].h) l=SP.frames[i];
+    if(!same) return '';
+    return '<br>'+(l && Date.now()-l.t>5000?'Aucun changement depuis '+clock(new Date(l.t))+' : ':'')+same.toLocaleString('fr-FR')+' trames identiques ignorées';
+  }
   function spyStatus(){
     var n=SP.frames.filter(function(f){ return f.h; }).length;
     var kb=n*70/1024, mb=kb>=1024?(kb/1024).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(kb))+' Ko';
     $('spyStat').innerHTML=(SP.mode?'<span class="rec on"></span><b>Enregistrement '+(SP.mode===1?'simple':'avancé')+'</b>':'<span class="rec"></span><b>Espion arrêté</b>')+
       ' · <b>'+n.toLocaleString('fr-FR')+'</b> trames sur ce téléphone (≈ '+mb+')'+
       (SP.mode?'<br>Bus : <b>'+SP.rate+'</b> trames/s · vues depuis le début : '+SP.seen.toLocaleString('fr-FR')+' · mémoire du module : '+SP.cap+' trames · libre : '+Math.round(SP.heap/1024)+' Ko':'')+
+      (SP.mode===1?spySame():'')+
       (SP.lost?'<br><span class="gap">⚠ '+SP.lost.toLocaleString('fr-FR')+' trame(s) perdue(s) au total</span>':'')+
       (n>SP.saved?'<br>Non enregistrées : '+(n-SP.saved).toLocaleString('fr-FR')+' trames':'');
   }
