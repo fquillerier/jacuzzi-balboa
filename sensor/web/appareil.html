@@ -103,8 +103,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       <div class="slots" id="suSlots"></div>
       <div class="card">
         <div class="label">Autre moment</div>
-        <div class="dtrow"><select class="tsel" id="suDay" aria-label="Jour"></select><select class="tsel" id="suTime" aria-label="Heure"></select></div>
-        <div class="frow" style="margin-top:6px"><span style="flex:1;font-size:15px;font-weight:600">Eau à</span><select class="tsel" id="suT" aria-label="Température" style="width:auto"></select></div>
+        <div id="suDay" aria-label="Jour"></div>
+        <div class="frow" style="margin-top:6px"><span style="flex:1;font-size:15px;font-weight:600">Heure</span><select class="tsel" id="suTime" aria-label="Heure" style="width:auto"></select></div>
+        <div class="frow"><span style="flex:1;font-size:15px;font-weight:600">Eau à</span><select class="tsel" id="suT" aria-label="Température" style="width:auto"></select></div>
         <div class="frow"><span style="flex:1;font-size:15px;font-weight:600">Remise en veille</span><select class="tsel" id="suBack" aria-label="Remise en veille" style="width:auto"><option value="3">3 h après</option><option value="6">6 h après</option><option value="12" selected>12 h après</option><option value="24">24 h après</option><option value="48">48 h après</option></select></div>
       </div>
       <div class="suRes" id="suRes"></div>
@@ -1049,7 +1050,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function setDay(e,v){ if(![].some.call(e.options,function(o){ return o.value===v; })){ var o=document.createElement('option'); o.value=v; var p=v.split('-'); o.textContent=+p[2]+' '+MONN[+p[1]-1]+' '+p[0]; e.appendChild(o); } e.value=v; }
   function dayTime(dayV,timeV){ var a=dayV.split('-'), b=timeV.split(':'); return Math.floor(new Date(+a[0],+a[1]-1,+a[2],+b[0],+b[1]).getTime()/1000); }
   ['f1s','f1e','f2s','f2e'].forEach(function(k){ timeSel(5,$(k)); setTime($(k),''); });
-  daySel(30,$('suDay')); timeSel(15,$('suTime'));
+  SOCLE.calendrier($('suDay'),29); timeSel(15,$('suTime'));
   function modeSelect(v){ var s=document.createElement('select'); MODE_NAMES.forEach(function(n,i){ var o=document.createElement('option'); o.value=i; o.textContent=n; if(i===v) o.selected=true; s.appendChild(o); }); return s; }
   function delBtn(fn){ var b=document.createElement('button'); b.className='btn sm danger'; b.textContent='Supprimer'; b.onclick=fn; return b; }
   function renderSched(){
@@ -1462,7 +1463,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function suCalc0(){
     if(!SU.init){
       SU.init=true; var d=new Date(Date.now()+86400000); d.setHours(18,0,0,0);
-      setDay($('suDay'),d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime($('suTime'),'18:00');
+      $('suDay').value=SOCLE.jour(d); setTime($('suTime'),'18:00');
       var su=$('suT'); for(var tq=30;tq<=40;tq+=0.5){ var oq=document.createElement('option'); oq.value=tq; oq.textContent=String(tq.toFixed(1)).replace('.',',')+' °C'; su.appendChild(oq); }
       su.value=35;  // 5.6.1 : 35 °C par défaut
     }
@@ -1527,7 +1528,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       var b=document.createElement('button'); b.className='slot'; var a=document.createElement('span'); a.textContent=x.l; var h=document.createElement('b'); h.textContent=fmtHM(x.h,0);
       b.appendChild(a); b.appendChild(h);
       b.classList.toggle('sel', $('suDay').value===x.v && $('suTime').value===p2(x.h)+':00');
-      b.onclick=function(){ setDay($('suDay'),x.v); setTime($('suTime'),p2(x.h)+':00'); suCalc(); suSlots(); };
+      b.onclick=function(){ $('suDay').value=x.v; setTime($('suTime'),p2(x.h)+':00'); suCalc(); suSlots(); };
       box.appendChild(b); });
   }
   document.addEventListener('pointerdown',function(e){ var b=e.target.closest('button,a.btn,.list a,.slot'); if(!b) return; b.classList.add('tap'); clearTimeout(b._tap); b._tap=setTimeout(function(){ b.classList.remove('tap'); },600); });
@@ -1584,7 +1585,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function suEditStart(){
     var a=suActive(); if(!a) return;
     suCalc0(); SU.edit=true; var d=new Date(a.at*1000);
-    setDay($('suDay'),d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())); setTime($('suTime'),p2(d.getHours())+':'+p2(d.getMinutes()));
+    $('suDay').value=SOCLE.jour(d); setTime($('suTime'),p2(d.getHours())+':'+p2(d.getMinutes()));
     $('suT').value=Math.round(a.goal*2)/2;
     var h=Math.round((a.back-a.at)/3600); if([].some.call($('suBack').options,function(o){ return +o.value===h; })) $('suBack').value=h;
     suCalc();
