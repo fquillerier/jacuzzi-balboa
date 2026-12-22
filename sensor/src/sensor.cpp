@@ -734,9 +734,18 @@ void setState(const char* s) {
     if (state != s) state = s;
 }
 
+// 5.6.8 : ce qui bloque la boucle plus de 2 s est noté au journal (le bus n'est pas lu pendant ce temps).
+static void noterBlocage(unsigned long& depuis, const char* quoi) {
+    unsigned long d = millis() - depuis;
+    if (d > 2000) logAdd('S', "Module bloqué " + String(d / 1000.0, 1) + " s pendant : " + quoi);
+    depuis = millis();
+}
+
 void loop() {
+    unsigned long t = millis();
     bool panelSelect = (GPIO.in >> PIN_5_PIN_DEF) & 0x1;  // LOW when we are meant to read data
     readSerial(panelSelect);
+    noterBlocage(t, "lecture du bus");
 
     if (panelSelect == HIGH || !panelDetected) {  // Controller talking to other topside panels - we are in effect idle
 
@@ -752,7 +761,9 @@ void loop() {
         if (sendBuffer.isEmpty() || !panelDetected || (millis() - lastWebServe >= WEB_SLICE_MS)) {
             lastWebServe = millis();
             socle::boucle();
+            noterBlocage(t, "page, Wi-Fi ou MQTT");
             haTick();
+            noterBlocage(t, "envoi à Home Assistant");
             lcTick();
             webSocket.loop();
 
@@ -771,6 +782,7 @@ void loop() {
                     }
                 }
             }
+            noterBlocage(t, "envoi de l'état à la page");
         }
     }
 
@@ -786,6 +798,7 @@ void loop() {
     hfTick();
     targetPeekTick();
     watchdogTick();
+    noterBlocage(t, "programmes du spa");
 
     esp_task_wdt_reset();
 }

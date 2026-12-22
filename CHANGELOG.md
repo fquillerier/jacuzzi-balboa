@@ -5,6 +5,8 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 ## 5.6.8
 
 - Journal : début et fin de chaque cycle de filtration (F1 et F2) avec sa durée, marche et arrêt des pompes 1, 2, 3 et du blower. Ce qui change en même temps tient sur une ligne : « Arrêt : pompe 2, pompe 3 (1 min 0 s) ». La pompe 1 en petite vitesse n'est pas notée quand elle tourne pour la filtration ou la chauffe.
+- Journal : tout blocage du module de plus de 2 s est noté, avec ce qui tournait à ce moment-là.
+- Espion, mode Simple : la carte envoie son état en plusieurs copies qui peuvent différer en permanence (octet 11). Chaque copie est comparée à la même copie du tour précédent, et ces différences ne remplissent plus la mémoire. Le mode Avancé montre toujours tout.
 
 ## 5.6.7
 

@@ -1,6 +1,7 @@
 // Bus spy ("espion"): records the raw frames seen on the RS485 bus.
 //
 //  mode 1 "simple"  : a frame is recorded only when it differs from the previous frame of the same kind
+//                    (state frames of the other panels: compared copy by copy, see spyPos)
 //  mode 2 "avancé"  : every frame is recorded
 //
 // The frames go into a small ring buffer in RAM (allocated only while the spy is on, never written to flash).
@@ -37,7 +38,7 @@ unsigned long spyStartMs = 0;
 // last frame of each kind, for the simple mode
 struct SpySig {
   uint8_t used;
-  uint8_t ours;
+  uint8_t ours;               // 1 = our slot, 0 = another panel's, 2..4 = state frame of another panel, by copy (spyPos + 1)
   uint8_t len;
   uint8_t d[SPY_FRAME_MAX];
 };
@@ -50,6 +51,13 @@ uint8_t spyRxLen = 0;
 uint8_t spyRxWant = 0;
 uint32_t spyEdgesSeen = 0;
 
+// The board sends its state (FA) once per panel port in each round, and the copies can differ for good: with pumps 2
+// and 3 running, one copy has byte 11 = 04 and the others 00 (22/12/2026). Compared with each other, they would fill
+// the buffer in simple mode, so each copy is compared with the same copy of the previous round.
+uint8_t spyPos = 0;           // state frames read since our last turn (1..3)
+uint8_t spyLastFa[SPY_FRAME_MAX];
+unsigned long spyLastFaAt = 0;
+
 uint8_t spyFrameLen(uint8_t first) { return glFrameLen(first); }
 
 // how many leading bytes identify the "kind" of a frame (simple mode compares frames of the same kind)
@@ -59,7 +67,7 @@ uint8_t spyKindLen(const uint8_t* d, uint8_t len) {
   return len >= 2 ? 2 : len;                     // fa 14
 }
 
-bool spyIsNew(const uint8_t* d, uint8_t len, uint8_t ours) {
+bool spyDiffers(const uint8_t* d, uint8_t len, uint8_t ours) {
   uint8_t k = spyKindLen(d, len);
   for (int i = 0; i < SPY_SIG_N; i++) {
     SpySig& s = spySigs[i];
@@ -75,6 +83,22 @@ bool spyIsNew(const uint8_t* d, uint8_t len, uint8_t ours) {
   s.len = len;
   memcpy(s.d, d, len);
   return true;
+}
+
+bool spyIsNew(const uint8_t* d, uint8_t len, uint8_t ours) {
+  bool copy = !ours && d[0] == 0xFA && len == SPY_FRAME_MAX;
+  if (!spyDiffers(d, len, copy ? spyPos + 1 : ours)) return false;
+  if (!copy) return true;
+  // a change seen in all the copies is recorded once
+  if (spyLastFaAt && millis() - spyLastFaAt < 200 && memcmp(spyLastFa, d, len) == 0) return false;
+  memcpy(spyLastFa, d, len);
+  spyLastFaAt = millis() | 1;
+  return true;
+}
+
+void spyForget() {
+  memset(spySigs, 0, sizeof(spySigs));
+  spyLastFaAt = 0;
 }
 
 void spyTickRate() {
@@ -108,6 +132,7 @@ void spyRead() {
   if (e != spyEdgesSeen) {
     spyEdgesSeen = e;
     spyRxLen = 0;
+    spyPos = 0;
   }
   int guard = 64;
   while (tub.available() > 0 && guard-- > 0) {
@@ -132,6 +157,7 @@ void spyRead() {
       }
     }
     if (spyRxLen == spyRxWant) {
+      if (spyRx[0] == 0xFA && spyPos < 3) spyPos++;
       spyRecord(spyRx, spyRxLen, 0);
       if (sniffOn && spyRx[0] == 0xFB) notePanelButton(spyRx, "bus");
       spyRxLen = 0;
@@ -165,9 +191,9 @@ bool spySetMode(uint8_t m) {
     spyRateAt = millis();
     spyStartMs = millis();
     spyRxLen = 0;
-    memset(spySigs, 0, sizeof(spySigs));
+    spyForget();
   } else if (m == 1 && spyMode != 1) {
-    memset(spySigs, 0, sizeof(spySigs));         // simple mode starts from a clean slate
+    spyForget();         // simple mode starts from a clean slate
   }
   spyMode = m;
   logAdd('S', String("Espion ") + (m == 1 ? "simple" : "avancé") + " activé (" + String(spyCap) + " trames en mémoire)");
@@ -179,7 +205,7 @@ void spyClear() {
   spySeq = 0;
   spySeen = 0;
   spySeenLastSec = 0;
-  memset(spySigs, 0, sizeof(spySigs));
+  spyForget();
 }
 
 // POST /api/spy/mode?m=0|1|2
