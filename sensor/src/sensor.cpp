@@ -128,6 +128,7 @@ int pump1Lvl = 0;                     // 0 off, 1 low, 2 high, as reported by th
 int pump2Lvl = 0;
 uint32_t badStartBytes = 0;           // serial noise counters, summarised in the log once a minute
 uint32_t readTimeouts = 0;
+uint32_t badFrames = 0;               // status frames refused: wrong check byte
 // Last FA status frame, for the procedures that walk through the panel menus (spaclock.h)
 uint8_t faBuf[GL_FA_LEN] = {0};       // the whole frame
 uint8_t faMenu = 0xFF;                // byte 9: MENU_IDLE, MENU_MODE, MENU_SET_TEMP, MENU_STANDBY… (0xFF: none seen yet)
@@ -464,15 +465,17 @@ void watchdogTick() {
         noiseCheck = now;
         // 5.5.4 : au démarrage, le module prend le bus en pleine trame : quelques octets sans début reconnu les 2
         // premières minutes, sans conséquence. Ensuite, quelques octets isolés (parasites) ne sont pas notés non plus :
-        // seulement 50 octets inconnus ou plus en une minute, ou un message incomplet.
-        if (now < 120000UL || (badStartBytes < 50 && !readTimeouts)) {
+        // seulement 50 octets inconnus ou plus en une minute, un message incomplet, ou 10 trames d'état abîmées (sur 340 environ).
+        if (now < 120000UL || (badStartBytes < 50 && !readTimeouts && badFrames < 10)) {
             badStartBytes = 0;
             readTimeouts = 0;
+            badFrames = 0;
         } else {
             logAdd('E', "RS485 dernière minute : " + String(badStartBytes) + " octets inconnus, " + String(readTimeouts) +
-                            " messages incomplets");
+                            " messages incomplets, " + String(badFrames) + " trames abîmées ignorées");
             badStartBytes = 0;
             readTimeouts = 0;
+            badFrames = 0;
         }
     }
 }
@@ -816,6 +819,11 @@ void logUnknown(const uint8_t* buf, size_t len) {
 }
 
 void handleStatusFrame(const uint8_t* b, size_t len) {
+    // 5.6.7 : une trame abîmée (deux trames collées, octet perdu) n'est plus prise pour un état. L'espion l'a déjà notée.
+    if (b[1] == 0x14 && !glCheckOk(b, len)) {
+        badFrames++;
+        return;
+    }
     GlStatus s;
     if (!glDecodeFA(b, len, s)) {
         logUnknown(b, len);

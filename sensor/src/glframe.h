@@ -12,6 +12,7 @@
 //    9    menu shown on the panel (00 idle, 4c mode, 46 set temperature, 5a standby, others: other menus)
 //    14-15 spa clock hour, minute (ff ff: not set)
 //    17-21 button code echoed by the controller (all zero: no button)
+//    22   check byte (glCheckOk)
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
@@ -35,6 +36,19 @@ inline uint8_t glFrameLen(uint8_t first) {
     case 0xFB: return GL_FB_LEN;
     default: return 0;
   }
+}
+
+// Check byte (last byte of every frame): c = (c ^ b) * 7 without carries, kept on 8 bits, then a constant per frame
+// type. Found on 2026-12-22 from the captures of two spas (this one and reverse-engineering/dumps).
+inline bool glCheckOk(const uint8_t* b, size_t len) {
+  if (len < 2) return false;
+  uint8_t c = b[0] == 0xFA ? 0x31 : b[0] == 0xAE ? 0xB6 : 0xE2;
+  uint8_t r = 0;
+  for (size_t i = 0; i + 1 < len; i++) {
+    r ^= b[i];
+    r = (uint8_t)(r ^ (r << 1) ^ (r << 2));
+  }
+  return (uint8_t)(r ^ c) == b[len - 1];
 }
 
 struct GlStatus {
