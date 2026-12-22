@@ -2,6 +2,17 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.5
+
+- L'accueil se lit sans mot de passe : la connexion n'est demandée que pour une action.
+- Module injoignable : valeurs grisées avec leur heure, commandes en pause (socle 0.27.0).
+- Le temps de chauffe restant s'affiche (« Prêt dans environ… »).
+- Changement de mode : un bouton Annuler reste affiché 10 s.
+- Puissance, prix du kWh et durée minimale sont enregistrés dans le module, donc communs à tous les téléphones.
+- Veille : « environ 15 °C » partout, et « Consigne hors-gel » devient « Consigne en veille » (aussi dans Home Assistant).
+- Libellés harmonisés, nombres avec une virgule, températures extérieures en double retirées de l'accueil.
+- Clavier et lecteurs d'écran : onglets, menus et fenêtres utilisables sans souris ; contrastes renforcés.
+
 ## 5.6.4
 
 - Correction d'une erreur de la 5.6.3 : après une connexion coupée par un téléphone, les suivantes pouvaient être jetées avant d'être servies, et la page ne répondait plus du tout (socle 0.25.7).

@@ -93,7 +93,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="small" id="hIvHint"></div>
     <button class="btn sm hide" id="hIvSave">Enregistrer</button>
   </section>
-  <p class="small hide" id="histOff">L'historique est désactivé dans Plus → Application.</p>
+  <p class="small hide" id="histOff">L'historique est désactivé dans Plus › Affichage de l'accueil.</p>
   </section>
 
   <section class="view" id="v-pret" data-retour="home">
@@ -116,7 +116,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 
   <section class="view" id="v-absence" data-retour="plus">
     <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Absence</h2><span class="cst" id="vState"></span></div>
-    <p class="small" style="margin:0 4px 10px">Quand le spa passe en Veille, le module baisse la consigne au minimum : l'eau est gardée hors gel (vers 16 °C : en Veille, le spa chauffe jusqu'à 10 °C sous la consigne, pendant la filtration) et le spa consomme le moins possible.</p>
+    <p class="small" style="margin:0 4px 10px">Quand le spa passe en Veille, le module baisse la consigne au minimum : l'eau est gardée hors gel (environ 15 °C : en Veille, le spa chauffe jusqu'à 11 °C sous la consigne, pendant la filtration) et le spa consomme le moins possible.</p>
     <section class="card">
       <div class="frow"><input type="checkbox" id="vOn"><label for="vOn" style="font-size:15px;font-weight:700">Baisser la consigne en Veille</label></div>
       <div class="stprow"><label for="vSt"><b>Consigne en Veille</b><span class="small">minimum du spa</span></label><div class="stp"><button type="button" data-f="vSt" data-d="-0.5" aria-label="Moins">−</button><input type="number" id="vSt" min="26" max="40" step="0.5"><button type="button" data-f="vSt" data-d="0.5" aria-label="Plus">+</button></div></div>
@@ -147,14 +147,14 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   <section class="view" id="v-conso" data-retour="plus">
     <div class="phead"><a class="back" data-go="plus" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><h2>Consommation</h2></div>
     <section class="card">
-    <div class="frow"><span style="flex:1;font-size:15px">Puissance du réchauffeur</span><select id="hKw" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
-    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh</span><input type="number" id="hPrix" min="0" max="2" step="0.01" style="width:90px"> €</div>
-      <p class="small" style="margin:8px 0 0">Servent aux cartes Puissance, Coût et Énergie estimée de l'historique. Enregistrés sur ce téléphone.</p>
+    <div class="frow"><span style="flex:1;font-size:15px">Puissance du réchauffeur</span><select id="hKw" aria-label="Puissance du réchauffeur" style="width:auto"><option value="1">1 kW</option><option value="1.5">1,5 kW</option><option value="2">2 kW</option><option value="3">3 kW</option><option value="4">4 kW</option><option value="5.5">5,5 kW</option></select></div>
+    <div class="frow" style="margin-top:8px"><span style="flex:1;font-size:15px">Prix du kWh</span><input type="number" id="hPrix" aria-label="Prix du kWh en euros" min="0" max="2" step="0.01" style="width:90px"> €</div>
+      <p class="small" style="margin:8px 0 0">Servent aux cartes Puissance, Coût et Énergie estimée de l'historique. Enregistrés dans le module, pour tous les téléphones.</p>
     </section>
     <section class="card">
       <div class="label">Pompes</div>
-      <div class="frow"><span style="flex:1;font-size:15px">Arrêt automatique du spa après</span><input type="number" id="pMin" min="1" max="240" step="1" style="width:80px"> min</div>
-      <p class="small" style="margin:8px 0 0">Sert au temps restant affiché sur les pompes. Le journal note la durée réelle à chaque arrêt (« Pompe 2 arrêtée après … ») pour ajuster. Enregistré sur ce téléphone.</p>
+      <div class="frow"><span style="flex:1;font-size:15px">Arrêt automatique du spa après</span><input type="number" id="pMin" aria-label="Arrêt automatique des pompes, en minutes" min="1" max="240" step="1" style="width:80px"> min</div>
+      <p class="small" style="margin:8px 0 0">Sert au temps restant affiché sur les pompes. Le journal note la durée réelle à chaque arrêt (« Pompe 2 arrêtée après … ») pour ajuster. Enregistré dans le module, pour tous les téléphones.</p>
     </section>
   </section>
   <section class="view" id="v-horloge" data-retour="plus">
@@ -303,12 +303,14 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 // 5.2.0 : mot de passe du socle. Une action refusée (401, pas de session) ouvre la fenêtre du mot de passe, puis la
 // requête est renvoyée telle quelle une fois connecté ; « Annuler » rend la réponse refusée à l'appelant.
 // 5.5.0 : page commune du socle. Chaque requête au module porte l'en-tête X-Socle ; une action refusée (401) ouvre
-// la connexion du socle.
+// la connexion du socle, sauf pour une requête que personne n'a demandée (option « discret »).
 (function(f){
   window.fetch=function(u,o){
     if(typeof u!=='string' || u.charAt(0)!=='/') return f(u,o);
-    o=o||{}; var h={}; var src=o.headers||{}; for(var k in src) h[k]=src[k]; h['X-Socle']='1'; o.headers=h;
-    return f(u,o).then(function(r){ if(r.status===401 && u.indexOf('/api/connexion')!==0){ var b=document.getElementById('cx-btn'); if(b) b.click(); } return r; });
+    o=o||{}; var h={}; var src=o.headers||{};
+    if(src['X-Socle']) return f(u,o);   // requête du socle : il gère lui-même la connexion et la liaison
+    for(var k in src) h[k]=src[k]; h['X-Socle']='1'; o.headers=h;
+    return f(u,o).then(function(r){ SOCLE.liaison(true); if(r.status===401 && !o.discret){ var b=document.getElementById('cx-btn'); if(b) b.click(); } return r; },function(e){ SOCLE.liaison(false); throw e; });
   };
 })(window.fetch.bind(window));
 (function(){
@@ -329,6 +331,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function apiFetch(path){
     return fetch(path,{cache:'no-store'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false,msg:'offline'}; });
   }
+  // Pourquoi une commande a été refusée ; def : message par défaut
+  function refus(r,def){ return r.msg==='offline'?'Module injoignable : commande non envoyée':r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':r.msg==='standby'?STANDBY_MSG:r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='target unknown'?'Lecture de la consigne en cours, réessayez':def; }
+  function fr(v){ return (+v).toFixed(1).replace('.',','); }
   // At start-up, /api/init returns in one request what five requests used to load (the module serves one request
   // per turn of its loop). The first call of each of these paths takes its part; later calls ask the module again.
   var INIT_PARTS={'/api/info':'info','/api/config':'config','/api/keys':'keys','/api/veille':'veille'}, INIT_USED={};
@@ -347,7 +352,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     pendClear(); if(typeof finUpd==='function') finUpd();
     var t=fmtTemp(S.temp);
     var tl=(t===null && S.tempLast>0) ? +S.tempLast : null;
-    $('temp').textContent = t!==null ? t.toFixed(1) : (tl!==null ? tl.toFixed(1) : '--');
+    $('temp').textContent = t!==null ? fr(t) : (tl!==null ? fr(tl) : '--');
     $('temp').classList.toggle('stale', t===null && tl!==null);
     // colour of the water against the set point: blue cold, orange heating up, green ±1 °C, yellow up to +2, red above or ≥ 40 °C
     (function(){
@@ -366,15 +371,13 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       var wv=(dash?null:(w!==null?w:tl)), C=2*Math.PI*56, pr=(wv!==null&&sp!==null&&sp>15)?Math.max(0.04,Math.min(1,(wv-15)/(sp-15))):0;
       $('ringArc').setAttribute('stroke-dasharray',(C*pr).toFixed(1)+' '+C.toFixed(1)); $('ringArc').setAttribute('class','rarc '+(dash||lv==='lv-na'?'':lv));
       $('ringSub').textContent=sp!==null?'sur '+sp.toFixed(1).replace('.',',')+'°':'';
-      $('ring').setAttribute('aria-label','Eau '+(dash?'non mesurée en ce moment'+(tl!==null?', dernière mesure '+tl.toFixed(1)+' °C':''):(wv!==null?wv.toFixed(1)+' °C':'pas encore lue'))+(sp!==null?', consigne '+sp.toFixed(1)+' °C':''));
+      $('ring').setAttribute('aria-label','Eau '+(dash?'non mesurée en ce moment'+(tl!==null?', dernière mesure '+fr(tl)+' °C':''):(wv!==null?fr(wv)+' °C':'pas encore lue'))+(sp!==null?', consigne '+fr(sp)+' °C':''));
     })();
     var heat = !!S.heater, hv = S.heat;
     var hb=$('heater'); hb.textContent = hv===2 ? 'Chauffe : contrôle de la température' : (heat ? 'Chauffe' : 'Chauffe arrêtée'); hb.className = 'badge'+(heat?' heat':'');
     hb.title = hv===2 ? 'La pompe tourne pour mesurer l\'eau ; le spa décide ensuite s\'il chauffe' : '';
     var ttt = parseInt(S.timeToTemp||0,10);
-    $('ttt').textContent = (heat && ttt>0) ? ('Prêt dans environ '+(ttt>=60? Math.floor(ttt/60)+' h '+(ttt%60)+' min' : ttt+' min')) :
-      (t===null && tl!==null ? 'Dernière mesure '+(S.tempAt?fmtWhen(S.tempAt):'')+' : le spa n\'affiche pas la température en ce moment (en Veille ou Économie, il la mesure pendant la filtration).' :
-      (t===null ? 'Le spa n\'affiche pas encore la température.' : ''));
+    $('ttt').textContent = (heat && ttt>0) ? ('Prêt dans environ '+(ttt>=60? Math.floor(ttt/60)+' h '+(ttt%60)+' min' : ttt+' min')) : '';
 
     var tgt=fmtTemp(S.target);
     if (desired!==null){
@@ -408,7 +411,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     $('state').textContent = PM ? 'Passage en '+MODE_NAMES[PM.m]+'…' : (S.state ? (SHORT[S.state]||STATE_FR[S.state]||S.state) : '');
     $('state').classList.toggle('pendtx', !!PM);
     var shown=desired!==null?desired:tgt, vst=(+S.vST||260)/10;
-    $('tSub').textContent = (shown!==null && m===2 && Math.abs(shown-vst)<0.05) ? 'consigne hors-gel' : 'consigne';
+    $('tSub').textContent = (shown!==null && m===2 && Math.abs(shown-vst)<0.05) ? 'consigne en veille' : 'consigne';
 
     $('bFilt').classList.toggle('hide',!S.filt); $('bO3').classList.toggle('hide',!S.o3);
     $('noPanel').classList.toggle('show', S.panel===false);
@@ -431,9 +434,15 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function lvl(l,p){ var n=parseInt(l,10); return isNaN(n) ? (p>0?1:0) : n; }
   var FSUSP=false;
   // Temps restant avant l'arrêt automatique des pompes, d'après la durée réglée (20 min par défaut).
-  function pMin(){ var v=parseFloat(localStorage.getItem('pumpMin')); return v>0?v:20; }
+  function pMin(){ return consoVal('pmin','pumpMin',20,1,240); }
+  // Puissance, prix du kWh et durée des pompes : réglages du module (/api/config, « conso »), communs à tous les
+  // téléphones ; tant que rien n'y est enregistré, l'ancien réglage de ce téléphone, puis la valeur par défaut.
+  function consoVal(k,cle,def,min,max){
+    var v=CFG&&CFG.conso?parseFloat(CFG.conso[k]):NaN;
+    if(isNaN(v)) try{ v=parseFloat(localStorage.getItem(cle)); }catch(e){}
+    return v>=min&&v<=max?v:def;
+  }
   function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' – reste '+r+'′':''; }
-  (function(){ var e=$('pMin'); if(!e.addEventListener) return; e.value=pMin(); e.onchange=function(){ var v=parseFloat(e.value); if(v>0){ localStorage.setItem('pumpMin',v); toast('Durée des pompes : '+v+' min'); render(); } }; })();
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
@@ -462,7 +471,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function onStatus(d){
     for(var k in INFO) if(d[k]===undefined) d[k]=INFO[k];
     var j3=hasJet3();
-    S=d; lastMsg=Date.now(); setConn(true); render(); renderErr(); renderOta();
+    S=d; lastMsg=Date.now(); render(); renderErr(); renderOta();
     if(!SU.mig && S.bS!==undefined){ SU.mig=true; suMigrate(); }
     if(hasJet3()!==j3) applyCfg();
   }
@@ -531,17 +540,15 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       if(Date.now()-a.t<300000 && a.r && cmpVer(a.r.ver,S.fw||'0')!==0 ) setTimeout(function(){ otaStart(a.r,false); },3000); }catch(e){}
   }
 
-  function setConn(live){ $('spa_dot').className='dot'+(live?' live':''); $('connTxt').textContent= live?'Connecté':'Hors ligne'; }
-
   // The WebSocket is closed after 30 s in the background (phone locked, other app, forgotten tab): the module
   // then has fewer clients to update. It is reopened, with a fresh status, as soon as the page is shown again.
   var wsPaused=false, hideTimer=null, wsOpened=false;
   function connectWs(){
     if(wsPaused || (ws && ws.readyState<=1)) return;
     try { ws = new WebSocket('ws://'+location.hostname+':81'); } catch(e){ startPoll(); return; }
-    ws.onmessage=function(ev){ wsLast=Date.now(); try{ var msg=JSON.parse(ev.data); if(msg.type==='status') onStatus(msg.data); }catch(e){} };
+    ws.onmessage=function(ev){ wsLast=Date.now(); SOCLE.liaison(true); try{ var msg=JSON.parse(ev.data); if(msg.type==='status') onStatus(msg.data); }catch(e){} };
     ws.onopen=function(){ stopPoll(); if(wsOpened) loadInfo(); wsOpened=true; };  // after a reconnection the module may have restarted
-    ws.onclose=function(){ setConn(false); if(wsPaused) return; startPoll(); setTimeout(connectWs,4000); };
+    ws.onclose=function(){ if(wsPaused) return; startPoll(); setTimeout(connectWs,4000); };
     ws.onerror=function(){ try{ws.close();}catch(e){} };
   }
   // 4.0.6: back on screen (tab, home-screen shortcut, phone unlocked). A phone may freeze the page without closing
@@ -565,16 +572,15 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function poll(){ api('/api/status').then(function(r){ if(r && r.data) onStatus(r.data); }); }
   function startPoll(){ if(!pollTimer && !wsPaused){ poll(); pollTimer=setInterval(poll,5000); } }
   function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
-  setInterval(function(){ if(Date.now()-lastMsg>20000) setConn(false); },5000);
 
   function cmd(a, label){
-    api('/api/cmd?a='+a).then(function(r){ if(!r.ok && typeof PEND==='object'){ delete PEND.tile[a]; render(); } toast(r.ok ? label : r.msg==='nopanel' ? 'Signal de sélection non détecté, commandes désactivées' : (r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'La commande a échoué')); });
+    api('/api/cmd?a='+a).then(function(r){ if(!r.ok && typeof PEND==='object'){ delete PEND.tile[a]; render(); } toast(r.ok ? label : refus(r,'La commande a échoué')); });
   }
 
   function step(delta){
     var tgt=fmtTemp(S.target);
     if (tgt===null && desired===null){
-      api('/api/cmd?a=up').then(function(r){ toast(r.msg==='nopanel' ? 'Signal de sélection non détecté, commandes désactivées' : 'Lecture de la consigne…'); });
+      api('/api/cmd?a=up').then(function(r){ toast(r.ok ? 'Lecture de la consigne…' : refus(r,'Lecture de la consigne…')); });
       return;
     }
     var base = desired!==null ? desired : tgt;
@@ -585,7 +591,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       var v=desired;
       api('/api/target?t='+v.toFixed(1)).then(function(r){
         desired=null; render();
-        toast(r.ok ? ('Consigne '+v.toFixed(1)+' °C') : r.msg==='nopanel' ? 'Signal de sélection non détecté, commandes désactivées' : (r.msg==='target unknown'?'Lecture de la consigne en cours, réessayez':r.msg==='standby'?STANDBY_MSG:'Impossible de régler la consigne'));
+        toast(r.ok ? ('Consigne '+fr(v)+' °C') : refus(r,'Impossible de régler la consigne'));
       });
     },1500);
   }
@@ -604,24 +610,37 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function pendPoll(){ [1000,3000].forEach(function(d){ setTimeout(function(){ if(PEND.mode || Object.keys(PEND.tile).length) poll(); },d); }); }
   // Couleur de l'éclairage : le spa passe à l'effet suivant à chaque allumage ; le bouton éteint puis rallume.
   function lcRender(){ $('lcNext').disabled=+S.lcb>0; }
-  $('lcNext').onclick=function(){ api('/api/couleur?a=next').then(function(r){ toast(r.ok?'Changement de couleur…':(r.msg==='busy'?'Des commandes sont encore en cours, réessayez':r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':'La commande a échoué')); if(r.ok) setTimeout(poll,800); }); };
+  $('lcNext').onclick=function(){ api('/api/couleur?a=next').then(function(r){ toast(r.ok?'Changement de couleur…':refus(r,'La commande a échoué')); if(r.ok) setTimeout(poll,800); }); };
   ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), v:tileVal(k)}; render(); cmd(k, featName(k)); pendPoll(); }; });
-  var mb=$('modes').querySelectorAll('button');
-  for (var i=0;i<mb.length;i++){ mb[i].onclick=function(){ var m=this.getAttribute('data-m'); if(+m!==parseInt(S.mode,10)){ PEND.mode={m:+m, t:Date.now()}; render(); pendPoll(); } api('/api/mode?m='+m).then(function(r){ if(!r.ok){ PEND.mode=null; render(); } if(r.ok && VE && VE.on && r.msg!=='no change' && (+m===2 || parseInt(S.mode,10)===2)){ setTimeout(loadVeille,500); } toast(r.ok?('Mode : '+MODE_NAMES[m]+((VE&&VE.on&&+m===2)?' (consigne '+VE.st+' °C d\'abord)':(VE&&VE.on&&parseInt(S.mode,10)===2?' (puis consigne '+VE.wt+' °C)':''))):r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='standby'?STANDBY_MSG:(r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Impossible de changer de mode')); }); }; }
-
-  // ---- MQTT settings ----
-  var MQ={passSet:false};
-  function mqLoad(){
-    fetch('/api/mqtt').then(function(r){ return r.json(); }).then(function(r){
-      $('mqHost').value=r.actif?(r.hote||''):''; $('mqPort').value=r.port||'1883'; $('mqUser').value=r.util||'';
-      MQ.passSet=!!r.aMdp; $('mqPass').value=''; $('mqPass').placeholder=MQ.passSet?'inchangé':'';
-    }).catch(function(){});
+  var modeOrdre=0;   // un nouveau choix de mode arrête une annulation en attente
+  function modeSend(m){
+    var cur=parseInt(S.mode,10), ordre=++modeOrdre;
+    if(m!==cur){ PEND.mode={m:m, t:Date.now()}; render(); pendPoll(); }
+    api('/api/mode?m='+m).then(function(r){
+      if(!r.ok){ PEND.mode=null; render(); toast(refus(r,'Impossible de changer de mode')); return; }
+      var regle=VE && VE.on && r.msg!=='no change';
+      if(regle && (m===2 || cur===2)) setTimeout(loadVeille,500);
+      if(m===2 && cur>=0 && cur<2) toast('Passage en Veille : l\'eau va refroidir'+(regle?' (consigne '+fr(VE.st)+' °C)':''),{texte:'Annuler', duree:10000, faire:function(){ if(ordre===modeOrdre) modeUndo(cur,Date.now(),ordre); }});
+      else toast('Mode : '+MODE_NAMES[m]+(regle && cur===2 && m!==2?' (puis consigne '+fr(VE.wt)+' °C)':''));
+    });
   }
-  mqLoad();
+  // « Annuler » après un passage en Veille : le module refuse (busy) tant qu'il règle encore le spa, on réessaie donc
+  // jusqu'à 90 s ; de même s'il répond « no change » parce que le spa n'est pas encore passé en Veille. En quittant la
+  // Veille, le module remet lui-même la consigne d'avant.
+  function modeUndo(m,t0,ordre){
+    if(ordre!==modeOrdre) return;
+    PEND.mode={m:m, t:Date.now()}; render();
+    if(Date.now()-t0<1000) toast('Retour en '+MODE_NAMES[m]+' dès que le spa est prêt…');
+    api('/api/mode?m='+m).then(function(r){
+      var age=Date.now()-t0;
+      if((r.msg==='busy' && age<90000) || (r.msg==='no change' && age<20000)){ setTimeout(function(){ modeUndo(m,t0,ordre); },2000); return; }
+      if(!r.ok){ PEND.mode=null; render(); toast(refus(r,'Retour impossible')); return; }
+      toast('Retour en '+MODE_NAMES[m]); pendPoll(); setTimeout(loadVeille,500);
+    });
+  }
+  [].forEach.call($('modes').querySelectorAll('button'),function(b){ b.onclick=function(){ modeSend(+b.getAttribute('data-m')); }; });
 
-  // ---------- mot de passe (socle)
-
-  function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false}; }); }
+  function post(path){ return fetch(path,{method:'POST'}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false,msg:'offline'}; }); }
   $('qClear').onclick=function(){ post('/api/queue/clear').then(function(r){ toast(r.ok?('File vidée ('+r.msg+')'):'Échec'); }); };
 
   // ---- debug log ----
@@ -1088,7 +1107,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function veHint(){
     var st=parseFloat($('vSt').value)||26, wt=parseFloat($('vWt').value)||34;
     $('vHint').textContent=$('vOn').checked
-      ? 'Passage en Veille : consigne '+st.toFixed(1)+' °C, puis mode Veille. Le spa ne chauffe alors que pendant la filtration, jusqu\'à la consigne − 11 °C, soit environ '+(st-11).toFixed(0)+' °C. Sortie de veille : mode choisi, puis consigne '+wt.toFixed(1)+' °C (mise à jour avec la consigne en cours à chaque passage en veille). La protection antigel du spa reste active.'
+      ? 'Passage en Veille : consigne '+fr(st)+' °C, puis mode Veille. Le spa ne chauffe alors que pendant la filtration, jusqu\'à la consigne − 11 °C, soit environ '+(st-11).toFixed(0)+' °C. Sortie de veille : mode choisi, puis consigne '+fr(wt)+' °C (mise à jour avec la consigne en cours à chaque passage en veille). La protection antigel du spa reste active.'
       : 'Désactivé : le mode Veille garde la consigne actuelle (le spa maintient alors la consigne − 11 °C).';
   }
   function loadVeille(){
@@ -1135,7 +1154,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       if(!CK.dirty) ids.forEach(function(k){ if(document.activeElement!==$(k)) setTime($(k), fv.f1s?fv[k]:''); });
       var dcl=r.diff; $('ckSt').textContent=(dcl===null||dcl===undefined||!r.spa)?'Non lue':(Math.abs(dcl)<2?'À l\'heure':'Décalée de '+(dcl>0?'+':'')+dcl+' min'); $('ckSt').className='cst'+(r.spa&&Math.abs(dcl)<2?' ok':(r.spa?' warn':''));
       $('fvDur').textContent=fv.f1s?fDur(fv):'Non lue';
-      $('fvInfo').textContent = fv.f1s ? ('Lu sur le spa '+fmtWhen(fv.at)+' : F1 '+fv.f1s+'–'+fv.f1e+', F2 '+fv.f2s+'–'+fv.f2e) : 'Valeurs du spa pas encore lues : « Relire depuis le spa ».';
+      $('fvInfo').textContent = fv.f1s ? ('Lu sur le spa '+fmtWhen(fv.at)+' : F1 '+fv.f1s+'–'+fv.f1e+', F2 '+fv.f2s+'–'+fv.f2e) : 'Valeurs du spa pas encore lues : « Relire sur le spa ».';
 
       var fs=r.fr&&r.fr.steps||[], box=$('frSteps'); box.innerHTML='';
       if(fs.length){
@@ -1164,7 +1183,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 
   // ---- page settings (stored on the module, same on every phone) ----
   var FEATS=[
-    {k:'weather', def:'Température extérieure'},
     {k:'jet1',  def:'Pompe 1'},
     {k:'jet2',  def:'Pompe 2'},
     {k:'jet3',  def:'Pompe 3'},
@@ -1174,7 +1192,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     {k:'modes', def:'Boutons des modes (Standard, Économie, Veille)'},
     {k:'graph', def:'Historique de température'}
   ];
-  var CFG={title:'Spa', f:{}, loc:null, err:false};
+  var CFG={title:'Spa', f:{}, conso:null, err:false};
   function feat(k){ var f=CFG.f[k]||{}; var d=FEATS.filter(function(x){return x.k===k;})[0]; var n=f.n&&String(f.n).trim(); if(k==='mode'&&n==='Mode de chauffe') n=''; return {n:n||d.def, v:f.v!==0}; }
   function featName(k){ return feat(k).n; }
 
@@ -1191,7 +1209,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     $('modeLabel').textContent=feat('mode').n; $('modeCard').classList.toggle('hide',!feat('mode').v);
     $('modes').classList.toggle('hide',!feat('modes').v); $('modeCard').classList.toggle('nomodes',!feat('modes').v);
     $('graphLabel').textContent=feat('graph').n; $('graphCard').classList.toggle('hide',!feat('graph').v);
-    $('spa_wx').classList.toggle('hide',!(feat('weather').v && CFG.loc && wxData));
     renderErr();
   }
 
@@ -1228,8 +1245,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function buildCfgForm(){
     $('cfgTitle').value=CFG.title;
     $('cfgErr').checked=!!CFG.err;
-    $('cfgLoc').value=CFG.loc ? CFG.loc.q : '';
-    $('cfgLocHint').textContent=CFG.loc ? ('Trouvée : '+CFG.loc.name) : 'Sans ville, la température extérieure n\'est pas affichée.';
     var box=$('cfgRows'); box.innerHTML='';
     FEATS.forEach(function(d){
       var f=feat(d.k);
@@ -1243,8 +1258,17 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   function loadCfg(){
     return api('/api/config').then(function(r){
       if(r && typeof r.title==='string' && r.title) CFG.title=r.title;
-      try{ var c=JSON.parse(r.cfg||'{}'); if(c && c.f) CFG.f=c.f; if(c && c.loc && typeof c.loc.lat==='number') CFG.loc=c.loc; CFG.err=!!(c && c.err); }catch(e){}
-      applyCfg(); buildCfgForm();
+      try{ var c=JSON.parse(r.cfg||'{}'); if(c && c.f) CFG.f=c.f; CFG.conso=(c && c.conso)||null; CFG.err=!!(c && c.err); }catch(e){}
+      applyCfg(); buildCfgForm(); consoShow();
+    });
+  }
+  // Relit les réglages du module, les modifie et les renvoie : ce qu'un autre téléphone a enregistré entre-temps reste.
+  function cfgEcrire(title, modif){
+    return apiFetch('/api/config').then(function(r){
+      if(!r || typeof r.title!=='string') return {ok:false,msg:'offline'};
+      var c={}; try{ c=JSON.parse(r.cfg||'{}')||{}; }catch(e){} modif(c);
+      return fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'title='+encodeURIComponent(title||r.title)+'&cfg='+encodeURIComponent(JSON.stringify(c))})
+        .then(function(x){ return x.json(); }).catch(function(){ return {ok:false,msg:'offline'}; });
     });
   }
 
@@ -1257,77 +1281,12 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       f[d.k]={v:$('cv_'+d.k).checked?1:0};
       if(n && n!==d.def) f[d.k].n=n;
     });
-    var q=$('cfgLoc').value.trim();
-    var locP;
-    if(!q) locP=Promise.resolve(null);
-    else if(CFG.loc && CFG.loc.q===q) locP=Promise.resolve(CFG.loc);
-    else locP=geocode(q);
-    locP.then(function(loc){
-      if(q && !loc){ toast('Ville « '+q+' » introuvable'); return; }
-      var errOn=$('cfgErr').checked;
-      var body='title='+encodeURIComponent(title)+'&cfg='+encodeURIComponent(JSON.stringify({f:f,loc:loc,err:errOn?1:0}));
-      return fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
-        .then(function(r){ return r.json(); })
-        .then(function(r){
-          if(r.ok){ CFG.title=title; CFG.f=f; CFG.loc=loc; CFG.err=errOn; wxData=null; applyCfg(); buildCfgForm(); toast('Enregistré'); loadHistory(); loadWeather(); }
-          else toast('Enregistrement impossible');
-        });
-    }).catch(function(){ toast('Enregistrement impossible'); });
+    var errOn=$('cfgErr').checked;
+    cfgEcrire(title,function(c){ c.f=f; c.err=errOn?1:0; }).then(function(r){
+      if(!r.ok){ toast(refus(r,'Enregistrement impossible')); return; }
+      CFG.title=title; CFG.f=f; CFG.err=errOn; applyCfg(); buildCfgForm(); toast('Enregistré'); loadHistory();
+    });
   };
-
-  // ---- outdoor temperature (Open-Meteo, fetched by the phone, not the module) ----
-  var wxData=null;
-  function geocode(q){
-    return fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=fr&name='+encodeURIComponent(q))
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        var g=d && d.results && d.results[0];
-        if(!g) return null;
-        var name=g.name+(g.admin1?', '+g.admin1:'')+(g.country?', '+g.country:'');
-        return {q:q, name:name, lat:Math.round(g.latitude*1000)/1000, lon:Math.round(g.longitude*1000)/1000};
-      })
-      .catch(function(){ return null; });
-  }
-  var WX_ICONS={
-    sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-    moon:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
-    cloud:'<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg>',
-    rain:'<svg viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg>',
-    snow:'<svg viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M8 18h.01M12 20h.01M16 18h.01"/></svg>',
-    fog:'<svg viewBox="0 0 24 24"><path d="M4 9h16M4 13h16M6 17h12"/></svg>',
-    storm:'<svg viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M12 14l-2 4h3l-2 4"/></svg>'
-  };
-  function wxDesc(code,day){
-    if(code===0) return [day?'sun':'moon','Dégagé'];
-    if(code===1||code===2) return ['cloud','Partiellement nuageux'];
-    if(code===3) return ['cloud','Couvert'];
-    if(code===45||code===48) return ['fog','Brouillard'];
-    if(code>=51&&code<=57) return ['rain','Bruine'];
-    if((code>=61&&code<=67)||(code>=80&&code<=82)) return ['rain','Pluie'];
-    if((code>=71&&code<=77)||code===85||code===86) return ['snow','Neige'];
-    if(code>=95) return ['storm','Orage'];
-    return ['cloud',''];
-  }
-  function loadWeather(){
-    if(!CFG.loc || !feat('weather').v){ applyCfg(); return; }
-    fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&timezone=auto&latitude='+CFG.loc.lat+'&longitude='+CFG.loc.lon)
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        var c=d && d.current; if(!c || typeof c.temperature_2m!=='number') return;
-        wxData=c;
-        var w=wxDesc(c.weather_code, c.is_day===1);
-        $('spa_wxIcon').innerHTML=WX_ICONS[w[0]];
-        var place=CFG.loc.name.split(',')[0];
-        $('spa_wxTxt').innerHTML='';
-        var lbl=document.createElement('span'); lbl.textContent=featName('weather')+': ';
-        var b=document.createElement('b'); b.textContent=c.temperature_2m.toFixed(1)+' °C';
-        var rest=document.createElement('span'); rest.textContent=(w[1]?' · '+w[1]:'')+' · '+place;
-        $('spa_wxTxt').appendChild(lbl); $('spa_wxTxt').appendChild(b); $('spa_wxTxt').appendChild(rest);
-        applyCfg();
-      })
-      .catch(function(){});
-  }
-  setInterval(loadWeather, 900000);
 
   // ---- temperature chart from the module's log file (24 h, 48 h, 7 days); filtration band, heating bar, set point ----
   // Points: [epoch, temperature, heating 0/1, mode+1, set point]. Before the file has data, the older stores are used.
@@ -1345,22 +1304,19 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     return out;
   }
   // 5.4.0 : comme les radiateurs, temps de chauffe cumulé et énergie estimée sur la période affichée (relevés avec
-  // la chauffe en marche × durée jusqu'au relevé suivant, au plus 2 intervalles ; puissance réglée sur ce téléphone).
-  function heatKw(){ var v=3; try{ v=parseFloat(localStorage.getItem('heatKw'))||3; }catch(e){} return v; }
+  // la chauffe en marche × durée jusqu'au relevé suivant, au plus 2 intervalles ; puissance réglée dans Plus › Consommation).
+  function heatKw(){ return consoVal('kw','heatKw',3,0.5,20); }
   function heatTiles(P,x0t,now){
     var sec=0, gapMax=Math.max(2*(GR.iv||5)*60,1800);
     for(var i=0;i<P.length;i++){ if(P[i][0]<x0t || !P[i][2]) continue; var nx=i+1<P.length?P[i+1][0]:now; sec+=Math.max(0,Math.min(nx-P[i][0],gapMax)); }
     var h=sec/3600, f1=function(x){ return x.toFixed(1).replace('.',','); };
     var per='sur '+(GR.h>=168?'7 jours':GR.h+' h');
     $('hHrs').textContent=f1(h)+' h'; $('hKwh').textContent=f1(h*heatKw())+' kWh'; $('hKwhSub').textContent=per;
-    // 5.5.5 : coût sur la période affichée, au prix réglé sur ce téléphone (comme la puissance du réchauffeur)
+    // 5.5.5 : coût sur la période affichée, au prix réglé dans Plus › Consommation (comme la puissance du réchauffeur)
     $('hEur').textContent=(h*heatKw()*kwhPrix()).toFixed(2).replace('.',',')+' €';
     $('hEurSub').textContent=per+' · '+kwhPrix().toFixed(2).replace('.',',')+' €/kWh';
   }
-  try{ $('hKw').value=String(heatKw()); }catch(e){}
-  function kwhPrix(){ var v=0.20; try{ var x=parseFloat(localStorage.getItem('kwhPrix')); if(x>=0&&x<=2) v=x; }catch(e){} return v; }
-  try{ $('hPrix').value=kwhPrix().toFixed(2); }catch(e){}
-  $('hPrix').onchange=function(){ var x=parseFloat(this.value); if(!(x>=0&&x<=2)) x=0.20; try{ localStorage.setItem('kwhPrix',String(x)); }catch(e){} this.value=x.toFixed(2); consoResume(); if(GR.data[GR.h]) drawChart(); };
+  function kwhPrix(){ return consoVal('prix','kwhPrix',0.20,0,2); }
   // 5.5.5 : puissance en ce moment : réchauffeur (s'il est alimenté, heat 1) à la puissance réglée, plus les pompes
   // (mêmes valeurs que le module pour Home Assistant)
   function pwNow(){
@@ -1369,9 +1325,19 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     return (S.heat===1?heatKw():0)+(P1[S.p1l|0]||0)+(P2[S.p2l|0]||0);
   }
   function consoResume(){ try{ $('pConso').textContent=String(heatKw()).replace('.',',')+' kW · '+kwhPrix().toFixed(2).replace('.',',')+' €/kWh'; }catch(e){} }
+  function consoShow(){ $('hKw').value=String(heatKw()); $('hPrix').value=kwhPrix().toFixed(2); $('pMin').value=pMin(); consoResume(); render(); if(GR.data[GR.h]) drawChart(); }
+  // Les trois réglages partent ensemble dans le module ; en cas de refus, l'ancienne valeur revient à l'écran.
+  function consoSave(){
+    var n=function(id,def,min,max){ var x=parseFloat($(id).value); return x>=min&&x<=max?x:def; };
+    var v={kw:n('hKw',heatKw(),0.5,20), prix:n('hPrix',kwhPrix(),0,2), pmin:n('pMin',pMin(),1,240)};
+    cfgEcrire('',function(c){ c.conso=v; }).then(function(r){
+      if(r.ok) CFG.conso=v;
+      toast(r.ok?'Enregistré pour tous les téléphones':refus(r,'Enregistrement impossible')); consoShow();
+    });
+  }
+  ['hKw','hPrix','pMin'].forEach(function(id){ $(id).onchange=consoSave; });
   consoResume();
   function pwShow(){ var w=pwNow(); $('hPw').textContent=w===null?'--':w.toFixed(1).replace('.',',')+' kW'; }
-  $('hKw').onchange=function(){ try{ localStorage.setItem('heatKw',this.value); }catch(e){} consoResume(); if(GR.data[GR.h]) drawChart(); };
   function drawChart(){
     var D=GR.data[GR.h], svg=$('chart'), W=320, Ht=150, L=30, R=6, T=8, B=26;
     [].forEach.call($('gSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',+b.dataset.g===GR.h); });
@@ -1649,7 +1615,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     function li(t,no){ var e=document.createElement('li'); e.textContent=(no?'':'✓ ')+t; if(no) e.className='no'; ul.appendChild(e); }
     if(L.length) li('Arrêt : '+L.map(function(x){ return x.toLowerCase(); }).join(', '));
     li(parseInt(S.mode,10)===2?'Mode Veille (déjà actif)':'Mode Veille');
-    li('Consigne hors-gel : '+st.toFixed(1).replace('.',',')+' °C');
+    li('Consigne en veille : '+st.toFixed(1).replace('.',',')+' °C');
     if(a) li('Bain prévu '+fmtWhen(a.at)+' annulé'); else li('Aucun bain programmé',true);
     $('finBg').classList.remove('hide'); $('finGo').focus();
   }
@@ -1664,7 +1630,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     render(); pendPoll();
     post('/api/finish').then(function(r){
       if(!r.ok){ PEND.fin=null; PEND.mode=null; render();
-        toast(r.msg==='standby'?STANDBY_MSG:r.msg==='nopanel'?'Signal de sélection non détecté, commandes désactivées':r.msg==='mode unknown'?'Mode actuel encore inconnu, réessayez dans quelques secondes':r.msg==='busy'?'Des commandes sont encore en cours, réessayez':'Mise en veille impossible'); return; }
+        toast(refus(r,'Mise en veille impossible')); return; }
       if(r.bath){ S.bS=0; S.bA=0; S.bB=0; S.bG=0; S.bP=0; suCalc(); }
       toast('Mise en veille'+(r.stop?' · arrêt '+r.stop:''));
     });
@@ -1745,7 +1711,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   $('depGo').onclick=depOpen; $('depPin').onkeydown=function(e){ if(e.key==='Enter') depOpen(); };
   showTab(SOCLE.vue);
 
-  $('invBtn').onclick=function(){ post('/api/cmd?a=invert').then(function(r){ toast(r.ok?'Affichage du spa inversé':(r.msg==='no code'?'Code de la touche inconnu':'Impossible pour le moment')); if(r.ok){ $('invHint').classList.toggle('hide'); } }); };
+  $('invBtn').onclick=function(){ post('/api/cmd?a=invert').then(function(r){ toast(r.ok?'Affichage du spa inversé':(r.msg==='no code'?'Code de la touche inconnu':refus(r,'Impossible pour le moment'))); if(r.ok){ $('invHint').classList.toggle('hide'); } }); };
   // format of the time, and language, from Réglages → Page
   function tfShow(){
     [].forEach.call($('tfSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',(b.dataset.h==='12')===H12); });
@@ -1835,9 +1801,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   tfShow();
 
   render();
-  post('/api/time?t='+Math.floor(Date.now()/1000));  // used only if the module has no internet time
+  // used only if the module has no internet time; sent without asking for the password (the home page stays readable)
+  fetch('/api/time?t='+Math.floor(Date.now()/1000),{method:'POST',discret:true}).catch(function(){});
   loadInfo();
-  loadCfg().then(function(){ loadHistory(); loadWeather(); });
+  loadCfg().then(loadHistory);
   connectWs();
 })();
 
