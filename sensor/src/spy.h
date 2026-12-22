@@ -13,6 +13,7 @@
 void notePanelButton(const uint8_t* p, const char* where);  // defined in sensor.cpp
 
 #define SPY_FRAME_MAX 23
+#define SPY_CAP 300           // frames kept in the module: about 5 s in advanced mode (60 frames/s); the page polls every 0.7 s
 #define SPY_SIG_N 16          // how many "kinds" of frame the simple mode remembers
 
 struct SpyFrame {
@@ -149,17 +150,11 @@ bool spySetMode(uint8_t m) {
     return true;
   }
   if (!spyBuf) {
-    // ~54 KB, or less if the memory is short; keep at least 40 KB free for Wi-Fi and the web server
-    const uint16_t caps[] = {1500, 1000, 600, 300};
-    for (uint16_t c : caps) {
-      size_t need = (size_t)c * sizeof(SpyFrame);
-      if (ESP.getFreeHeap() < need + 40000) continue;
-      spyBuf = (SpyFrame*)malloc(need);
-      if (spyBuf) {
-        spyCap = c;
-        break;
-      }
-    }
+    // 11 KB. 90 KB must stay free: the page and Wi-Fi take up to 82 KB at times (log of 2026-12-22: 135 KB free,
+    // minimum 53 KB without the spy; it went down to 11 KB with the former 54 KB buffer).
+    const size_t need = SPY_CAP * sizeof(SpyFrame);
+    if (ESP.getFreeHeap() >= need + 90000) spyBuf = (SpyFrame*)malloc(need);
+    if (spyBuf) spyCap = SPY_CAP;
     if (!spyBuf) {
       logAdd('E', "Espion : pas assez de mémoire libre");
       return false;
@@ -201,7 +196,7 @@ void handleApiSpyClear() {
 }
 
 // GET /api/spy?since=<seq>&max=<n>
-// -> {"mode":1,"cap":1500,"seq":<next>,"first":<oldest kept>,"rate":<frames/s>,"seen":<total seen>,
+// -> {"mode":1,"cap":300,"seq":<next>,"first":<oldest kept>,"rate":<frames/s>,"seen":<total seen>,
 //     "start":<ms when started>,"now":<ms>,"heap":<free bytes>,"frames":[[seq,ms,ours,"hex"],...]}
 void handleApiSpy() {
   uint32_t first = spySeq > spyCap ? spySeq - spyCap : 0;

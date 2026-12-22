@@ -61,7 +61,7 @@ static const HaEnt HA_ENTS[] = {
     {"binary_sensor", "fini_en_cours", "Mise en veille en cours", HA_S, HA_ONOFF ",\"dev_cla\":\"running\""},
     // 5. Veille hors-gel
     {"switch", "veille", "Veille hors-gel", HA_S | HA_C, ",\"ic\":\"mdi:snowflake-thermometer\""},
-    {"number", "veille_consigne", "Consigne hors-gel", HA_S | HA_C,
+    {"number", "veille_consigne", "Consigne en veille", HA_S | HA_C,
      ",\"min\":26,\"max\":40,\"step\":0.5,\"unit_of_meas\":\"°C\",\"mode\":\"box\""},
     {"number", "reveil_consigne", "Consigne au réveil", HA_S | HA_C,
      ",\"min\":26,\"max\":40,\"step\":0.5,\"unit_of_meas\":\"°C\",\"mode\":\"box\""},

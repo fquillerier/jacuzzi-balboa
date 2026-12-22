@@ -97,10 +97,13 @@ uint32_t bathStartFor(uint32_t at, float goal) {
   // température connue est vieillie du temps écoulé depuis sa mesure (en Veille, le spa ne l'affiche qu'en filtration).
   float heat = rateHeat > 0 ? rateHeat : 60.0 / 45.0, cool = rateCool > 0 ? rateCool : 0.5;
   double T0 = tubTempLast > 0 ? tubTempLast : goal;
-  if (tubTempLast > 0 && tubTempAt && tubTempAt < now) T0 -= cool * (now - tubTempAt) / 3600.0;
+  // 5.6.5 : en Veille le spa garde l'eau vers la consigne de veille - 11 °C ; sans ce plancher, un bain prévu
+  // 18 jours à l'avance démarrait une semaine trop tôt. Une eau mesurée plus froide est gardée telle quelle.
+  double floorT = min(T0, (double)vSleepT - 11.0);
+  if (tubTempLast > 0 && tubTempAt && tubTempAt < now) T0 = max(floorT, T0 - cool * (now - tubTempAt) / 3600.0);
   double start = at;
   for (int i = 0; i < 8; i++) {
-    double Ts = T0 - cool * max(0.0, start - (double)now) / 3600.0;
+    double Ts = max(floorT, T0 - cool * max(0.0, start - (double)now) / 3600.0);
     start = at - max(0.0, goal - Ts) / heat * 3600.0 - 1800.0;
   }
   uint32_t s = start <= now ? now : ((uint32_t)start / 900) * 900;
