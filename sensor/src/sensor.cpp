@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.6.7"
+#define FW_VERSION "5.6.8"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -175,6 +175,7 @@ String cmdName(const String& hex);
 bool queueKey(const String& hex);
 extern int lcIdx;
 void pumpSeen(int i, int from, int to);
+void journalEquip(const uint8_t niv[4], uint8_t cycles, bool chauffe);  // couleur.h
 unsigned long pumpOnMs[2] = {0, 0};  // depuis quand la pompe tourne (0 = arrêtée)
 extern int lcPresses;
 String headHex();
@@ -892,6 +893,10 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         if (s.lightNib == 0) lightState = false;
         else if (s.lightNib == 3) lightState = true;
         if (s.lightNib == 0 || s.lightNib == 3) lcSeen(lightState);
+        if (s.menu == MENU_IDLE) {
+            const uint8_t niv[4] = {(uint8_t)pump1Lvl, (uint8_t)pump2Lvl, pump3Lvl, blowerLvl};
+            journalEquip(niv, b[12] & 0x06, s.heat != 0);
+        }
         tubpowerCalc = P1[pump1Lvl] + P2[pump2Lvl] + (s.heat == 1 ? POWER_HEATER : 0);  // 2: heater not powered
 
         // temperature, or the set point while its menu is open

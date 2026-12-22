@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.8
+
+- Journal : début et fin de chaque cycle de filtration (F1 et F2) avec sa durée, marche et arrêt des pompes 1, 2, 3 et du blower. Ce qui change en même temps tient sur une ligne : « Arrêt : pompe 2, pompe 3 (1 min 0 s) ». La pompe 1 en petite vitesse n'est pas notée quand elle tourne pour la filtration ou la chauffe.
+
 ## 5.6.7
 
 - Mises à jour signées, comme celles des radiateurs : le module refuse en ligne un fichier qui ne vient pas de ce dépôt.
