@@ -1480,8 +1480,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     if(T0===null || !at || isNaN(goal)){ $('suRes').textContent=T0===null?'Température de l\'eau pas encore lue : calcul impossible pour le moment.':''; $('suProg').disabled=true; return; }
     if(at<=now){ $('suRes').textContent='Choisissez une date à venir.'; $('suProg').disabled=true; return; }
     // the water keeps cooling until the start: start = at - (goal - (T0 - cool*(start-now)))/heat - margin of 30 min
-    var start=at;
-    for(var i=0;i<8;i++){ var Ts=T0-cool*Math.max(0,start-now)/3600; start=at-Math.max(0,goal-Ts)/heat*3600-1800; }
+    // 5.6.5: in Sleep the spa keeps the water near the sleep set point - 11 °C, it never cools below (same rule in bath.h)
+    var start=at, floorT=Math.min(T0,(S.vST||260)/10-11);
+    for(var i=0;i<8;i++){ var Ts=Math.max(floorT,T0-cool*Math.max(0,start-now)/3600); start=at-Math.max(0,goal-Ts)/heat*3600-1800; }
     start=Math.floor(start/900)*900;
     SU.at=at; SU.goal=goal;
     $('suRes').classList.remove('late'); $('suProg').textContent=SU.edit?'Modifier le bain':'Activer';

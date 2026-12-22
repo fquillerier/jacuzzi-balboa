@@ -13,6 +13,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 - Libellés harmonisés, nombres avec une virgule, températures extérieures en double retirées de l'accueil.
 - Clavier et lecteurs d'écran : onglets, menus et fenêtres utilisables sans souris ; contrastes renforcés.
 - « Prêt pour… » : un calendrier remplace la liste des jours, le même que « J'arrive le… » des radiateurs (socle 0.28.0).
+- Bain prévu longtemps à l'avance : la chauffe ne démarre plus des jours trop tôt. Le calcul tient compte de la Veille, qui garde l'eau vers 15 °C.
 - Espion du bus : il prend 11 Ko de mémoire au lieu de 54 (300 trames au lieu de 1 500) et refuse de démarrer s'il ne reste pas 90 Ko libres ; le module était descendu à 11 Ko. L'historique long reste dans la page, à enregistrer avant de la fermer.
 - Espion en mode Simple : la page indique depuis quand rien n'a changé et combien de trames identiques ont été ignorées.
 
