@@ -13,7 +13,7 @@
 void notePanelButton(const uint8_t* p, const char* where);  // defined in sensor.cpp
 
 #define SPY_FRAME_MAX 23
-#define SPY_CAP 300           // frames kept in the module: about 15 s in advanced mode (20 frames/s); the page polls every 0.7 s
+#define SPY_CAP 300           // frames kept in the module: about 5 s in advanced mode (60 frames/s); the page polls every 0.7 s
 #define SPY_SIG_N 16          // how many "kinds" of frame the simple mode remembers
 
 struct SpyFrame {
