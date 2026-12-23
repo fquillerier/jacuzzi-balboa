@@ -1765,7 +1765,7 @@ de couleur</span></button>
   // 05: one key for the set point. The first press shows it, the next ones change it by 0.5 °C, and the direction
   // turns round at each new series (log of 2026-12-23: 26.5 -> 27.5 -> 26.0 -> 26.5)
   // "Ignorée": the spa never answers; "Sans effet": it answers and nothing changes
-  var KB_NOMS={0:'Ignorée',1:'Chaud',2:'Froid',3:'Heure',4:'Mode / Prog',5:'Temp. +/−',6:'Pompe 1',7:'Pompe 2',8:'Pompe 3',9:'Éclairage',10:'Pompe 3',11:'Éclairage',12:'Sans effet',13:'Inverser l\'écran',14:'Ignorée',15:'Sans effet'}, KB_RIEN=/^(Ignorée|Sans effet)$/;
+  var KB_NOMS={0:'Ignorée',1:'Chaud',2:'Froid',3:'Heure',4:'Mode / Prog',5:'Temp. ±',6:'Pompe 1',7:'Pompe 2',8:'Pompe 3',9:'Éclairage',10:'Pompe 3',11:'Éclairage',12:'Sans effet',13:'Inverser l\'écran',14:'Ignorée',15:'Sans effet'}, KB_RIEN=/^(Ignorée|Sans effet)$/;
   var KB_DEF={'64d406':KB_NOMS, '03450e':KB_NOMS, '034306':Object.assign({},KB_NOMS,{10:'Blower'}), '112233':{0:'Ignorée',10:'Blower'}};
   var KB_ECHO={'64d406':{1:'01',2:'02',3:'05',4:'08',5:'03',6:'0b',7:'0c',8:'0d',9:'14',10:'0d',11:'12',12:'13',13:'09',14:'-',15:'1a'}, '034306':{10:'10'}, '03450e':{2:'02',10:'0d'}, '112233':{10:'10'}};
   var KB={sel:0, autre:'', ren:false, lab:null, last:-1, log:[], fin:null, k:null};
@@ -1802,7 +1802,7 @@ de couleur</span></button>
     ['Pompe 2',function(s){ return +s.p2l?'En marche':'Arrêtée'; }],
     ['Pompe 3',function(s){ return +s.p3?'En marche':'Arrêtée'; }],
     ['Blower',function(s){ return +s.bl?'En marche':'Arrêté'; }],
-    ['Éclairage',function(s){ return s.light?'Allumée':'Éteinte'; }],
+    ['Éclairage',function(s){ return s.light?'Allumé':'Éteint'; }],
     ['Signal',function(s){ return s.panel===true?'Reçu':'Absent'; }]];
   function kbLive(ch){ var box=$('kbLive'); box.textContent=''; KB_LIVE.forEach(function(x){ var d=kbEl('div',ch&&ch[x[0]]>Date.now()?'ch':''); d.appendChild(kbEl('small','',x[0])); d.appendChild(document.createTextNode(x[1](S))); box.appendChild(d); }); }
   function kbLogRender(){
