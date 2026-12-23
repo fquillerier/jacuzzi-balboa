@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.12
+
+- **Équipements sur deux lignes** : les pompes en haut, Blower et Éclairage en dessous. Une tuile désactivée dans les réglages laisse sa place aux autres de sa ligne.
+- « Changer de couleur » est maintenant dans la tuile Éclairage. Il est grisé quand la lumière est éteinte (il ne faisait alors que l'allumer) et disparaît avec la tuile.
+- Pompes : la vitesse et le temps restant ont chacun leur ligne ; la tuile garde la même hauteur en marche et à l'arrêt.
+
 ## 5.6.11
 
 - **Filtration et O3** étaient inversés, dans la page et dans Home Assistant. O3 s'éteint maintenant avec la pompe 1 en grande vitesse, comme au clavier, et Filtration reste allumée pendant tout le cycle (F1 ou F2).
