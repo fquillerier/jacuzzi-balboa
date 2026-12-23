@@ -1,6 +1,6 @@
 // Home Assistant (5.3.0) : découverte MQTT et commandes par le MQTT du socle.
 //
-// 52 entités (liste validée le 18/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
+// 53 entités (liste validée le 18/12, blower ajouté le 23/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
 // « Prêt pour… », « J'ai fini », veille hors-gel, filtration, mesures et diagnostic. Identifiants spa_<objet>.
 // Home Assistant demande un résultat ; le module fait les appuis sur les touches et vérifie sur l'afficheur, comme
 // pour la page. Le décodage des trames et la mise à l'heure restent dans le module.
@@ -41,6 +41,7 @@ static const HaEnt HA_ENTS[] = {
     // 2. Accessoires
     {"select", "pompe1", "Pompe 1", HA_S | HA_C, ",\"options\":" HA_P1_OPTS ",\"ic\":\"mdi:pump\""},
     {"switch", "pompe2", "Pompe 2", HA_S | HA_C, ",\"ic\":\"mdi:pump\""},
+    {"switch", "blower", "Blower", HA_S | HA_C, ",\"ic\":\"mdi:chart-bubble\""},
     {"light", "eclairage", "Éclairage", HA_S | HA_C, ""},
     // 3. Préparation
     {"select", "bain_jour", "Jour du bain", HA_S | HA_C,
@@ -101,7 +102,7 @@ static const HaEnt HA_ENTS[] = {
     {"sensor", "raison", "Dernier redémarrage", HA_D, HA_DIAG},
     {"button", "redemarrer", "Redémarrer", HA_C, ",\"dev_cla\":\"restart\"" HA_DIAG},
 };
-static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat + firmware = 52
+static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat + firmware = 53
 
 // Champs de Home Assistant gardés par le module (heure du bain, horaires de filtration à écrire)
 uint8_t haJour = 0, haRetour = 4;
@@ -214,7 +215,8 @@ String haEtat() {
              ",\"consigne\":" + (tubTargetTemp > 0 ? haNum(tubTargetTemp) : String("null")) +
              ",\"preset\":\"" + (mode >= 0 && mode <= 2 ? PRESETS[mode] : "none") + "\",\"action\":\"" +
              (heaterVal == 1 ? "heating" : "idle") + "\",\"pompe1\":\"" + HA_P1[constrain(pump1State, 0, PUMP1_STATE_HIGH)] +
-             "\",\"pompe2\":" + haOn(pump2State > 0) + ",\"eclairage\":" + haOn(lightState) + ",\"bain_jour\":\"" +
+             "\",\"pompe2\":" + haOn(pump2State > 0) + ",\"blower\":" + haOn(blowerLvl > 0) +
+             ",\"eclairage\":" + haOn(lightState) + ",\"bain_jour\":\"" +
              HA_JOURS[haJour] + "\",\"bain_heure\":" + haQ(haHeure).c_str() +
              ",\"bain_temp\":" + haNum(haBainT > 0 ? haBainT : (bathOn ? bath.goal : 38.0)) + ",\"bain_retour\":\"" +
              HA_RETOURS[haRetour] + "\",\"bain\":\"" + bainEtat + "\",\"bain_attr\":{\"objectif\":" +
@@ -252,6 +254,20 @@ void haCommande(const std::string& obj, const std::string& v) {
     String r = cmdGuard();
     if (!r.length()) r = COMMAND_INVERT.length() == 0 ? String("no code") : queueKey(COMMAND_INVERT) ? String("") : String("busy");
     haResultat("inverser l'affichage", r);
+    return;
+  }
+  if (o == "blower") {
+    // La touche inverse l'état : l'appui ne part que si l'état lu sur le bus n'est pas déjà celui demandé, et pas
+    // si un appui attend encore (l'état lu serait en retard).
+    String r = cmdGuard();
+    uint8_t f[GL_FB_LEN];
+    if (!r.length()) {
+      if (!glParseKey(COMMAND_AUX.c_str(), f)) r = "no code";
+      else if (sendBuffer.contains(f)) r = "busy";
+      else if ((s == "ON") == (blowerLvl > 0)) r = "no change";
+      else if (!queueKey(COMMAND_AUX)) r = "busy";
+    }
+    haResultat(o, r);
     return;
   }
   if (o == "pompe1" || o == "pompe2" || o == "eclairage") {

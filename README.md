@@ -328,7 +328,7 @@ Page **Plus → Filtration** :
 
 La tuile **Pompe 3** apparaît dès que le code de **Jets 3** est renseigné (il n'a pas de valeur par défaut).
 
-**Attention, relevé du 2 décembre 2026 sur ce spa :** le code « Blower/Aux » (`…0a…`, accusé 0d) démarre en fait la **pompe 3**. Le vrai blower, commandé par son clavier séparé, envoie un autre code (accusé 0x10 probable), pas encore identifié. L'état de la pompe 3 et du blower est maintenant lu dans les trames (quartet haut de l'octet des pompes).
+**Attention, relevé du 2 décembre 2026 sur ce spa :** le code « Blower/Aux » (`…0a…`, accusé 0d) démarre en fait la **pompe 3**. **Trouvé le 23 décembre 2026 :** le même code avec l'en-tête du clavier ML400, `fb06034306000af57a` (accusé 10), démarre et arrête le **blower**. C'est le code par défaut depuis la 5.6.11. Avec l'interrupteur B6 de la carte sur ON, l'en-tête du ML700 (`64d406`) donne la pompe 3 à la place du blower. L'état de la pompe 3 et du blower est maintenant lu dans les trames (quartet haut de l'octet des pompes).
 
 ## Espion du bus (analyse des trames)
 
@@ -412,7 +412,7 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 
 - Les commandes sont des appuis de touches simulés. L'état affiché est celui que renvoie la carte du spa : il change après confirmation par la carte.
 - Les codes des pompes viennent du projet d'origine et y sont signalés comme non vérifiés sur tous les modèles.
-- Le **code de touche du blower** (clavier séparé) n'est pas encore connu : le code « Aux » par défaut commande la pompe 3.
+- Le **blower** est lu et commandé par la carte : son état dit qu'elle l'alimente, pas que l'air sort (fusible ou moteur en panne).
 - La consigne n'est connue qu'après un passage de la carte dans le menu de réglage de la température.
 
 ## Équipements non gérés

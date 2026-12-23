@@ -877,10 +877,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     mode:[{h:'fb0664d4060004fb08', t:'code 04 du ML700 · Mode/Prog (écho 08)'},{h:'fb0603450e0004fb3c', t:'ancien code (GL2000)'}],
     time:[{h:'fb0664d4060003fc76', t:'code 03 du ML700 · Time (écho 05)'}],
     invert:[{h:'fb0664d406000df28a', t:'code 0D du ML700 · inverse l\'affichage (écho 09)'}],
-    aux:[{h:'fb0664d406000af5f4', t:'code 0A : commande en réalité la pompe 3'}]
+    aux:[{h:'fb06034306000af57a', t:'code 0A avec l\'en-tête du ML400 · blower (écho 10)'},{h:'fb0664d406000af5f4', t:'code 0A du ML700 : commande la pompe 3 sur ce spa'}]
   };
   var KEY_NOTE={
-    aux:'Le blower de ce spa n\'est pas commandable par le bus : il est branché directement sur la carte (aucun code testé ne donne son écho 10). L\'ancien code « Blower / Aux » démarre la pompe 3.'
+    aux:'Le blower répond au code 0A avec l\'en-tête du clavier ML400 (034306), écho 10. Avec l\'en-tête du ML700, le même code démarre la pompe 3.'
   };
   function renderKeys(){
     var box=$('keyRows'); box.textContent='';

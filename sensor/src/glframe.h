@@ -183,6 +183,11 @@ class GlCmdQueue {
     count_--;
   }
   void clear() { head_ = count_ = 0; }
+  bool contains(const uint8_t f[GL_FB_LEN]) const {
+    for (uint8_t i = 0; i < count_; i++)
+      if (memcmp(buf_[(head_ + i) % N], f, GL_FB_LEN) == 0) return true;
+    return false;
+  }
 
  private:
   uint8_t buf_[N][GL_FB_LEN];
