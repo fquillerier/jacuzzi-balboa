@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.6.10"
+#define FW_VERSION "5.6.11"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -188,8 +188,8 @@ struct Bath {                        // bath planned with "Prêt pour…" (bath.
 Bath bath = {0, 0, 0, 0, 0};
 bool bathOn = false;
 extern float vSleepT;                // veille.h
-bool spaFilt = false;                // filter cycle running: bit 3 of the mode nibble (byte 8), e.g. 0xC = Sleep + filter
-bool spaO3 = false;                  // ozonator on (O3 on the display): byte 12, bit 1 (bit 0 = mode menu open); ends with the filter cycle (03/12/2026)
+bool spaFilt = false;                // filter cycle running: byte 12, bit 1 = F1, bit 2 = F2 (bit 0 = mode menu open)
+bool spaO3 = false;                  // ozonator on (O3 on the keypad): bit 3 of the mode nibble (byte 8). Off while pump 1 runs at high speed (23/12/2026)
 char faFull[5] = "";                  // last display showing 4 digits (clock or filter value, e.g. "2300")
 unsigned long faFullAt = 0;
 char fvals[5][5] = {"", "", "", "", ""};  // last full value seen in menus 47 (clock), 48, 49, 4a, 4b (filter cycles)
@@ -936,8 +936,8 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         pump1Lvl = s.pump1Lvl;
         pump2Lvl = s.pump2Lvl;
         pump3Lvl = (b[6] >> 4) & 0x03;
-        spaFilt = (b[8] & 0x08) != 0;
-        spaO3 = (b[12] & 0x02) != 0;
+        spaFilt = (b[12] & 0x06) != 0;
+        spaO3 = (b[8] & 0x08) != 0;
         blowerLvl = (b[6] >> 6) & 0x03;
         pump1State = min<int>(pump1Lvl, PUMP1_STATE_HIGH);
         pump2State = min<int>(pump2Lvl, PUMP2_STATE_HIGH);
@@ -978,7 +978,7 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             glHex(b, 9, 22, haRaw + 1);
 
             // Mode nibble (byte 8): low 3 bits = mode (1 Standard, 2 Economy, 3 Standard for 1 h from Economy, 4 Sleep),
-            // bit 3 = filter cycle running (spaFilt). Seen on 02/12/2026 during a filter cycle: 6c Sleep, 69 Standard,
+            // bit 3 = ozonator on (spaO3), which runs during the filter cycles. Seen on 02/12/2026 during a filter cycle: 6c Sleep, 69 Standard,
             // 6a Economy, where 3.x read 9 as "Circulation" and a as "Cleaning" with no mode, so a successful change to
             // Economy was read as Standard. While the mode menu is open the nibble shows the mode being chosen: the
             // current mode (modeIdx) is then left as it is.

@@ -392,10 +392,9 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
       $('targetHint').textContent='';
     }
 
-    // pump 1 at low speed during a filter cycle is the filter cycle itself; high speed suspends it (seen 03/12/2026)
+    // pump 1 at low speed during a filter cycle is the filter cycle itself
     var l1=lvl(S.p1l,S.pump1);
-    if(S.filt) FSUSP=true; else if(l1!==2) FSUSP=false;
-    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1===2&&FSUSP ? 'Vitesse 2 · filtration suspendue' : l1>0 ? lvlTxt(l1)+pRest(S.p1s) : 'Arrêtée'));
+    setTile('jet1', l1>0, l1===1&&S.filt ? 'Filtration' : (l1>0 ? lvlTxt(l1)+pRest(S.p1s) : 'Arrêtée'));
     var l2=lvl(S.p2l,S.pump2); setTile('jet2', l2>0, l2>0 ? 'Marche'+pRest(S.p2s) : 'Arrêtée');
     setTile('light', !!S.light, S.light?'Allumé':'Éteint');
     lcRender();
@@ -433,7 +432,6 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   }
 
   function lvl(l,p){ var n=parseInt(l,10); return isNaN(n) ? (p>0?1:0) : n; }
-  var FSUSP=false;
   // Temps restant avant l'arrêt automatique des pompes, d'après la durée réglée (20 min par défaut).
   function pMin(){ return consoVal('pmin','pumpMin',20,1,240); }
   // Puissance, prix du kWh et durée des pompes : réglages du module (/api/config, « conso »), communs à tous les

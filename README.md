@@ -415,11 +415,11 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 - Le **code de touche du blower** (clavier séparé) n'est pas encore connu : le code « Aux » par défaut commande la pompe 3.
 - La consigne n'est connue qu'après un passage de la carte dans le menu de réglage de la température.
 
-## Équipements non gérés (ozone)
+## Équipements non gérés
 
 Le message d'état décodé ne contient que : température, pompes 1 et 2 (2 bits chacune), chauffe, éclairage, mode, heure et texte de l'afficheur. Pour ajouter un équipement, il faut :
 
 1. **Son code de touche** : à capturer avec la fonction « Capturer les touches » ci-dessus (pour la pompe 3 : touche Jets 3 du clavier).
 2. **Son état** : repérer quel octet du message change quand il démarre. Le journal affiche les messages bruts (lettre **R**) : notez l'heure, démarrez l'équipement, comparez.
 
-L'ozonateur ne se commande pas depuis le clavier : il est géré par la carte. Seul son état pourrait être affiché, une fois l'octet correspondant identifié.
+L'ozonateur ne se commande pas depuis le clavier : il est géré par la carte. Seul son état est affiché (pastille O3, « Ozonateur » dans Home Assistant) : bit 3 de l'octet 8. Il tourne pendant la filtration et s'arrête quand la pompe 1 passe en grande vitesse. Les cycles F1 et F2 sont les bits 1 et 2 de l'octet 12.
