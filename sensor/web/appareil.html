@@ -1762,9 +1762,11 @@ de couleur</span></button>
   function p2h(n){ return (n<16?'0':'')+n.toString(16); }
   var KB_IDS=[['ML700','64d406'],['ML400','034306'],['ML5xx','03450e']];
   // names given by the tests on this spa (2026-12-02 and 2026-12-23), same words as the application's buttons
-  // 05: like 02, the first press shows the set point, the second lowers it
-  var KB_NOMS={0:'Rien',1:'Chaud',2:'Froid',3:'Heure',4:'Mode / Prog',5:'Froid',6:'Pompe 1',7:'Pompe 2',8:'Pompe 3',9:'Éclairage',10:'Pompe 3',11:'Éclairage',12:'Rien',13:'Inverser l\'écran',14:'Rien',15:'Rien'};
-  var KB_DEF={'64d406':KB_NOMS, '03450e':KB_NOMS, '034306':Object.assign({},KB_NOMS,{10:'Blower'}), '112233':{0:'Rien',10:'Blower'}};
+  // 05: one key for the set point. The first press shows it, the next ones change it by 0.5 °C, and the direction
+  // turns round at each new series (log of 2026-12-23: 26.5 -> 27.5 -> 26.0 -> 26.5)
+  // "Ignorée": the spa never answers; "Sans effet": it answers and nothing changes
+  var KB_NOMS={0:'Ignorée',1:'Chaud',2:'Froid',3:'Heure',4:'Mode / Prog',5:'Temp. +/−',6:'Pompe 1',7:'Pompe 2',8:'Pompe 3',9:'Éclairage',10:'Pompe 3',11:'Éclairage',12:'Sans effet',13:'Inverser l\'écran',14:'Ignorée',15:'Sans effet'}, KB_RIEN=/^(Ignorée|Sans effet)$/;
+  var KB_DEF={'64d406':KB_NOMS, '03450e':KB_NOMS, '034306':Object.assign({},KB_NOMS,{10:'Blower'}), '112233':{0:'Ignorée',10:'Blower'}};
   var KB_ECHO={'64d406':{1:'01',2:'02',3:'05',4:'08',5:'03',6:'0b',7:'0c',8:'0d',9:'14',10:'0d',11:'12',12:'13',13:'09',14:'-',15:'1a'}, '034306':{10:'10'}, '03450e':{2:'02',10:'0d'}, '112233':{10:'10'}};
   var KB={sel:0, autre:'', ren:false, lab:null, last:-1, log:[], fin:null, k:null};
   try{ KB.sel=Math.min(3,Math.max(0,+localStorage.getItem('kbSel')||0)); KB.autre=localStorage.getItem('kbAutre')||''; }catch(e){}
@@ -1787,7 +1789,7 @@ de couleur</span></button>
   function kbKeysRender(){
     var box=$('kbKeys'), id=kbId(), ec=KB_ECHO[id]||{}, menu=KB_IDS.some(function(x){ return x[1]===id; }); box.textContent=''; box.classList.toggle('ren',KB.ren);
     for(var k=0;k<16;k++) (function(k){
-      var l=kbLabel(id,k), b=kbEl('button',(l&&!/^Rien$/.test(l)?'':'u')+(menu&&k>0&&k<6?' m':'')+(k===KB.last?' act':'')); b.type='button';
+      var l=kbLabel(id,k), b=kbEl('button',(l&&!KB_RIEN.test(l)?'':'u')+(menu&&k>0&&k<6?' m':'')+(k===KB.last?' act':'')); b.type='button';
       var t=kbEl('b','',p2h(k).toUpperCase()); t.appendChild(kbEl('i','',KB.ren?'✎':(ec[k]||''))); b.appendChild(t); b.appendChild(kbEl('span','',l||'Non essayée'));
       b.onclick=function(){ if(KB.ren) lbOpen(k); else kbPress(k); };
       box.appendChild(b); })(k);
@@ -1889,12 +1891,13 @@ de couleur</span></button>
     KB_IDS.concat([['Autre','']]).forEach(function(x,i){ var t=kbEl('button',i===AB.sel?'sel':'',x[0]); t.type='button'; t.setAttribute('aria-pressed',i===AB.sel); t.appendChild(kbEl('small','',x[1].toUpperCase()||'à saisir'));
       t.onclick=function(){ AB.sel=i; AB.e=null; abShow(); if(i===3 && !abId()) $('abId').focus(); }; ids.appendChild(t); });
     $('abId').classList.toggle('hide',AB.sel!==3);
-    for(var k=0;k<16;k++) (function(k){ var l=kbLabel(id,k), t=kbEl('button',(l&&l!=='Rien'?'':'u')+(k===AB.k?' act':'')); t.type='button'; t.setAttribute('aria-pressed',k===AB.k);
+    for(var k=0;k<16;k++) (function(k){ var l=kbLabel(id,k), t=kbEl('button',(l&&!KB_RIEN.test(l)?'':'u')+(k===AB.k?' act':'')); t.type='button'; t.setAttribute('aria-pressed',k===AB.k);
       t.appendChild(kbEl('b','',p2h(k).toUpperCase())); t.appendChild(kbEl('span','',l||'Non essayée')); t.onclick=function(){ AB.k=k; AB.e=null; abShow(); }; box.appendChild(t); })(k);
     $('abSub').textContent='Choisir une touche n\'envoie rien. « Essayer » l\'envoie une fois.'+(AB.k>15?' Touche actuelle : '+p2h(AB.k).toUpperCase()+'.':'');
-    var h=abCode(), pris=h?KEYS.filter(function(x){ return x.id!==AB.b.id && (x.code===h || (abRole(h) && abRole(h)!=='Rien' && abRole(x.code)===abRole(h))); }).map(abNom):[], w='';
+    var h=abCode(), pris=h?KEYS.filter(function(x){ return x.id!==AB.b.id && (x.code===h || (abRole(h) && !KB_RIEN.test(abRole(h)) && abRole(x.code)===abRole(h))); }).map(abNom):[], w='';
     if(pris.length) w=kbNom(id)+' · '+p2h(AB.k).toUpperCase()+' fait déjà la même chose que le bouton '+pris.join(', ')+'.';
-    else if(h && kbLabel(id,AB.k)==='Rien') w='Cette touche ne fait rien sur votre spa.';
+    else if(KB_RIEN.test(abRole(h))) w='Cette touche ne fait rien sur votre spa.';
+    else if(AB.k===5 && abRole(h) && (AB.b.id==='up'||AB.b.id==='down')) w='Cette touche monte et baisse la consigne tour à tour : le bouton n\'irait pas toujours dans le bon sens.';
     $('abWarn').textContent=w; $('abWarn').classList.toggle('hide',!w);
     $('abSave').textContent=w?'Enregistrer quand même':'Enregistrer'; $('abSave').disabled=!h||h===AB.b.code; $('abTry').disabled=!h; $('abDef').disabled=AB.b.code===AB.b.def;
     abResult();
