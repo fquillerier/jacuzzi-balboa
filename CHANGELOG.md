@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.9
+
+- Historique lu par paquets au lieu d'un relevé à la fois : 5 ouvertures du fichier au lieu de 300. Le module se bloquait 2 à 14 s à l'ouverture de la page, puis toutes les 5 min avec la page ouverte, et toutes les 30 min. Les relevés enregistrés sont gardés (socle 0.28.2).
+- Contrôle de la box : cinq pings au lieu d'un, nouvel essai toutes les 2 min, relance du Wi-Fi au 3e échec, et redémarrage seulement après environ 30 min sans réponse.
+- Journal : « Envoi abandonné » donne la vraie adresse de l'appareil, ou « appareil déconnecté ».
+
 ## 5.6.8
 
 - Journal : début et fin de chaque cycle de filtration (F1 et F2) avec sa durée, marche et arrêt des pompes 1, 2, 3 et du blower. Ce qui change en même temps tient sur une ligne : « Arrêt : pompe 2, pompe 3 (1 min 0 s) ». La pompe 1 en petite vitesse n'est pas notée quand elle tourne pour la filtration ou la chauffe.
