@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.10
+
+- **Page ouverte sur un appareil parti** (téléphone hors du Wi-Fi ou verrouillé) : elle ne bloque plus le module 10 s à chaque envoi de l'état. L'appareil est sauté tout de suite, puis déconnecté au bout de 5 s (« Page déconnectée » au journal).
+
 ## 5.6.9
 
 - Historique lu par paquets au lieu d'un relevé à la fois : 5 ouvertures du fichier au lieu de 300. Le module se bloquait 2 à 14 s à l'ouverture de la page, puis toutes les 5 min avec la page ouverte, et toutes les 30 min. Les relevés enregistrés sont gardés (socle 0.28.2).
