@@ -349,7 +349,7 @@ void handleApiLogClear() {
   sendApiResult(true, "cleared");
 }
 
-// POST /api/log/note  (form field t) - a note typed by the user, e.g. "appui sur Jets 3 au clavier"
+// POST /api/log/note  (form field t) - a note typed by the user, e.g. "appui sur Pompe 3 au clavier"
 void handleApiLogNote() {
   String t = webserver.arg("t");
   t.trim();
