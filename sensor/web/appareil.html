@@ -11,6 +11,20 @@
 html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#78350f;color:#fef3c7}html.dark .k.tfb{background:#4c1d95;color:#ede9fe}html.dark .k.tx{background:#7f1d1d;color:#fee2e2}
 .k.no{background:var(--accent-bg);color:var(--accent);font-weight:700}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.stats.s2{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* 5.6.12 : équipements sur deux lignes (pompes, puis blower et éclairage) ; « Changer de couleur » dans la tuile Éclairage */
+.eq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.eq+.eq{margin-top:8px}.eq.hide+.eq{margin-top:0}
+.eq .tile{min-width:0;border-radius:18px;padding:10px 12px;min-height:72px}.eq.pp .tile{min-height:84px}
+.eq .tile .name{font-weight:700;font-size:14px;overflow-wrap:anywhere}.eq .tile .st{font-size:12px;line-height:1.35;white-space:pre-line}
+.eq.bl{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}.eq.bl.seul>*{grid-column:1/-1}
+.lum{grid-column:span 2;display:flex;align-items:center;border:1px solid var(--line);border-radius:18px;background:var(--card);padding-right:11px}
+.lum .tile,.lum .tile.on{flex:1;align-self:stretch;min-height:70px;padding-right:4px;border:0;background:none}
+.lum.on{background:var(--accent);border-color:var(--accent)}.lum .tile.pend{background:none!important;animation:none}.lum.pend .lcbtn{color:var(--warm)!important;border-color:var(--warm)!important}
+.lcbtn{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-width:105px;min-height:48px;padding:6px 9px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;font-size:12px;font-weight:600;line-height:1.2;text-align:left;cursor:pointer}
+.lcbtn span{white-space:pre}.lcbtn svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.lum.on .lcbtn{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);color:var(--on-acc)}html.dark .lum.on .lcbtn{background:rgba(6,32,25,.16);border-color:rgba(6,32,25,.45)}
+.lcbtn:disabled{opacity:.45;cursor:default}
+@media(max-width:379px){.lcbtn{min-width:82px}.lcbtn svg{display:none}}
+@media(max-width:345px){.eq .tile{padding:10px 8px}.eq .tile .name{font-size:13px;letter-spacing:-.3px}.eq .tile .st{font-size:11px}.lum{padding-right:6px}.lcbtn{min-width:0;padding:6px;font-size:11px}}
 <!--/STYLE-->
 <!--VUES-->
   <section class="view on" id="v-home">
@@ -52,16 +66,21 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     <div class="small hide" id="invHint" style="margin-top:6px">Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.</div>
     <button class="invlnk" id="invBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverser l'affichage du spa</button>
   </section>
-  <section class="card">
+  <section class="card" id="eqCard">
     <div class="label">Équipements</div>
-    <div class="grid g3" id="tiles">
+    <div class="eq pp" id="eqPompes">
     <button class="tile" id="jet1"><span class="name">Pompe 1</span><span class="st">Arrêtée</span></button>
     <button class="tile" id="jet2"><span class="name">Pompe 2</span><span class="st">Arrêtée</span></button>
     <button class="tile hide" id="jet3"><span class="name">Pompe 3</span><span class="st">Marche / arrêt</span></button>
-    <button class="tile" id="aux"><span class="name">Blower</span><span class="st">Marche / arrêt</span></button>
-    <button class="tile" id="light"><span class="name">Éclairage</span><span class="st">Éteint</span></button>
     </div>
-    <div style="text-align:right;margin-top:10px"><button type="button" class="btn sm" style="margin:0" id="lcNext">Changer de couleur</button></div>
+    <div class="eq bl" id="eqBas">
+    <button class="tile" id="aux"><span class="name">Blower</span><span class="st">Marche / arrêt</span></button>
+    <div class="lum" id="lum">
+      <button class="tile" id="light"><span class="name">Éclairage</span><span class="st">Éteint</span></button>
+      <button type="button" class="lcbtn" id="lcNext" aria-label="Changer de couleur" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6 6.3 6 10.6a6 6 0 0 1-12 0C6 9.8 12 3.5 12 3.5z"/></svg><span id="lcTx">Changer
+de couleur</span></button>
+    </div>
+    </div>
   </section>
   <section class="wxcard hide" id="wx"><span class="wxi" id="wxIcon"></span><span id="wxTxt"></span></section>
   </section>
@@ -441,7 +460,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
     if(isNaN(v)) try{ v=parseFloat(localStorage.getItem(cle)); }catch(e){}
     return v>=min&&v<=max?v:def;
   }
-  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?' – reste '+r+'′':''; }
+  function pRest(m){ m=+m; if(!(m>=0)) return ''; var r=Math.ceil(pMin()-m); return r>0?'\nreste '+r+'′':''; }
   function lvlTxt(n){ return n===2 ? 'Vitesse 2' : (n===1 ? 'Vitesse 1' : 'Arrêtée'); }
   function setTile(id,on,txt){ var el=$(id); el.classList.toggle('on',on); var p=typeof PEND==='object' && !!PEND.tile[id]; el.classList.toggle('pend',p); el.querySelector('.st').textContent=p?'Envoi…':txt; }
 
@@ -608,7 +627,8 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
   // after a command the status is also asked 1 s and 3 s later, in case the live connection is slow or frozen
   function pendPoll(){ [1000,3000].forEach(function(d){ setTimeout(function(){ if(PEND.mode || Object.keys(PEND.tile).length) poll(); },d); }); }
   // Couleur de l'éclairage : le spa passe à l'effet suivant à chaque allumage ; le bouton éteint puis rallume.
-  function lcRender(){ $('lcNext').disabled=+S.lcb>0; }
+  // Lumière éteinte, il ferait la même chose que la tuile Éclairage : il est grisé.
+  function lcRender(){ var occ=+S.lcb>0, env=typeof PEND==='object' && !!PEND.tile.light; $('lum').classList.toggle('on',!!S.light); $('lum').classList.toggle('pend',env); $('lcNext').disabled=occ||env||!S.light; $('lcTx').textContent=occ?'Change-\nment…':'Changer\nde couleur'; }
   $('lcNext').onclick=function(){ api('/api/couleur?a=next').then(function(r){ toast(r.ok?'Changement de couleur…':refus(r,'La commande a échoué')); if(r.ok) setTimeout(poll,800); }); };
   ['jet1','jet2','jet3','aux','light'].forEach(function(k){ $(k).onclick=function(){ PEND.tile[k]={t:Date.now(), v:tileVal(k)}; render(); cmd(k, featName(k)); pendPoll(); }; });
   var modeOrdre=0;   // un nouveau choix de mode arrête une annulation en attente
@@ -1205,14 +1225,17 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 
   function applyCfg(){
     $('spa_title').textContent=CFG.title; document.title=CFG.title; $('appTitle').setAttribute('content',CFG.title);
-    var anyTile=false;
+    var vu={};
     ['jet1','jet2','jet3','aux','light'].forEach(function(k){
       var f=feat(k), el=$(k), v=f.v && (k!=='jet3' || hasJet3()) && (k!=='aux' || hasKey('aux'));
       el.querySelector('.name').textContent=f.n;
       el.classList.toggle('hide',!v);
-      if(v) anyTile=true;
+      vu[k]=v;
     });
-    $('tiles').classList.toggle('hide',!anyTile);
+    $('lum').classList.toggle('hide',!vu.light);   // « Changer de couleur » part avec la tuile Éclairage
+    $('eqPompes').classList.toggle('hide',!(vu.jet1||vu.jet2||vu.jet3));
+    $('eqBas').classList.toggle('hide',!(vu.aux||vu.light)); $('eqBas').classList.toggle('seul',!(vu.aux&&vu.light));
+    $('eqCard').classList.toggle('hide',!(vu.jet1||vu.jet2||vu.jet3||vu.aux||vu.light));
     $('modeLabel').textContent=feat('mode').n; $('modeCard').classList.toggle('hide',!feat('mode').v);
     $('modes').classList.toggle('hide',!feat('modes').v); $('modeCard').classList.toggle('nomodes',!feat('modes').v);
     $('graphLabel').textContent=feat('graph').n; $('graphCard').classList.toggle('hide',!feat('graph').v);
