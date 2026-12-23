@@ -2,6 +2,16 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.13
+
+- **Dépannage** est une ligne de la carte « Le spa » ; le code d'accès se tape directement à droite et la page s'ouvre au dernier chiffre.
+- **Essai des touches sans attente ni confirmation** : un appui, un envoi. Les touches de menu (Warm, Cool, Time, Mode/Prog) demandent deux appuis en moins de 3 s environ : l'ancienne attente de 10 s les en empêchait.
+- **Clavier simulé au choix** : ML700, ML400, compatible ML5xx ou un identifiant libre de 3 octets. Le module calcule la fin de la trame. Touches 00 à 0F, et un champ pour une autre touche.
+- État du spa en direct, dernière trame et liste des essais avec l'écho et l'effet, à copier.
+- **Libellé modifiable pour chaque touche et chaque clavier**, enregistré dans le module (200 au plus, hors sauvegarde des paramètres).
+- Une touche essayée que le spa ignore est abandonnée au bout de 1,5 s au lieu de 10, sans vider la file.
+- Attention aux suites rapides : Time, Jets 1, Warm verrouille le clavier (Time, Jets 1, Cool le déverrouille) ; Warm ou Cool puis Jets 2 arrête le spa jusqu'à 1 h ; Warm, Jets 1, Light mène au test du différentiel.
+
 ## 5.6.12
 
 - **Équipements sur deux lignes** : les pompes en haut, Blower et Éclairage en dessous. Une tuile désactivée dans les réglages laisse sa place aux autres de sa ligne.

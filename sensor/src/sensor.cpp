@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.6.12"
+#define FW_VERSION "5.6.13"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -150,6 +150,7 @@ const unsigned long readBytesTimeout = 2500;  // Timeout in microseconds (2.5 ms
 // A command the controller never acknowledges used to be resent forever, and while the queue was not
 // empty the page was not served at all, so the module looked frozen. Now:
 #define CMD_TIMEOUT_MS 10000UL        // drop the queue if the first command gets no answer in 10 s
+#define TEST_TIMEOUT_MS 1500UL        // a key tried from Dépannage: given up sooner, alone, so the next ones can go
 #define WEB_SLICE_MS 1000UL           // serve the page at least once a second, even while sending
 #define SINGLE_CMD_QUEUE_MAX 5        // page buttons are refused while this many commands wait
 #define WS_STATUS_MS 250UL            // the WebSocket status is rebuilt (and sent if it changed) at most this often
@@ -178,6 +179,12 @@ int spaHour = -1;                     // spa clock from bytes 14-15 (-1: not set
 int spaMin = -1;
 unsigned long faAt = 0;               // millis() of the last FA frame
 uint32_t cmdAckCount = 0;             // commands acknowledged by the controller since boot
+// Keys tried from Dépannage: number of the last one queued, of the last one finished, and the last results (several
+// can finish between two statuses): the echo ("0d"), "-" no answer, "!" lost (selection signal), "x" cancelled.
+#define TEST_KEEP 6
+uint32_t testSeq = 0;
+uint32_t testDone = 0;
+char testRes[TEST_KEEP][3] = {""};   // result of test n: [n % TEST_KEEP]
 bool kbProc = false;                  // a key sequence (clock setting, filter read-out) is running
 bool seqProc = false;                 // a mode + set-point sequence is running (veille.h)
 struct Bath {                        // bath planned with "Prêt pour…" (bath.h)
@@ -214,14 +221,14 @@ bool setTargetTemperature(float temperatureFloat);
 void setModeIdx(int m);
 void setOption(int currentIndex, int targetIndex, int options, const String& command);
 String cmdName(const String& hex);
-bool queueKey(const String& hex);
+bool queueKey(const String& hex, bool test = false);
 extern int lcIdx;
 void pumpSeen(int i, int from, int to);
 void journalEquip(const uint8_t niv[4], uint8_t cycles, bool chauffe);  // couleur.h
 unsigned long pumpOnMs[2] = {0, 0};  // depuis quand la pompe tourne (0 = arrêtée)
 extern int lcPresses;
 String headHex();
-void dropHead();
+void dropHead(const char* res);
 int queueClear();
 void restartWith(const String& why);
 void attachPanelInterrupt();
@@ -240,6 +247,7 @@ extern bool finPend, finSeq;          // finish.h
 #include "keys.h"
 #include "veille.h"
 #include "histfile.h"
+#include "labels.h"
 #include "bath.h"
 #include "finish.h"
 #include "spaclock.h"
@@ -311,16 +319,17 @@ String cmdName(const String& hex) {
 
 // Queue one button press. The code is checked here (18 hex characters, "fb06…"): a bad code can no longer
 // reach the bus or overflow the 9-byte send buffer.
-bool queueKey(const String& hex) {
+bool queueKey(const String& hex, bool test) {
     uint8_t f[GL_FB_LEN];
     if (!glParseKey(hex.c_str(), f)) {
         logAdd('E', "Code de touche invalide, ignoré : '" + hex.substring(0, 40) + "'");
         return false;
     }
-    if (!sendBuffer.enqueue(f)) {
+    if (!sendBuffer.enqueue(f, test)) {
         logAdd('E', "File de commandes pleine, " + cmdName(hex) + " ignorée");
         return false;
     }
+    if (test) testSeq++;
     return true;
 }
 
@@ -333,8 +342,16 @@ String headHex() {
     return String(h);
 }
 
-// Remove the first queued command (sent and accepted, or given up)
-void dropHead() {
+void testEnd(const char* res) {
+    testDone++;
+    strlcpy(testRes[testDone % TEST_KEEP], res, sizeof(testRes[0]));
+}
+
+// Remove the first queued command (sent and accepted, or given up). res: result shown if it was a key test
+void dropHead(const char* res) {
+    if (sendBuffer.headIsTest()) {
+        testEnd(res);
+    }
     sendBuffer.dequeue();
     commandPending = false;
     headSince = 0;
@@ -343,6 +360,7 @@ void dropHead() {
 
 int queueClear() {
     int n = sendBuffer.itemCount();
+    while (testDone != testSeq) testEnd("x");
     sendBuffer.clear();
     commandPending = false;
     headSince = 0;
@@ -450,6 +468,11 @@ void watchdogTick() {
     if (!sendBuffer.isEmpty()) {
         if (headSince == 0) {
             headSince = now;
+        } else if (sendBuffer.headIsTest()) {
+            if (now - headSince > TEST_TIMEOUT_MS) {
+                logAdd('W', "Essai sans réponse du spa : " + headHex() + " (" + String(headTries) + " envois)");
+                dropHead("-");
+            }
         } else if (now - headSince > CMD_TIMEOUT_MS) {
             String h = headHex();
             String why = headTries == 0 ? " (notre tour n'est pas venu, vérifiez le signal de sélection, circuit 2)" : " (le spa n'a pas répondu)";
@@ -607,6 +630,9 @@ void setup() {
         {"/api/queue/clear", HTTP_POST, handleApiQueueClear, true},
         {"/api/restart", HTTP_POST, handleApiRestart, true},
         {"/api/sendhex", HTTP_POST, handleApiSendHex, true},
+        {"/api/key/test", HTTP_POST, handleApiKeyTest, true},
+        {"/api/labels", HTTP_GET, handleApiLabelsGet, false},
+        {"/api/labels", HTTP_POST, handleApiLabelsPost, true},
         {"/api/spy", HTTP_GET, handleApiSpy, false},
         {"/api/spy/mode", HTTP_POST, handleApiSpyMode, true},
         {"/api/spy/clear", HTTP_POST, handleApiSpyClear, true},
@@ -917,7 +943,9 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
             // 5.5.3 : le journal ne garde que l'important ; une commande acceptée du premier coup n'y va plus (le
             // résultat est écrit par l'action qui l'a demandée, les échecs en E). Plusieurs envois : on le note.
             if (headTries > 1) logAdd('T', "Acceptée : " + cmdName(h) + " après " + String(headTries) + " envois");
-            dropHead();
+            char e[3];
+            glHex(s.cmd, 0, 1, e);
+            dropHead(e);
             cmdAckCount++;
             cmdTimeUs = (int)timeSinceMsgStart;
         }
@@ -1080,7 +1108,7 @@ void sendCommand() {
     if (lost) {
         logAdd('E', "Signal de sélection changé pendant l'envoi, " + cmdName(hx) + " perdue");
         delayTime = DELAY_TIME_DEFAULT;
-        dropHead();
+        dropHead("!");
     }
 }
 

@@ -69,7 +69,7 @@ struct JsonBuf {
 
 // Live status, sent over the WebSocket when it changes (and by /api/status). Only what changes while the
 // module runs: the fixed information (version, network, restarts) is in /api/info.
-#define STATUS_JSON_MAX 1100
+#define STATUS_JSON_MAX 1200
 size_t statusJson(char* out, size_t cap) {
   JsonBuf j(out, cap);
   j.raw("{\"type\":\"status\",\"data\":{");
@@ -80,6 +80,16 @@ size_t statusJson(char* out, size_t cap) {
   }
   j.num("ack", cmdAckCount);             // commands accepted, and the last echo (key tests)
   j.str("echo", haRaw3);
+  j.num("tn", testDone);                 // keys tried from Dépannage: last one finished, and the last results
+  {
+    char te[TEST_KEEP * 3 + 1] = "";
+    uint32_t first = testDone > TEST_KEEP ? testDone - TEST_KEEP + 1 : 1;
+    for (uint32_t i = first; i <= testDone; i++) {
+      if (i > first) strlcat(te, ",", sizeof(te));
+      strlcat(te, testRes[i % TEST_KEEP], sizeof(te));
+    }
+    j.str("te", te);
+  }
   j.key("target"); j.fmt("\"%.1f\"", tubTargetTemp);
   j.boolean("heater", heaterState);
   j.num("heat", heaterVal);
@@ -383,7 +393,28 @@ void handleApiSendHex() {
     return;
   }
   logAdd('W', "Page : test du code " + h);
-  sendApiResult(queueKey(h), h);
+  sendApiResult(queueKey(h, true), h);
+}
+
+// POST /api/key/test?id=64d406&k=0a - press key k (00 to ff) as the panel "id"; the frame is completed here.
+// msg: number of this test, found again in the status (tn, te) once it is finished.
+void handleApiKeyTest() {
+  uint8_t id[3], k, f[GL_FB_LEN];
+  if (!glHexBytes(webserver.arg("id").c_str(), id, 3) || !glHexBytes(webserver.arg("k").c_str(), &k, 1)) {
+    sendApiResult(false, "bad code");
+    return;
+  }
+  String why = cmdGuard();
+  if (why.length()) {
+    sendApiResult(false, why);
+    return;
+  }
+  glMakeKey(id, k, f);
+  char h[GL_FB_LEN * 2 + 1];
+  glHex(f, 0, GL_FB_LEN, h);
+  bool ok = queueKey(h, true);
+  logAdd('W', String("Page : essai ") + h);
+  sendApiResult(ok, ok ? String(testSeq) : String("busy"));
 }
 
 // ---------------------------------------------------------------------------

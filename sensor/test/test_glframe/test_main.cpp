@@ -265,6 +265,52 @@ void test_check_byte() {
   }
 }
 
+// Frames recorded on the spa or accepted by it, rebuilt from the panel id and the key
+void test_make_key() {
+  const char* fr[] = {"fb0664d4060000ff40", "fb0664d4060001fe52", "fb0664d4060002fd64", "fb0664d4060004fb08",
+                      "fb0664d406000af5f4", "fb0664d406000df28a", "fb0603450e0002fd50", "fb0603450e000af5c0",
+                      "fb06034306000af57a", "fb060343060007f8b0", "fb06112233000af592"};
+  for (const char* h : fr) {
+    uint8_t want[GL_FB_LEN], got[GL_FB_LEN];
+    TEST_ASSERT_TRUE(glParseKey(h, want));
+    glMakeKey(want + 2, want[6], got);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, GL_FB_LEN);
+    TEST_ASSERT_TRUE(glCheckOk(got, GL_FB_LEN));
+  }
+  uint8_t b[3];
+  TEST_ASSERT_TRUE(glHexBytes("64D40a", b, 3));
+  TEST_ASSERT_EQUAL_HEX8(0x0a, b[2]);
+  TEST_ASSERT_FALSE(glHexBytes("64d4", b, 3));
+  TEST_ASSERT_FALSE(glHexBytes("64d4zz", b, 3));
+}
+
+void test_queue_test_flag() {
+  GlCmdQueue<2> q;
+  uint8_t f[GL_FB_LEN] = {0xFB, 0x06};
+  TEST_ASSERT_FALSE(q.headIsTest());
+  q.enqueue(f, true);
+  q.enqueue(f);
+  TEST_ASSERT_TRUE(q.headIsTest());
+  q.dequeue();
+  TEST_ASSERT_FALSE(q.headIsTest());
+  q.enqueue(f);   // the slot of the test is used again
+  q.dequeue();
+  TEST_ASSERT_FALSE(q.headIsTest());
+}
+
+void test_labels() {
+  std::string s;
+  TEST_ASSERT_EQUAL(1, glLabelSet(s, "64d4060a\t", "Pompe 3", 2));
+  TEST_ASSERT_EQUAL(1, glLabelSet(s, "0343060a\t", "Blower", 2));
+  TEST_ASSERT_EQUAL(-1, glLabelSet(s, "64d4060b\t", "Lampe", 2));
+  TEST_ASSERT_EQUAL(0, glLabelSet(s, "0343060a\t", "Blower", 2));
+  TEST_ASSERT_EQUAL(1, glLabelSet(s, "64d4060a\t", "Jets", 2));
+  TEST_ASSERT_EQUAL_STRING("64d4060a\tJets\n0343060a\tBlower\n", s.c_str());
+  TEST_ASSERT_EQUAL(1, glLabelSet(s, "64d4060a\t", "", 2));
+  TEST_ASSERT_EQUAL(0, glLabelSet(s, "64d4060a\t", "", 2));
+  TEST_ASSERT_EQUAL_STRING("0343060a\tBlower\n", s.c_str());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_same_as_v2_on_captures);
@@ -275,5 +321,8 @@ int main(int, char**) {
   RUN_TEST(test_frame_len_and_hex);
   RUN_TEST(test_reject_short_or_wrong_frames);
   RUN_TEST(test_check_byte);
+  RUN_TEST(test_make_key);
+  RUN_TEST(test_queue_test_flag);
+  RUN_TEST(test_labels);
   return UNITY_END();
 }
