@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.6.9"
+#define FW_VERSION "5.6.10"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -78,7 +78,49 @@ int delayTime = DELAY_TIME_DEFAULT;
 
 #include "constants.h"
 
-WebSocketsServer webSocket = WebSocketsServer(81);
+// 5.6.10 : un téléphone parti sans fermer la page (hors du Wi-Fi, écran verrouillé) ne lit plus. broadcastTXT() attendait
+// 10 s à chaque envoi, tant que le réseau n'abandonnait pas la connexion (9 min le 23/12) : bus non lu, commandes perdues.
+// Ici, un appareil dont le tampon est plein est sauté, sans attendre, et déconnecté au bout de 5 s.
+void logAdd(char type, const String& msg);
+class ServeurEtat : public WebSocketsServer {
+  public:
+    explicit ServeurEtat(uint16_t port) : WebSocketsServer(port) {}
+    // Rend false si un appareil a été sauté : l'état lui sera représenté au tour suivant.
+    bool diffuser(const char* d, size_t n) {
+        bool tous = true;
+        for (uint8_t i = 0; i < WEBSOCKETS_SERVER_CLIENT_MAX; i++) {
+            WSclient_t* c = &_clients[i];
+            if (!clientIsConnected(c) || c->status != WSC_CONNECTED) {
+                pleinDepuis_[i] = 0;
+                continue;
+            }
+            // Prêt à écrire : lwIP garantit alors plus de 2,8 Ko libres, l'état (1,1 Ko au plus) part d'un coup.
+            int fd = c->tcp->fd();
+            fd_set pret;
+            FD_ZERO(&pret);
+            if (fd >= 0) FD_SET(fd, &pret);
+            struct timeval zero = {0, 0};
+            if (fd >= 0 && select(fd + 1, nullptr, &pret, nullptr, &zero) > 0) {
+                pleinDepuis_[i] = 0;
+                sendTXT(i, d, n);
+                continue;
+            }
+            tous = false;
+            if (!pleinDepuis_[i]) {
+                pleinDepuis_[i] = millis() | 1;
+            } else if (millis() - pleinDepuis_[i] > 5000) {
+                pleinDepuis_[i] = 0;
+                logAdd('S', "Page déconnectée : " + c->tcp->remoteIP().toString() + " ne lit plus l'état du spa");
+                clientDisconnect(c);  // sans message de fermeture : il attendrait lui aussi 10 s
+            }
+        }
+        return tous;
+    }
+
+  private:
+    unsigned long pleinDepuis_[WEBSOCKETS_SERVER_CLIENT_MAX] = {};
+};
+ServeurEtat webSocket(81);
 
 int pump1State = 0;
 int pump2State = 0;
@@ -777,8 +819,7 @@ void loop() {
                     static char sent[STATUS_JSON_MAX] = "";
                     size_t n = statusJson(cur, sizeof(cur));
                     if (strcmp(cur, sent) != 0) {
-                        webSocket.broadcastTXT(cur, n);
-                        memcpy(sent, cur, n + 1);
+                        if (webSocket.diffuser(cur, n)) memcpy(sent, cur, n + 1);
                     }
                 }
             }
