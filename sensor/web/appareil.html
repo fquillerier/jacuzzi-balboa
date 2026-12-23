@@ -19,7 +19,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 .kbi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
 .kbi button{border:1px solid var(--line);border-radius:14px;min-height:52px;background:var(--card);color:var(--text);font:700 14px system-ui,sans-serif;cursor:pointer;padding:4px 2px}.kbi small{display:block;font:500 11px var(--mono);color:var(--muted);margin-top:2px}
 .kbi button.sel{background:var(--chip);border-color:var(--chip);color:var(--chip-tx)}.kbi button.sel small{color:inherit}
-#kbId{width:100%;margin-top:8px;font-family:var(--mono);letter-spacing:2px;text-transform:uppercase}#kbId.bad{border-color:var(--hi)}
+#kbId,.kbid{width:100%;margin-top:8px;font-family:var(--mono);letter-spacing:2px;text-transform:uppercase}#kbId.bad,.kbid.bad{border-color:var(--hi)}
 .klive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}.klive div{background:var(--bg);border-radius:11px;padding:6px 9px;font-size:13px;font-weight:700;min-width:0;overflow-wrap:anywhere}.klive small{display:block;font-size:11px;font-weight:500;color:var(--muted)}.klive .ch{background:var(--accent-bg);color:var(--accent)}
 .khd{display:flex;align-items:center;justify-content:space-between;gap:8px}.khd .pill.sel{background:var(--accent);color:var(--on-acc);border-color:var(--accent)}
 .kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
@@ -30,6 +30,10 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 .kgrid.ren button{border:1.5px dashed var(--accent);background:var(--card);color:var(--text)}.kgrid.ren i{color:var(--accent);font-size:14px}
 .ktr{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px;font:600 13px var(--mono)}.ktr span{padding:4px 6px;border-radius:7px;background:var(--seg)}.ktr .a{background:var(--eco-bg);color:var(--eco)}.ktr .b{background:var(--accent-bg);color:var(--accent)}
 .kes{display:grid;grid-template-columns:60px 78px minmax(0,1fr);gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.kes:last-child{border-bottom:0}.kes .t{color:var(--muted);font-size:12px}.kes code{font:600 12px var(--mono)}
+.abrow{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.abrow:last-child{border-bottom:0}
+.abrow .n{flex:1;font-size:15px;font-weight:600;min-width:0}.abrow .n small{display:block;font-size:12px;color:var(--warm)}.abrow .c{font-size:13px;font-weight:600;color:var(--muted)}.abrow .c b{font:700 14px var(--mono);color:var(--text)}
+.absh{max-height:94vh;max-height:94dvh;overflow-y:auto;gap:10px}.absh .kgrid button{min-height:52px}.absh .kbid{margin:0}.absh .hide{display:none}#abTitle{outline:none}@media(max-width:359px){.kgrid span{font-size:10.5px}}.ab2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.absh .btn{min-height:46px;white-space:normal}
+.abmsg{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600}.abmsg.ok{background:var(--accent-bg);color:var(--accent)}
 details.kfold{padding-top:0;padding-bottom:0}details.kfold>summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;font-size:15px;font-weight:600;cursor:pointer;list-style:none}details.kfold>summary::-webkit-details-marker{display:none}details.kfold>summary::after{content:"›";color:var(--muted);font-size:20px}details.kfold[open]>summary::after{transform:rotate(90deg)}details.kfold[open]{padding-bottom:16px}
 /* 5.6.12 : équipements sur deux lignes (pompes, puis blower et éclairage) ; « Changer de couleur » dans la tuile Éclairage */
 .eq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.eq+.eq{margin-top:8px}.eq.hide+.eq{margin-top:0}
@@ -83,8 +87,8 @@ details.kfold{padding-top:0;padding-bottom:0}details.kfold>summary{display:flex;
       <button class="round tstep" id="plus" aria-label="Monter la consigne">+</button>
     </div>
     <div class="sub" id="targetHint"></div>
-    <div class="small hide" id="invHint" style="margin-top:6px">Affichage du spa inversé. Rappuyez pour le remettre à l'endroit.</div>
-    <button class="invlnk" id="invBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverser l'affichage du spa</button>
+    <div class="small hide" id="invHint" style="margin-top:6px">Écran du spa inversé. Rappuyez pour le remettre à l'endroit.</div>
+    <button class="invlnk" id="invBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverser l'écran du spa</button>
   </section>
   <section class="card" id="eqCard">
     <div class="label">Équipements</div>
@@ -254,24 +258,19 @@ de couleur</span></button>
       <div id="kbLog"></div>
     </section>
     <section class="card selrow"><span class="dot" id="selDot"></span><span id="selTxt">Signal de sélection : en attente</span></section>
-    <details class="card kfold" id="tkFree"><summary>Associer les touches à l'application</summary>
-      <p class="small" style="margin:0 0 8px">Ce que fait chaque touche du ML700. L'application enverra ces codes pour ses boutons.</p>
-      <div id="tkRows"></div>
-      <div class="label" style="margin-top:14px">Combinaison retenue</div>
-      <div id="tkSum"></div>
-      <p class="small">Si une touche a deux codes, l'application garde celui qu'elle utilise déjà s'il en fait partie, sinon le premier. Option et Fiber n'ont pas de fonction dans l'application.</p>
-      <button class="btn primary" id="tkApply">Appliquer ces codes à l'application</button>
-      <button class="btn sm" id="tkReset">Revenir aux résultats relevés</button>
-    </details>
-    <details class="card kfold"><summary>Codes et apprentissage guidé</summary>
-      <p class="small" style="margin:4px 0 6px">Codes envoyés au spa pour chaque touche du clavier. Le plus simple : l'<b>apprentissage guidé</b>, qui vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste. Un champ vide remet le code par défaut.</p>
-      <button class="btn primary" id="lnStart">Apprentissage guidé des touches</button>
+    <section class="card">
+      <div class="label">Boutons de l'application</div>
+      <p class="small" style="margin:6px 0 4px">Touche envoyée au spa par chaque bouton de la page et de Home Assistant.</p>
+      <div id="abRows"></div>
+    </section>
+    <details class="card kfold"><summary>Apprentissage guidé</summary>
+      <p class="small" style="margin:4px 0 10px">La page vous fait appuyer sur chaque touche du clavier du spa, relève son code, le compare au code enregistré et le teste.</p>
+      <button class="btn primary" id="lnStart">Démarrer l'apprentissage</button>
       <div id="learn" class="learn" hidden></div>
-      <div id="keyRows"></div>
     </details>
     <details class="card kfold"><summary>Capturer les touches du clavier</summary>
       <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
-      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Jets 3" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
+      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Pompe 3 (Jets 3)" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
       <p class="small" style="margin:6px 0 0">Cochez, appuyez sur une touche du clavier du spa, puis notez ce que vous avez pressé. Les lignes apparaissent dans le journal (Plus › État du module), lettre « P » pour le clavier, « R » pour les trames.</p>
     </details>
     <p class="small" style="margin:4px">Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.</p>
@@ -305,6 +304,20 @@ de couleur</span></button>
     </div>
   </section>
   <div id="schedBox" hidden></div>
+<div class="sheetbg hide" id="abBg" role="dialog" aria-modal="true" aria-labelledby="abTitle">
+  <div class="sheet absh">
+    <div class="grab"></div>
+    <div class="sht"><span id="abTitle" tabindex="-1"></span></div>
+    <p class="small" id="abSub" style="margin:0"></p>
+    <div class="kbi" id="abIds" style="margin:0"></div>
+    <input type="text" id="abId" class="kbid hide" maxlength="8" placeholder="11 22 33" autocomplete="off" spellcheck="false" aria-label="Identifiant du clavier, 3 octets">
+    <div class="kgrid" id="abKeys" style="margin:0"></div>
+    <div class="abmsg hide" id="abWarn"></div>
+    <div class="abmsg ok hide" id="abRes" role="status"></div>
+    <div class="ab2"><button class="btn" id="abTry">Essayer</button><button class="btn primary" id="abSave">Enregistrer</button></div>
+    <div class="ab2"><button class="btn" id="abDef">Code par défaut</button><button class="btn ghost" id="abNo">Fermer</button></div>
+  </div>
+</div>
 <div class="sheetbg hide" id="lbBg" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
   <form class="sheet" id="lbForm">
     <div class="grab"></div>
@@ -446,7 +459,7 @@ de couleur</span></button>
       $('targetHint').textContent='Envoi…';
     } else if (tgt===null){
       $('target').textContent='--'; $('target').className='tval';
-      $('targetHint').textContent='Lecture en cours : le module appuie une fois sur Warm, ce qui affiche la consigne sans la modifier.';
+      $('targetHint').textContent='Lecture en cours : le module appuie une fois sur Chaud, ce qui affiche la consigne sans la modifier.';
     } else {
       $('target').textContent = tgt.toFixed(1).replace('.',',')+' °C'; $('target').className='tval';
       $('targetHint').textContent='';
@@ -925,62 +938,11 @@ de couleur</span></button>
   var KEYS=[];
   function hasKey(id){ var k=KEYS.filter(function(x){ return x.id===id; })[0]; return !!(k&&k.code); }
   function hasJet3(){ if(S.jet3!==undefined) return !!S.jet3; var k=KEYS.filter(function(x){ return x.id==='jet3'; })[0]; return !!(k&&k.code); }
-  function loadKeys(){ api('/api/keys').then(function(r){ if(r && r.keys){ KEYS=r.keys; renderKeys(); applyCfg(); } }); }
-  // Codes found on this spa (GL8000 + ML700, tests of 2026-12-02), offered as alternatives ("doubles")
-  var KEY_ALT={
-    light:[{h:'fb0664d406000bf4e6', t:'code 0B du ML700 · lumière (écho 12)'},{h:'fb0664d4060009f6c2', t:'code 09 · allume aussi la lumière (écho 14), peut-être « Fiber »'},{h:'fb0603450e0009f6f6', t:'ancien code (clavier GL2000)'}],
-    jet3:[{h:'fb0664d406000af5f4', t:'code 0A du ML700 · pompe 3 (écho 0d)'},{h:'fb0664d4060008f7d0', t:'code 08 · même écho 0d : doublon'},{h:'fb0603450e000af5c0', t:'ancien code (en-tête GL2000)'}],
-    jet1:[{h:'fb0664d4060006f92c', t:'code 06 du ML700 · pompe 1, 2 vitesses (écho 0b)'},{h:'fb060343060006f9a2', t:'ancien code'}],
-    jet2:[{h:'fb0664d4060007f83e', t:'code 07 du ML700 · Jets 2 (écho 0c)'},{h:'fb060343060007f8b0', t:'ancien code'}],
-    up:[{h:'fb0664d4060001fe52', t:'code 01 du ML700 · Warm (écho 01)'},{h:'fb0603450e0001fe66', t:'ancien code (GL2000)'}],
-    down:[{h:'fb0664d4060002fd64', t:'code 02 du ML700 · Cool (écho 02)'},{h:'fb0603450e0002fd50', t:'ancien code (GL2000)'}],
-    mode:[{h:'fb0664d4060004fb08', t:'code 04 du ML700 · Mode/Prog (écho 08)'},{h:'fb0603450e0004fb3c', t:'ancien code (GL2000)'}],
-    time:[{h:'fb0664d4060003fc76', t:'code 03 du ML700 · Time (écho 05)'}],
-    invert:[{h:'fb0664d406000df28a', t:'code 0D du ML700 · inverse l\'affichage (écho 09)'}],
-    aux:[{h:'fb06034306000af57a', t:'code 0A avec l\'en-tête du ML400 · blower (écho 10)'},{h:'fb0664d406000af5f4', t:'code 0A du ML700 : commande la pompe 3 sur ce spa'}]
-  };
-  var KEY_NOTE={
-    aux:'Le blower répond au code 0A avec l\'en-tête du clavier ML400 (034306), écho 10. Avec l\'en-tête du ML700, le même code démarre la pompe 3.'
-  };
-  function renderKeys(){
-    var box=$('keyRows'); box.textContent='';
-    KEYS.forEach(function(k){
-      var row=document.createElement('div'); row.className='krow';
-      var n=document.createElement('div'); n.className='kn'; n.textContent=k.name;
-      var inp=document.createElement('input'); inp.type='text'; inp.value=k.code; inp.maxLength=18; inp.placeholder=k.def||'inconnu : à capturer'; inp.setAttribute('autocomplete','off'); inp.setAttribute('aria-label','Code '+k.name);
-      var d=document.createElement('div'); d.className='kd'; d.textContent=k.code===k.def?(k.def?'code par défaut':'aucun code (touche inconnue)'):'modifié · défaut : '+(k.def||'aucun');
-      var save=document.createElement('button'); save.className='btn sm'; save.textContent='Enregistrer';
-      save.onclick=function(){
-        var h=inp.value.trim().toLowerCase();
-        if(h && !/^fb06[0-9a-f]{14}$/.test(h)){ toast('Code invalide : 18 caractères commençant par fb06'); return; }
-        var warn='';
-        if(/^fb06[0-9a-f]{14}$/i.test(h)){ var b6=parseInt(h.substr(12,2),16), b7=parseInt(h.substr(14,2),16); if((b6^b7)!==0xff) warn=' – attention : l\'octet 7 n\'est pas le complément de l\'octet 6, code peut-être mal recopié'; }
-        post('/api/keys?id='+k.id+'&h='+h).then(function(r){ toast(r.ok?('Code enregistré'+warn):'Code refusé'); loadKeys(); });
-      };
-      var test=document.createElement('button'); test.className='btn sm'; test.textContent='Tester';
-      test.onclick=function(){ var h=inp.value.trim().toLowerCase(); if(!/^fb06[0-9a-f]{14}$/.test(h)){ toast('Aucun code à tester'); return; } sendHex(h); };
-      row.appendChild(n); row.appendChild(inp); row.appendChild(d); row.appendChild(save); row.appendChild(test);
-      // other codes known for this function (doubles), from the tests on this spa
-      var alts=(KEY_ALT[k.id]||[]).filter(function(a){ return a.h!==k.code; });
-      if(KEY_NOTE[k.id]){ var nt=document.createElement('div'); nt.className='kd'; nt.style.color='var(--warn)'; nt.textContent=KEY_NOTE[k.id]; row.appendChild(nt); }
-      if(alts.length){
-        var al=document.createElement('div'); al.className='kalt'; al.textContent='Autres codes connus :';
-        alts.forEach(function(a){
-          var li=document.createElement('div'); li.className='kalt-i';
-          var c=document.createElement('code'); c.textContent=a.h; var t=document.createElement('span'); t.textContent=' '+a.t+' ';
-          var u=document.createElement('button'); u.className='btn sm'; u.style.margin='0'; u.textContent='Utiliser';
-          u.onclick=function(){ if(!conf('Utiliser '+a.h+' pour « '+k.name+' » ?')) return; post('/api/keys?id='+k.id+'&h='+a.h).then(function(r){ toast(r.ok?'Code enregistré':'Code refusé'); loadKeys(); }); };
-          var tb=document.createElement('button'); tb.className='btn sm'; tb.style.margin='0 0 0 4px'; tb.textContent='Tester'; tb.onclick=function(){ sendHex(a.h); };
-          li.appendChild(c); li.appendChild(t); li.appendChild(u); li.appendChild(tb); al.appendChild(li);
-        });
-        row.appendChild(al);
-      }
-      box.appendChild(row);
-    });
-  }
+  function loadKeys(){ api('/api/keys').then(function(r){ if(r && r.keys){ KEYS=r.keys; abRender(); applyCfg(); } }); }
 
   // ---- guided key learning ----
   var LN=null;
+  var LN_CLAV={up:'Warm',down:'Cool',mode:'Mode/Prog',light:'Light',jet1:'Jets 1',jet2:'Jets 2',jet3:'Jets 3',aux:'Blower',time:'Time'};   // printed on the ML700
   var LN_HINT={
     up:['L\'écran affiche la consigne, sans la changer.','Le spa doit afficher la consigne, comme avec la touche.'],
     down:['L\'écran affiche la consigne, sans la changer.','Le spa doit afficher la consigne.'],
@@ -988,7 +950,7 @@ de couleur</span></button>
     light:['L\'éclairage s\'allume ou s\'éteint.','L\'éclairage doit changer d\'état (rappuyez ensuite si besoin).'],
     jet1:['La pompe 1 démarre ou change de vitesse.','La pompe 1 doit démarrer ou changer de vitesse.'],
     jet2:['La pompe 2 démarre.','La pompe 2 doit démarrer ou s\'arrêter.'],
-    jet3:['La pompe 3 démarre. Si votre clavier n\'a pas de touche Jets 3, utilisez « Passer ».','La pompe 3 doit démarrer ou s\'arrêter.'],
+    jet3:['La pompe 3 démarre. Si votre clavier n\'a pas de touche Pompe 3 (Jets 3), utilisez « Passer ».','La pompe 3 doit démarrer ou s\'arrêter.'],
     aux:['Le blower démarre. S\'il a un bouton à part, hors du clavier (bouton à air), aucun code n\'arrivera : « Passer ».','Le blower doit démarrer ou s\'arrêter.'],
     time:['L\'écran affiche l\'heure du spa.','L\'écran doit afficher l\'heure.'],
     invert:['L\'affichage se retourne (pas de touche dédiée sur le ML700 : utilisez « Passer »).','L\'affichage doit se retourner ; renvoyez le code pour le remettre à l\'endroit.']
@@ -1045,7 +1007,7 @@ de couleur</span></button>
     var k=lnKey(), hint=LN_HINT[k.id]||['',''];
     box.appendChild(lnEl('h4','Touche '+(LN.i+1)+' / '+LN.keys.length+' : '+k.name));
     if(LN.phase==='wait'){
-      box.appendChild(lnEl('p','Appuyez une fois sur cette touche du clavier du spa.'));
+      box.appendChild(lnEl('p','Appuyez une fois sur cette touche du clavier du spa'+(LN_CLAV[k.id]?', marquée « '+LN_CLAV[k.id]+' » sur le ML700.':'.')));
       box.appendChild(lnEl('p','Attendu : '+hint[0],'small'));
       box.appendChild(lnEl('p','En attente du code…','small'));
       if(LN.note) box.appendChild(lnEl('p',LN.note,'small ko'));
@@ -1199,7 +1161,7 @@ de couleur</span></button>
 
   // ---- spa clock and filter cycle read-out ----
   var CK={job:'', timer:null};
-  var CK_ERR={nokey:'Code de touche manquant (Time, Mode, Warm ou Cool)',nopanel:'Signal de sélection non détecté',notime:'Heure exacte inconnue (pas d\'accès à Internet)',nospatime:'Heure du spa non lue : réglez-la une fois au clavier',busy:'Le spa n\'est pas au repos (menu ouvert ou commandes en cours), réessayez dans quelques secondes'};
+  var CK_ERR={nokey:'Code de touche manquant (Heure, Mode / Prog, Chaud ou Froid)',nopanel:'Signal de sélection non détecté',notime:'Heure exacte inconnue (pas d\'accès à Internet)',nospatime:'Heure du spa non lue : réglez-la une fois au clavier',busy:'Le spa n\'est pas au repos (menu ouvert ou commandes en cours), réessayez dans quelques secondes'};
   function loadClock(){
     api('/api/clock').then(function(r){
       if(!r || r.auto===undefined) return;
@@ -1242,7 +1204,7 @@ de couleur</span></button>
     var v={}, bad=false;
     ['f1s','f1e','f2s','f2e'].forEach(function(k){ v[k]=$(k).value; var m=fMin(v[k]); if(m===null||m%5) bad=true; });
     if(bad){ toast('Heures complètes, par pas de 5 min (ex. 08:00, 08:05…)'); return; }
-    if(!conf('Envoyer au spa : F1 '+v.f1s+'–'+v.f1e+', F2 '+v.f2s+'–'+v.f2e+' ('+fDur(v)+') ?\nLe module va appuyer sur Time, Mode/Prog, Warm et Cool : ne touchez pas au clavier du spa pendant environ une minute.')) return;
+    if(!conf('Envoyer au spa : F1 '+v.f1s+'–'+v.f1e+', F2 '+v.f2s+'–'+v.f2e+' ('+fDur(v)+') ?\nLe module va appuyer sur Heure, Mode / Prog, Chaud et Froid : ne touchez pas au clavier du spa pendant environ une minute.')) return;
     post('/api/filter/write?f1s='+v.f1s+'&f1e='+v.f1e+'&f2s='+v.f2s+'&f2e='+v.f2e).then(function(r){ toast(r.ok?'Réglage de la filtration lancé':(CK_ERR[r.msg]||'Impossible pour le moment')); CK.dirty=false; loadClock(); });
   };
   $('frRead').onclick=function(){ post('/api/clock/fread').then(function(r){ toast(r.ok?'Relevé lancé':(CK_ERR[r.msg]||'Impossible pour le moment')); loadClock(); }); };
@@ -1787,7 +1749,7 @@ de couleur</span></button>
   show=function(v){ if(v==='depannage' && !depOk()) v='plus'; socleShow(v); showTab(SOCLE.vue); };
   showTab(SOCLE.vue);
 
-  $('invBtn').onclick=function(){ post('/api/cmd?a=invert').then(function(r){ toast(r.ok?'Affichage du spa inversé':(r.msg==='no code'?'Code de la touche inconnu':refus(r,'Impossible pour le moment'))); if(r.ok){ $('invHint').classList.toggle('hide'); } }); };
+  $('invBtn').onclick=function(){ post('/api/cmd?a=invert').then(function(r){ toast(r.ok?'Écran du spa inversé':(r.msg==='no code'?'Code de la touche inconnu':refus(r,'Impossible pour le moment'))); if(r.ok){ $('invHint').classList.toggle('hide'); } }); };
   // format of the time, and language, from Réglages → Page
   function tfShow(){
     [].forEach.call($('tfSeg').querySelectorAll('button'),function(b){ b.classList.toggle('sel',(b.dataset.h==='12')===H12); });
@@ -1797,67 +1759,13 @@ de couleur</span></button>
   // check byte: same rule as glCheckByte (glframe.h)
   function kFrame(id,k){ var b=[0xfb,6,parseInt(id.substr(0,2),16),parseInt(id.substr(2,2),16),parseInt(id.substr(4,2),16),0,k,~k&255], r=0;
     b.forEach(function(x){ r^=x; r=(r^(r<<1)^(r<<2))&255; }); b.push(r^0xe2); return b.map(p2h).join(''); }
-  function tkHex(c){ return kFrame('64d406',parseInt(c,16)); }
   function p2h(n){ return (n<16?'0':'')+n.toString(16); }
-  var TK_ACTS=['À tester','Rien','Ignoré','Time','Warm','Cool','Mode/Prog','Jets 1','Jets 2','Jets 3','Option','Invert','Blower','Fiber','Light'];
-  var TK_KEY={'Warm':'up','Cool':'down','Mode/Prog':'mode','Time':'time','Jets 1':'jet1','Jets 2':'jet2','Jets 3':'jet3','Light':'light','Invert':'invert','Blower':'aux'};
-  // results measured on this spa on 2026-12-02 (echo sent back by the spa, and what was seen)
-  var TK_DEF={'01':['01','Warm'],'02':['02','Cool'],'03':['05','Time'],'04':['08','Mode/Prog'],'05':['03','Rien'],'06':['0b','Jets 1'],'07':['0c','Jets 2'],'08':['0d','Jets 3'],'09':['14','Light'],'0a':['0d','Jets 3'],'0b':['12','Light'],'0c':['13','Rien'],'0d':['09','Invert'],'0e':['-','Ignoré'],'0f':['1a','Rien']};
-  var TK_NOTE={'05':'affiche la température','08':'même écho que 0A','09':'allume la lumière (Fiber ?)'};
-  var TK={res:{}};
-  function tkLoad(){ TK.res={}; Object.keys(TK_DEF).forEach(function(c){ TK.res[c]={echo:TK_DEF[c][0], act:TK_DEF[c][1]}; }); try{ var x=JSON.parse(localStorage.getItem('tkRes3')||'{}'); Object.keys(x).forEach(function(c){ if(TK.res[c]) TK.res[c]=x[c]; }); }catch(e){} }
-  function tkSave(){ try{ localStorage.setItem('tkRes3',JSON.stringify(TK.res)); }catch(e){} }
-  function tkEcho(r){ return r.echo==='-'?'aucun écho':(r.echo?'écho '+r.echo:'pas encore testé'); }
-  function tkPlan(){
-    var by={}; Object.keys(TK.res).forEach(function(c){ var a=TK.res[c].act; if(['À tester','Rien','Ignoré'].indexOf(a)<0) (by[a]=by[a]||[]).push(c); });
-    return by;
-  }
-  function tkRender(){
-    var box=$('tkRows'); box.textContent='';
-    Object.keys(TK_DEF).forEach(function(c){
-      var r=TK.res[c], code=tkHex(c);
-      var row=document.createElement('div'); row.className='kg';
-      var kc=document.createElement('span'); kc.className='kc'; kc.textContent=c.toUpperCase(); kc.title=code;
-      var ke=document.createElement('span'); ke.className='ke'; ke.textContent=tkEcho(r)+(TK_NOTE[c]?' · '+TK_NOTE[c]:'');
-      var sel=document.createElement('select'); sel.setAttribute('aria-label','Ce que fait le code '+c.toUpperCase());
-      TK_ACTS.forEach(function(a){ var o=document.createElement('option'); o.value=o.textContent=a; sel.appendChild(o); });
-      sel.value=r.act; sel.onchange=function(){ r.act=sel.value; tkSave(); tkSum(); };
-      row.appendChild(kc); row.appendChild(ke); row.appendChild(sel); box.appendChild(row);
-    });
-    tkSum();
-  }
-  function tkSum(){
-    var by=tkPlan(), box=$('tkSum'); box.textContent='';
-    TK_ACTS.forEach(function(a){ if(!by[a]) return;
-      var d=document.createElement('div'); d.className='ksum';
-      var n=document.createElement('span'); n.textContent=a+(TK_KEY[a]?'':' (pas dans l\'application)');
-      var v=document.createElement('span'); var cd=document.createElement('code'); cd.textContent=by[a].map(function(c){return c.toUpperCase();}).join(', '); v.appendChild(cd);
-      if(by[a].length>1){ var x=document.createElement('span'); x.className='dbl'; x.textContent='double'; v.appendChild(x); }
-      d.appendChild(n); d.appendChild(v); box.appendChild(d); });
-    if(!box.firstChild) box.textContent='Aucun code affecté pour le moment.';
-  }
-  $('tkApply').onclick=function(){
-    var by=tkPlan(), ch=[];
-    Object.keys(TK_KEY).forEach(function(a){ if(!by[a]) return; var id=TK_KEY[a], k=KEYS.filter(function(x){return x.id===id;})[0]; if(!k) return;
-      var codes=by[a].map(tkHex), pick=codes.indexOf(k.code)>=0?k.code:codes[0];
-      if(pick!==k.code) ch.push({id:id, name:k.name, h:pick, c:by[a][codes.indexOf(pick)]}); });
-    if(!ch.length){ toast('L\'application utilise déjà ces codes'); return; }
-    if(!conf('Enregistrer dans le module :\n'+ch.map(function(x){ return '• '+x.name+' → code '+x.c.toUpperCase(); }).join('\n'))) return;
-    var i=0; (function next(){ if(i>=ch.length){ toast(ch.length+' code(s) enregistré(s)'); loadKeys(); return; }
-      var x=ch[i++]; post('/api/keys?id='+x.id+'&h='+x.h).then(function(r){ if(!r.ok) toast('Code refusé pour '+x.name); next(); }); })();
-  };
-  $('tkFree').addEventListener('toggle',function(){ if(this.open){ tkLoad(); tkRender(); } });
-  $('tkReset').onclick=function(){ if(!conf('Revenir aux résultats relevés le 02/12 (vos choix sur ce téléphone seront effacés) ?')) return; try{ localStorage.removeItem('tkRes3'); }catch(e){} tkLoad(); tkRender(); };
   var KB_IDS=[['ML700','64d406'],['ML400','034306'],['ML5xx','03450e']];
-  // names known on this spa (2026-12-02 and 2026-12-23), by panel id
-  var KB_DEF={
-    '64d406':{0:'Aucune touche',1:'Warm',2:'Cool',3:'Time',4:'Mode / Prog',5:'Temp. eau',6:'Pompe 1',7:'Pompe 2',8:'Pompe 3',9:'Lumière',10:'Pompe 3',11:'Lumière',12:'Sans effet',13:'Inverse écran',14:'Ignorée',15:'Sans effet'},
-    '034306':{0:'Aucune touche',10:'Blower'},
-    '03450e':{0:'Aucune touche',2:'Cool',10:'Pompe 3'},
-    '112233':{0:'Aucune touche',10:'Blower'}
-  };
-  var KB_ECHO={'64d406':{}, '034306':{10:'10'}, '03450e':{2:'02',10:'0d'}, '112233':{10:'10'}};
-  Object.keys(TK_DEF).forEach(function(c){ KB_ECHO['64d406'][parseInt(c,16)]=TK_DEF[c][0]; });
+  // names given by the tests on this spa (2026-12-02 and 2026-12-23), same words as the application's buttons
+  // 05: like 02, the first press shows the set point, the second lowers it
+  var KB_NOMS={0:'Rien',1:'Chaud',2:'Froid',3:'Heure',4:'Mode / Prog',5:'Froid',6:'Pompe 1',7:'Pompe 2',8:'Pompe 3',9:'Éclairage',10:'Pompe 3',11:'Éclairage',12:'Rien',13:'Inverser l\'écran',14:'Rien',15:'Rien'};
+  var KB_DEF={'64d406':KB_NOMS, '03450e':KB_NOMS, '034306':Object.assign({},KB_NOMS,{10:'Blower'}), '112233':{0:'Rien',10:'Blower'}};
+  var KB_ECHO={'64d406':{1:'01',2:'02',3:'05',4:'08',5:'03',6:'0b',7:'0c',8:'0d',9:'14',10:'0d',11:'12',12:'13',13:'09',14:'-',15:'1a'}, '034306':{10:'10'}, '03450e':{2:'02',10:'0d'}, '112233':{10:'10'}};
   var KB={sel:0, autre:'', ren:false, lab:null, last:-1, log:[], fin:null, k:null};
   try{ KB.sel=Math.min(3,Math.max(0,+localStorage.getItem('kbSel')||0)); KB.autre=localStorage.getItem('kbAutre')||''; }catch(e){}
   function kbMem(){ try{ localStorage.setItem('kbSel',KB.sel); localStorage.setItem('kbAutre',KB.autre); }catch(e){} }
@@ -1877,9 +1785,9 @@ de couleur</span></button>
   }
   $('kbId').oninput=function(){ var v=this.value.toLowerCase().replace(/\s/g,''); KB.autre=v; KB.last=-1; this.classList.toggle('bad',!/^[0-9a-f]{0,6}$/.test(v)); if(kbId()) kbMem(); kbKeysRender(); };
   function kbKeysRender(){
-    var box=$('kbKeys'), id=kbId(), ec=KB_ECHO[id]||{}, menu=id==='64d406'||id==='03450e'; box.textContent=''; box.classList.toggle('ren',KB.ren);
+    var box=$('kbKeys'), id=kbId(), ec=KB_ECHO[id]||{}, menu=KB_IDS.some(function(x){ return x[1]===id; }); box.textContent=''; box.classList.toggle('ren',KB.ren);
     for(var k=0;k<16;k++) (function(k){
-      var l=kbLabel(id,k), b=kbEl('button',(l&&!/^(Sans effet|Ignorée|Aucune touche)$/.test(l)?'':'u')+(menu&&k>0&&k<5?' m':'')+(k===KB.last?' act':'')); b.type='button';
+      var l=kbLabel(id,k), b=kbEl('button',(l&&!/^Rien$/.test(l)?'':'u')+(menu&&k>0&&k<6?' m':'')+(k===KB.last?' act':'')); b.type='button';
       var t=kbEl('b','',p2h(k).toUpperCase()); t.appendChild(kbEl('i','',KB.ren?'✎':(ec[k]||''))); b.appendChild(t); b.appendChild(kbEl('span','',l||'Non essayée'));
       b.onclick=function(){ if(KB.ren) lbOpen(k); else kbPress(k); };
       box.appendChild(b); })(k);
@@ -1892,23 +1800,25 @@ de couleur</span></button>
     ['Pompe 2',function(s){ return +s.p2l?'En marche':'Arrêtée'; }],
     ['Pompe 3',function(s){ return +s.p3?'En marche':'Arrêtée'; }],
     ['Blower',function(s){ return +s.bl?'En marche':'Arrêté'; }],
-    ['Lumière',function(s){ return s.light?'Allumée':'Éteinte'; }],
+    ['Éclairage',function(s){ return s.light?'Allumée':'Éteinte'; }],
     ['Signal',function(s){ return s.panel===true?'Reçu':'Absent'; }]];
   function kbLive(ch){ var box=$('kbLive'); box.textContent=''; KB_LIVE.forEach(function(x){ var d=kbEl('div',ch&&ch[x[0]]>Date.now()?'ch':''); d.appendChild(kbEl('small','',x[0])); d.appendChild(document.createTextNode(x[1](S))); box.appendChild(d); }); }
   function kbLogRender(){
+    abResult();
     var box=$('kbLog'); box.textContent=''; $('kbLogCard').classList.toggle('hide',!KB.log.length);
     KB.log.slice(0,30).forEach(function(e){ var r=kbEl('div','kes'); r.appendChild(kbEl('span','t',e.h)); var c=kbEl('code','',e.id.toUpperCase()+' '); c.appendChild(kbEl('b','',p2h(e.k).toUpperCase())); r.appendChild(c); r.appendChild(kbEl('span','',kbRes(e))); box.appendChild(r); });
   }
   function kbRes(e){ return e.r+(e.fx.length?' · '+e.fx.join(' · '):''); }
-  function kbPress(k){
-    var id=kbId(); if(!id){ toast('Identifiant incomplet : 3 octets'); $('kbId').focus(); return; }
+  function kbPress(k,autre){
+    var id=autre||kbId(); if(!id){ toast('Identifiant incomplet : 3 octets'); $('kbId').focus(); return; }
     var f=kFrame(id,k), e={id:id, k:k, f:f, h:new Date().toLocaleTimeString('fr-FR'), r:'envoi…', fx:[], n:0};
-    KB.last=k; KB.log.unshift(e); if(KB.log.length>200) KB.log.pop();
+    if(id===kbId()) KB.last=k; KB.log.unshift(e); if(KB.log.length>200) KB.log.pop();
     var box=$('kbFrame'); box.textContent=''; [['',f.substr(0,4)],['a',f.substr(4,6)],['',f.substr(10,2)],['b',f.substr(12,2)],['',f.substr(14,2)],['',f.substr(16,2)]].forEach(function(x){ box.appendChild(kbEl('span',x[0],x[1].toUpperCase().replace(/(..)(?=.)/g,'$1 '))); });
     $('kbFrameCard').classList.remove('hide'); kbKeysRender(); kbLogRender();
     post('/api/key/test?id='+id+'&k='+p2h(k)).then(function(r){
       if(!r.ok){ e.r='non envoyée : '+(r.msg==='busy'?'module occupé':r.msg==='nopanel'?'signal de sélection absent':r.msg==='offline'?'module injoignable':r.msg); kbLogRender(); return; }
       e.n=+r.msg; kbResults(); });
+    return e;
   }
   // results of the last tests: S.tn = number of the last one finished, S.te = the last results, the newest at the end
   function kbResults(){
@@ -1951,8 +1861,55 @@ de couleur</span></button>
   $('lbDef').onclick=function(){ lbSend(''); }; $('lbNo').onclick=lbClose;
   $('lbBg').onclick=function(e){ if(e.target===this) lbClose(); };
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') lbClose(); });
-  function kbOpen(){ kbIdsRender(); kbKeysRender(); kbLive(); kbLogRender(); lbLoad(); }
-  tkLoad();
+  // ---- the application's buttons: panel and key sent by each one (stored in the module, /api/keys) ----
+  var AB=null;   // the button being set: {b: its KEYS entry, sel, autre, k, e: last try}
+  function abNom(b){ return b.id!=='mode' && FEATS.some(function(x){ return x.k===b.id; })?featName(b.id):b.name; }
+  function abDec(h){ return /^fb06[0-9a-f]{14}$/.test(h||'')?{id:h.substr(4,6), k:parseInt(h.substr(12,2),16)}:null; }
+  function abRole(h){ var d=abDec(h); return d&&KB_DEF[d.id]?KB_DEF[d.id][d.k]||'':''; }   // what the key does on this spa
+  function abRender(){
+    var box=$('abRows'); box.textContent='';
+    ['jet1','jet2','jet3','aux','light','up','down','mode','time','invert'].forEach(function(id){
+      var b=KEYS.filter(function(x){ return x.id===id; })[0]; if(!b) return;
+      var r=kbEl('button','abrow'), n=kbEl('span','n',abNom(b)), c=kbEl('span','c'), d=abDec(b.code); r.type='button';
+      if(b.code!==b.def) n.appendChild(kbEl('small','','modifié'));
+      if(d){ c.textContent=kbNom(d.id)+' · '; c.appendChild(kbEl('b','',p2h(d.k).toUpperCase())); } else c.textContent='aucune';
+      r.appendChild(n); r.appendChild(c); r.appendChild(kbEl('span','chev','›')); r.onclick=function(){ abOpen(b); }; box.appendChild(r); });
+  }
+  function abId(){ return AB.sel<3?KB_IDS[AB.sel][1]:(/^[0-9a-f]{6}$/.test(AB.autre)?AB.autre:''); }
+  function abCode(){ var id=abId(); return id && AB.k!==null?kFrame(id,AB.k):''; }
+  function abOpen(b){
+    var d=abDec(b.code)||{id:'64d406',k:null}, i=KB_IDS.map(function(x){ return x[1]; }).indexOf(d.id);
+    AB={b:b, sel:i<0?3:i, autre:i<0?d.id:'', k:d.k, e:null};
+    $('abTitle').textContent=abNom(b); $('abId').value=AB.autre.toUpperCase().replace(/(..)(?=.)/g,'$1 '); $('abId').classList.remove('bad');
+    abShow(); $('abBg').classList.remove('hide'); $('abBg').firstElementChild.scrollTop=0; $('abTitle').focus();
+  }
+  function abClose(){ AB=null; $('abBg').classList.add('hide'); }
+  function abShow(){
+    var id=abId(), ids=$('abIds'), box=$('abKeys'); ids.textContent=''; box.textContent='';
+    KB_IDS.concat([['Autre','']]).forEach(function(x,i){ var t=kbEl('button',i===AB.sel?'sel':'',x[0]); t.type='button'; t.setAttribute('aria-pressed',i===AB.sel); t.appendChild(kbEl('small','',x[1].toUpperCase()||'à saisir'));
+      t.onclick=function(){ AB.sel=i; AB.e=null; abShow(); if(i===3 && !abId()) $('abId').focus(); }; ids.appendChild(t); });
+    $('abId').classList.toggle('hide',AB.sel!==3);
+    for(var k=0;k<16;k++) (function(k){ var l=kbLabel(id,k), t=kbEl('button',(l&&l!=='Rien'?'':'u')+(k===AB.k?' act':'')); t.type='button'; t.setAttribute('aria-pressed',k===AB.k);
+      t.appendChild(kbEl('b','',p2h(k).toUpperCase())); t.appendChild(kbEl('span','',l||'Non essayée')); t.onclick=function(){ AB.k=k; AB.e=null; abShow(); }; box.appendChild(t); })(k);
+    $('abSub').textContent='Choisir une touche n\'envoie rien. « Essayer » l\'envoie une fois.'+(AB.k>15?' Touche actuelle : '+p2h(AB.k).toUpperCase()+'.':'');
+    var h=abCode(), pris=h?KEYS.filter(function(x){ return x.id!==AB.b.id && (x.code===h || (abRole(h) && abRole(h)!=='Rien' && abRole(x.code)===abRole(h))); }).map(abNom):[], w='';
+    if(pris.length) w=kbNom(id)+' · '+p2h(AB.k).toUpperCase()+' fait déjà la même chose que le bouton '+pris.join(', ')+'.';
+    else if(h && kbLabel(id,AB.k)==='Rien') w='Cette touche ne fait rien sur votre spa.';
+    $('abWarn').textContent=w; $('abWarn').classList.toggle('hide',!w);
+    $('abSave').textContent=w?'Enregistrer quand même':'Enregistrer'; $('abSave').disabled=!h||h===AB.b.code; $('abTry').disabled=!h; $('abDef').disabled=AB.b.code===AB.b.def;
+    abResult();
+  }
+  function abResult(){ if(!AB) return; $('abRes').classList.toggle('hide',!AB.e); if(AB.e) $('abRes').textContent='Essai : '+kbRes(AB.e); }
+  function abStore(h){ var b=AB.b; $('abSave').disabled=true; $('abDef').disabled=true;
+    post('/api/keys?id='+b.id+'&h='+h).then(function(r){
+      if(!r.ok){ toast(r.msg==='offline'?'Module injoignable : rien n\'est enregistré':'Code refusé par le module'); if(AB) abShow(); return; }
+      toast(abNom(b)+(h?' : touche enregistrée':' : code par défaut remis')); if(AB && AB.b===b) abClose(); loadKeys(); }); }
+  $('abId').oninput=function(){ AB.autre=this.value.toLowerCase().replace(/\s/g,''); AB.e=null; this.classList.toggle('bad',!/^[0-9a-f]{0,6}$/.test(AB.autre)); abShow(); };
+  $('abTry').onclick=function(){ AB.e=kbPress(AB.k,abId())||null; abResult(); };
+  $('abSave').onclick=function(){ abStore(abCode()); }; $('abDef').onclick=function(){ abStore(''); }; $('abNo').onclick=abClose;
+  $('abBg').onclick=function(e){ if(e.target===this) abClose(); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') abClose(); });
+  function kbOpen(){ abRender(); kbIdsRender(); kbKeysRender(); kbLive(); kbLogRender(); lbLoad(); }
 
   tfShow();
 

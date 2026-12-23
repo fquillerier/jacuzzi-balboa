@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.6.13"
+#define FW_VERSION "5.6.14"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -303,17 +303,17 @@ void setModeIdx(int m) {
 String cmdName(const String& hex) {
     String h = hex;
     h.toLowerCase();
-    if (h == COMMAND_UP) return "Consigne +";
-    if (h == COMMAND_DOWN) return "Consigne -";
+    if (h == COMMAND_UP) return "Chaud (consigne +)";
+    if (h == COMMAND_DOWN) return "Froid (consigne −)";
     if (h == COMMAND_TIME) return "Heure";
-    if (h == COMMAND_CHANGE_MODE) return "Mode";
+    if (h == COMMAND_CHANGE_MODE) return "Mode / Prog";
     if (h == COMMAND_AUX) return "Blower";
     if (h == COMMAND_JET1) return "Pompe 1";
     if (h == COMMAND_JET2) return "Pompe 2";
     if (COMMAND_JET3.length() && h == COMMAND_JET3) return "Pompe 3";
     if (h == COMMAND_EMPTY) return "Vide";
     if (h == COMMAND_LIGHT) return "Éclairage";
-    if (h == COMMAND_INVERT) return "Inverser l'affichage";
+    if (h == COMMAND_INVERT) return "Inverser l'écran";
     return "code inconnu";
 }
 
