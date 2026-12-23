@@ -23,7 +23,7 @@ static String evDuree(unsigned long ms) {
 // cycles : octet 12 de la trame, bit 1 = filtration F1, bit 2 = F2 (relevé du 22/12/2026, cycles qui se chevauchent).
 // À appeler seulement hors des menus.
 void journalEquip(const uint8_t niv[4], uint8_t cycles, bool chauffe) {
-  static const char* const NOMS[4] = {"pompe 1", "pompe 2", "pompe 3", "blower"};
+  static const char* const NOMS[4] = {"Pompe 1", "Pompe 2", "Pompe 3", "Blower"};
   static bool premier = true;
   static uint8_t vu[4], cyc;             // niveau noté au journal (0 arrêté)
   static unsigned long debut[4], cycDebut[2];  // 0 : déjà en marche au démarrage du module, durée inconnue
@@ -136,7 +136,7 @@ void handleApiCouleur() {
     lcIdx = i;
     lcPrevOn = lightState;
     lcSave();
-    logAdd('W', "Page : éclairage, effet actuel indiqué n°" + String(i + 1));
+    logAdd('W', "Page : Éclairage, effet actuel indiqué n°" + String(i + 1));
     return sendApiResult(true, "");
   }
   if (lcPresses > 0) return sendApiResult(false, "busy");
@@ -148,6 +148,6 @@ void handleApiCouleur() {
   if (n == 0) return sendApiResult(true, "no change");
   lcPresses = n;
   lcLastMs = millis() - LC_PAUSE_MS;
-  logAdd('W', "Page : éclairage, changement de couleur");
+  logAdd('W', "Page : Éclairage, changement de couleur");
   sendApiResult(true, "");
 }

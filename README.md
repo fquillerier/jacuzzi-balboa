@@ -260,7 +260,7 @@ Captures de la page **http://spa.local** sur un téléphone, **avec des données
 
 ## Vérifier les codes de votre clavier (premier test)
 
-Les codes des touches par défaut viennent de claviers de GL2000 ; celui de **Time** a même un en-tête différent des autres. Avant de compter dessus, faites l'**apprentissage guidé** :
+Les codes des touches par défaut viennent de claviers de GL2000 ; celui de **Heure** a même un en-tête différent des autres. Avant de compter dessus, faites l'**apprentissage guidé** :
 
 1. **Dépannage → « Apprentissage guidé »**.
 2. Pour chaque touche (Chaud, Froid, Mode / Prog, Éclairage, Pompe 1, 2, 3, Blower, Heure), la page vous demande d'**appuyer une fois sur cette touche du clavier du spa** et indique ce que le spa doit faire.
@@ -269,7 +269,7 @@ Les codes des touches par défaut viennent de claviers de GL2000 ; celui de **Ti
 5. **« Passer »** pour une touche absente (par exemple un blower commandé par un bouton à air, hors du clavier).
 6. À la fin, un **résumé** liste chaque touche et son état ; **« Copier le résumé »** pour me l'envoyer. Pensez à arrêter les pompes ou l'éclairage restés en marche.
 
-Les appuis sur Warm, Cool, Mode et Time ne font qu'afficher (consigne, mode, heure) : rien n'est modifié. Light et Jets changent l'état de l'éclairage ou des pompes.
+Les appuis sur Chaud, Froid, Mode / Prog et Heure ne font qu'afficher (consigne, mode, heure) : rien n'est modifié. Éclairage et Pompe 1, 2, 3 changent l'état de l'éclairage ou des pompes.
 
 <img src="docs/ecrans/9-apprentissage.png" width="300" alt="Apprentissage : code relevé"> <img src="docs/ecrans/9-apprentissage-resume.png" width="300" alt="Apprentissage : résumé">
 
@@ -302,12 +302,12 @@ En mode **Veille**, le spa ne chauffe que pendant ses cycles de filtration, jusq
 
 Le spa a sa propre horloge, qui commande ses **cycles de filtration**. Le module la tient à l'heure exacte d'Internet, **changements d'heure été/hiver compris** :
 
-Sur ce spa (GL8000 + ML700), les trames d'état **ne contiennent pas l'heure**. Le module la lit donc sur l'écran du spa, qui l'affiche après un appui sur **Time**.
+Sur ce spa (GL8000 + ML700), les trames d'état **ne contiennent pas l'heure**. Le module la lit donc sur l'écran du spa, qui l'affiche après un appui sur **Heure**.
 
-- Bouton **« Mettre le spa à l'heure maintenant »** : *Time* (lecture de l'heure) ; si l'écart dépasse 1 min : *Mode/Prog* → heures → *Mode/Prog* → minutes → *Time*. Les heures et les minutes sont réglées **en boucle fermée** : un appui Warm ou Cool, lecture de la valeur affichée, et ainsi de suite jusqu'à la cible. Puis *Time* à nouveau pour vérifier. Si l'heure n'a pas été enregistrée, second essai en sortant par *Mode/Prog* (à travers les cycles de filtration, sans les modifier).
+- Bouton **« Mettre le spa à l'heure maintenant »** : *Heure* (lecture de l'heure) ; si l'écart dépasse 1 min : *Mode / Prog* → heures → *Mode / Prog* → minutes → *Heure*. Les heures et les minutes sont réglées **en boucle fermée** : un appui Warm ou Cool, lecture de la valeur affichée, et ainsi de suite jusqu'à la cible. Puis *Heure* à nouveau pour vérifier. Si l'heure n'a pas été enregistrée, second essai en sortant par *Mode / Prog* (à travers les cycles de filtration, sans les modifier).
 - **Mise à l'heure automatique** (case cochée par défaut) : contrôle **5 min après le démarrage** puis **chaque nuit entre 3 h 05 et 3 h 30**, juste après les changements d'heure été/hiver. Au maximum 3 essais par jour, pause de 2 h après un échec, jamais pendant que la pompe 2, la pompe 1 en vitesse 2 ou l'éclairage sont en marche.
-- Le réglage automatique ne démarre **qu'après une première mise à l'heure réussie avec le bouton** : c'est la preuve que les codes des touches Time, Mode, Warm et Cool sont bons sur votre spa.
-- **Sécurités** : chaque touche attend l'accusé de réception du spa. Avant chaque Warm/Cool, le module vérifie que le spa est **dans le menu attendu** (47 pour l'heure) ; sinon il s'arrête sans rien appuyer de plus et le menu se referme seul. Une valeur qui ne bouge pas, ou trop d'appuis, arrête aussi la séquence. Pendant la séquence, les autres commandes sont refusées (« réessayez »).
+- Le réglage automatique ne démarre **qu'après une première mise à l'heure réussie avec le bouton** : c'est la preuve que les codes des touches Heure, Mode / Prog, Chaud et Froid sont bons sur votre spa.
+- **Sécurités** : chaque touche attend l'accusé de réception du spa. Avant chaque Chaud/Froid, le module vérifie que le spa est **dans le menu attendu** (47 pour l'heure) ; sinon il s'arrête sans rien appuyer de plus et le menu se referme seul. Une valeur qui ne bouge pas, ou trop d'appuis, arrête aussi la séquence. Pendant la séquence, les autres commandes sont refusées (« réessayez »).
 - Le journal garde le détail (codes de menu et affichage à chaque étape).
 
 <img src="docs/ecrans/7-horloge.png" width="300" alt="Horloge du spa">
@@ -319,14 +319,14 @@ Les cycles sont exécutés **par le spa**, selon son horloge (2 cycles par jour 
 Page **Plus → Filtration** :
 
 - Les champs sont **pré-remplis avec les valeurs lues sur le spa** (bouton **« Relire depuis le spa »**), avec la durée totale par jour.
-- **« Envoyer au spa »** : le module ouvre les menus (*Time*, *Mode/Prog* ×3 jusqu'à « début F1 »), règle chaque valeur **en lisant l'écran à chaque appui** (menus 48 = début F1, 49 = fin F1, 4a = début F2, 4b = fin F2), enregistre par un dernier *Mode/Prog*, puis **relit tout** pour vérifier. Environ une minute ; ne touchez pas au clavier pendant ce temps.
+- **« Envoyer au spa »** : le module ouvre les menus (*Heure*, *Mode / Prog* ×3 jusqu'à « début F1 »), règle chaque valeur **en lisant l'écran à chaque appui** (menus 48 = début F1, 49 = fin F1, 4a = début F2, 4b = fin F2), enregistre par un dernier *Mode / Prog*, puis **relit tout** pour vérifier. Environ une minute ; ne touchez pas au clavier pendant ce temps.
 - Durée conseillée : **3 à 4 h par jour en deux cycles**. En Économie et en Veille, le spa ne chauffe que pendant ces cycles.
 
 ## Codes des touches et pompe 3
 
 **Dépannage → Boutons de l'application** : clavier et touche envoyés au spa par chaque bouton de la page et de Home Assistant. Touchez une ligne, choisissez le clavier (ML700, ML400, ML5xx ou un identifiant libre) et la touche, puis **Essayer** (un envoi) et **Enregistrer**. **Code par défaut** annule la modification. La page prévient si la touche sert déjà à un autre bouton.
 
-La tuile **Pompe 3** apparaît dès que le code de **Jets 3** est renseigné (il n'a pas de valeur par défaut).
+La tuile **Pompe 3** apparaît dès que le code de **Pompe 3** est renseigné (il n'a pas de valeur par défaut).
 
 **Attention, relevé du 2 décembre 2026 sur ce spa :** le code « Blower/Aux » (`…0a…`, accusé 0d) démarre en fait la **pompe 3**. **Trouvé le 23 décembre 2026 :** le même code avec l'en-tête du clavier ML400, `fb06034306000af57a` (accusé 10), démarre et arrête le **blower**. C'est le code par défaut depuis la 5.6.11. Avec l'interrupteur B6 de la carte sur ON, l'en-tête du ML700 (`64d406`) donne la pompe 3 à la place du blower. L'état de la pompe 3 et du blower est maintenant lu dans les trames (quartet haut de l'octet des pompes).
 
@@ -421,7 +421,7 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 
 Le message d'état décodé ne contient que : température, pompes 1 et 2 (2 bits chacune), chauffe, éclairage, mode, heure et texte de l'afficheur. Pour ajouter un équipement, il faut :
 
-1. **Son code de touche** : à capturer avec la fonction « Capturer les touches » ci-dessus (pour la pompe 3 : touche Jets 3 du clavier).
+1. **Son code de touche** : à capturer avec la fonction « Capturer les touches » ci-dessus (pour la pompe 3 : touche Pompe 3 du clavier).
 2. **Son état** : repérer quel octet du message change quand il démarre. Le journal affiche les messages bruts (lettre **R**) : notez l'heure, démarrez l'équipement, comparez.
 
 L'ozonateur ne se commande pas depuis le clavier : il est géré par la carte. Seul son état est affiché (pastille O3, « Ozonateur » dans Home Assistant) : bit 3 de l'octet 8. Il tourne pendant la filtration et s'arrête quand la pompe 1 passe en grande vitesse. Les cycles F1 et F2 sont les bits 1 et 2 de l'octet 12.

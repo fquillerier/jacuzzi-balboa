@@ -32,7 +32,7 @@ html.dark .k.tfa{background:#14532d;color:#dcfce7}html.dark .k.tae{background:#7
 .kes{display:grid;grid-template-columns:60px 78px minmax(0,1fr);gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.kes:last-child{border-bottom:0}.kes .t{color:var(--muted);font-size:12px}.kes code{font:600 12px var(--mono)}
 .abrow{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.abrow:last-child{border-bottom:0}
 .abrow .n{flex:1;font-size:15px;font-weight:600;min-width:0}.abrow .n small{display:block;font-size:12px;color:var(--warm)}.abrow .c{font-size:13px;font-weight:600;color:var(--muted)}.abrow .c b{font:700 14px var(--mono);color:var(--text)}
-.absh{max-height:94vh;max-height:94dvh;overflow-y:auto;gap:10px}.absh .kgrid button{min-height:52px}.absh .kbid{margin:0}.absh .hide{display:none}#abTitle{outline:none}@media(max-width:359px){.kgrid span{font-size:10.5px}}.ab2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.absh .btn{min-height:46px;white-space:normal}
+.absh{max-height:94vh;max-height:94dvh;overflow-y:auto;gap:10px}.absh .kgrid button{min-height:52px}.absh .kbid{margin:0}.absh .hide{display:none}#abTitle{outline:none}.btn[hidden]{display:none}@media(max-width:359px){.kgrid span{font-size:10.5px}}.ab2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.absh .btn{min-height:46px;white-space:normal}
 .abmsg{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600}.abmsg.ok{background:var(--accent-bg);color:var(--accent)}
 details.kfold{padding-top:0;padding-bottom:0}details.kfold>summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;font-size:15px;font-weight:600;cursor:pointer;list-style:none}details.kfold>summary::-webkit-details-marker{display:none}details.kfold>summary::after{content:"›";color:var(--muted);font-size:20px}details.kfold[open]>summary::after{transform:rotate(90deg)}details.kfold[open]{padding-bottom:16px}
 /* 5.6.12 : équipements sur deux lignes (pompes, puis blower et éclairage) ; « Changer de couleur » dans la tuile Éclairage */
@@ -198,7 +198,7 @@ de couleur</span></button>
     <section class="card">
       <div class="label">Pompes</div>
       <div class="frow"><span style="flex:1;font-size:15px">Arrêt automatique du spa après</span><input type="number" id="pMin" aria-label="Arrêt automatique des pompes, en minutes" min="1" max="240" step="1" style="width:80px"> min</div>
-      <p class="small" style="margin:8px 0 0">Sert au temps restant affiché sur les pompes. Le journal note la durée réelle à chaque arrêt (« Arrêt : pompe 2 (…) ») pour ajuster. Enregistré dans le module, pour tous les téléphones.</p>
+      <p class="small" style="margin:8px 0 0">Sert au temps restant affiché sur les pompes. Le journal note la durée réelle à chaque arrêt (« Arrêt : Pompe 2 (…) ») pour ajuster. Enregistré dans le module, pour tous les téléphones.</p>
     </section>
   </section>
   <section class="view" id="v-horloge" data-retour="plus">
@@ -259,6 +259,11 @@ de couleur</span></button>
     </section>
     <section class="card selrow"><span class="dot" id="selDot"></span><span id="selTxt">Signal de sélection : en attente</span></section>
     <section class="card">
+      <div class="label">Noms et touches par défaut</div>
+      <p class="small" id="rzTxt" style="margin:6px 0 0"></p>
+      <button class="btn" id="rzGo" style="margin-top:10px" hidden>Tout remettre par défaut</button>
+    </section>
+    <section class="card">
       <div class="label">Boutons de l'application</div>
       <p class="small" style="margin:6px 0 4px">Touche envoyée au spa par chaque bouton de la page et de Home Assistant.</p>
       <div id="abRows"></div>
@@ -270,7 +275,7 @@ de couleur</span></button>
     </details>
     <details class="card kfold"><summary>Capturer les touches du clavier</summary>
       <div class="frow"><input type="checkbox" id="sniff"><label for="sniff" style="font-size:15px">Capturer les touches du clavier du spa</label></div>
-      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Pompe 3 (Jets 3)" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
+      <div class="lrow"><input type="text" id="note" maxlength="100" placeholder="appui une fois sur Pompe 3" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary sm" id="noteAdd" style="margin:0">Noter</button></div>
       <p class="small" style="margin:6px 0 0">Cochez, appuyez sur une touche du clavier du spa, puis notez ce que vous avez pressé. Les lignes apparaissent dans le journal (Plus › État du module), lettre « P » pour le clavier, « R » pour les trames.</p>
     </details>
     <p class="small" style="margin:4px">Le signal de sélection arrive par le fil marron (circuit 2 du connecteur J70). La carte du spa s'en sert pour dire au module quand c'est son tour de parler sur le bus. S'il manque, le module peut lire le spa mais pas lui envoyer de commandes.</p>
@@ -942,18 +947,17 @@ de couleur</span></button>
 
   // ---- guided key learning ----
   var LN=null;
-  var LN_CLAV={up:'Warm',down:'Cool',mode:'Mode/Prog',light:'Light',jet1:'Jets 1',jet2:'Jets 2',jet3:'Jets 3',aux:'Blower',time:'Time'};   // printed on the ML700
   var LN_HINT={
     up:['L\'écran affiche la consigne, sans la changer.','Le spa doit afficher la consigne, comme avec la touche.'],
     down:['L\'écran affiche la consigne, sans la changer.','Le spa doit afficher la consigne.'],
     mode:['Le mode en cours clignote, puis se referme seul sans changement.','Le mode en cours doit clignoter, puis se refermer seul.'],
-    light:['L\'éclairage s\'allume ou s\'éteint.','L\'éclairage doit changer d\'état (rappuyez ensuite si besoin).'],
-    jet1:['La pompe 1 démarre ou change de vitesse.','La pompe 1 doit démarrer ou changer de vitesse.'],
-    jet2:['La pompe 2 démarre.','La pompe 2 doit démarrer ou s\'arrêter.'],
-    jet3:['La pompe 3 démarre. Si votre clavier n\'a pas de touche Pompe 3 (Jets 3), utilisez « Passer ».','La pompe 3 doit démarrer ou s\'arrêter.'],
-    aux:['Le blower démarre. S\'il a un bouton à part, hors du clavier (bouton à air), aucun code n\'arrivera : « Passer ».','Le blower doit démarrer ou s\'arrêter.'],
+    light:['Éclairage s\'allume ou s\'éteint.','Éclairage doit changer d\'état (rappuyez ensuite si besoin).'],
+    jet1:['Pompe 1 démarre ou change de vitesse.','Pompe 1 doit démarrer ou changer de vitesse.'],
+    jet2:['Pompe 2 démarre.','Pompe 2 doit démarrer ou s\'arrêter.'],
+    jet3:['Pompe 3 démarre. Si votre clavier n\'a pas de touche Pompe 3, utilisez « Passer ».','Pompe 3 doit démarrer ou s\'arrêter.'],
+    aux:['Blower démarre. S\'il a un bouton à part, hors du clavier (bouton à air), aucun code n\'arrivera : « Passer ».','Blower doit démarrer ou s\'arrêter.'],
     time:['L\'écran affiche l\'heure du spa.','L\'écran doit afficher l\'heure.'],
-    invert:['L\'affichage se retourne (pas de touche dédiée sur le ML700 : utilisez « Passer »).','L\'affichage doit se retourner ; renvoyez le code pour le remettre à l\'endroit.']
+    invert:['L\'écran se retourne (pas de touche dédiée sur le ML700 : utilisez « Passer »).','L\'écran doit se retourner ; renvoyez le code pour le remettre à l\'endroit.']
   };
   function lnEl(tag,txt,cls){ var e=document.createElement(tag); if(txt!==undefined) e.textContent=txt; if(cls) e.className=cls; return e; }
   function lnBtn(txt,fn,cls){ var b=lnEl('button',txt,'btn sm'+(cls?' '+cls:'')); b.onclick=fn; return b; }
@@ -1007,7 +1011,7 @@ de couleur</span></button>
     var k=lnKey(), hint=LN_HINT[k.id]||['',''];
     box.appendChild(lnEl('h4','Touche '+(LN.i+1)+' / '+LN.keys.length+' : '+k.name));
     if(LN.phase==='wait'){
-      box.appendChild(lnEl('p','Appuyez une fois sur cette touche du clavier du spa'+(LN_CLAV[k.id]?', marquée « '+LN_CLAV[k.id]+' » sur le ML700.':'.')));
+      box.appendChild(lnEl('p','Appuyez une fois sur cette touche du clavier du spa'+'.'));
       box.appendChild(lnEl('p','Attendu : '+hint[0],'small'));
       box.appendChild(lnEl('p','En attente du code…','small'));
       if(LN.note) box.appendChild(lnEl('p',LN.note,'small ko'));
@@ -1291,7 +1295,7 @@ de couleur</span></button>
     return api('/api/config').then(function(r){
       if(r && typeof r.title==='string' && r.title) CFG.title=r.title;
       try{ var c=JSON.parse(r.cfg||'{}'); if(c && c.f) CFG.f=c.f; CFG.conso=(c && c.conso)||null; CFG.err=!!(c && c.err); }catch(e){}
-      applyCfg(); buildCfgForm(); consoShow();
+      applyCfg(); buildCfgForm(); consoShow(); rzRender();
     });
   }
   // Relit les réglages du module, les modifie et les renvoie : ce qu'un autre téléphone a enregistré entre-temps reste.
@@ -1646,7 +1650,7 @@ de couleur</span></button>
     var ul=$('finList'), L=finStops(), a=suActive(), st=(+S.vST||260)/10;
     ul.textContent='';
     function li(t,no){ var e=document.createElement('li'); e.textContent=(no?'':'✓ ')+t; if(no) e.className='no'; ul.appendChild(e); }
-    if(L.length) li('Arrêt : '+L.map(function(x){ return x.toLowerCase(); }).join(', '));
+    if(L.length) li('Arrêt : '+L.join(', '));
     li(parseInt(S.mode,10)===2?'Mode Veille (déjà actif)':'Mode Veille');
     li('Consigne en veille : '+st.toFixed(1).replace('.',',')+' °C');
     if(a) li('Bain prévu '+fmtWhen(a.at)+' annulé'); else li('Aucun bain programmé',true);
@@ -1840,14 +1844,14 @@ de couleur</span></button>
     if(curTab!=='depannage' || !avant) return;
     kbResults(); KB.ch=KB.ch||{};
     KB_LIVE.forEach(function(x){ var a=x[1](avant), b=x[1](S); if(avant.state===undefined || a===b) return; KB.ch[x[0]]=Date.now()+4000;
-      if(KB.fin && Date.now()-KB.fin.t<4000 && x[0]!=='Signal' && !(x[0]==='Affichage' && /^(Sleep|Standard|Economy|Std in Eco)$/.test(S.state))){ KB.fin.fx.push(x[0].toLowerCase()+' : '+b); kbLogRender(); } });
+      if(KB.fin && Date.now()-KB.fin.t<4000 && x[0]!=='Signal' && !(x[0]==='Affichage' && /^(Sleep|Standard|Economy|Std in Eco)$/.test(S.state))){ KB.fin.fx.push(x[0]+' : '+b); kbLogRender(); } });
     kbLive(KB.ch);
   }
   function kbSendOther(){ var v=$('kbOther').value.trim(); if(!/^[0-9a-f]{1,2}$/i.test(v)){ toast('Touche en hexadécimal, de 00 à FF'); return; } kbPress(parseInt(v,16)); }
   $('kbSend').onclick=kbSendOther; $('kbOther').onkeydown=function(e){ if(e.key==='Enter') kbSendOther(); };
   $('kbCopy').onclick=function(){ fallbackCopy(['# Essais des touches · firmware '+(S.fw||'')+' · '+new Date().toLocaleDateString('fr-FR')].concat(KB.log.map(function(e){ return e.h+'\t'+e.id+'\t'+p2h(e.k)+'\t'+e.f+'\t'+kbRes(e); })).join('\n')+'\n'); };
   // labels: kept in the module, by panel id
-  function lbLoad(){ return fetch('/api/labels').then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(t){ var l={}; t.split('\n').forEach(function(x){ var i=x.indexOf('\t'); if(i===8) l[x.substr(0,8)]=x.substr(9); }); KB.lab=l; kbKeysRender(); }).catch(function(){}); }
+  function lbLoad(){ return fetch('/api/labels').then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(t){ var l={}; t.split('\n').forEach(function(x){ var i=x.indexOf('\t'); if(i===8) l[x.substr(0,8)]=x.substr(9); }); KB.lab=l; kbKeysRender(); rzRender(); }).catch(function(){}); }
   function kbRename(on){ if(!KB || KB.ren===on) return; KB.ren=on; $('kbRen').textContent=on?'Terminer':'Renommer'; $('kbRen').classList.toggle('sel',on); $('kbRenMsg').classList.toggle('show',on); $('kbTitle').textContent=on?'Renommer une touche':'Touche : un appui = un envoi'; kbKeysRender(); if(!on) lbClose(); }
   $('kbRen').onclick=function(){
     if(!KB.ren && !kbId()){ toast('Identifiant incomplet : 3 octets'); return; }
@@ -1858,17 +1862,18 @@ de couleur</span></button>
   function lbSend(t){ var x=KB.k; t=t.trim(); if(KB_DEF[x.id]&&KB_DEF[x.id][x.k]===t) t='';
     fetch('/api/labels?id='+x.id+'&k='+p2h(x.k),{method:'POST',body:new URLSearchParams({t:t})}).then(function(r){ return r.json(); }).catch(function(){ return {ok:false,msg:'offline'}; }).then(function(r){
       if(!r.ok){ toast(r.msg==='full'?'200 libellés déjà enregistrés : supprimez-en un':r.msg==='offline'?'Module injoignable : libellé non enregistré':'Libellé non enregistré'); return; }
-      if(t) KB.lab[x.id+p2h(x.k)]=t; else delete KB.lab[x.id+p2h(x.k)]; lbClose(); kbKeysRender(); toast('Libellé enregistré'); }); }
+      if(t) KB.lab[x.id+p2h(x.k)]=t; else delete KB.lab[x.id+p2h(x.k)]; lbClose(); kbKeysRender(); rzRender(); toast('Libellé enregistré'); }); }
   $('lbForm').onsubmit=function(e){ e.preventDefault(); lbSend($('lbText').value); };
   $('lbDef').onclick=function(){ lbSend(''); }; $('lbNo').onclick=lbClose;
   $('lbBg').onclick=function(e){ if(e.target===this) lbClose(); };
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') lbClose(); });
   // ---- the application's buttons: panel and key sent by each one (stored in the module, /api/keys) ----
   var AB=null;   // the button being set: {b: its KEYS entry, sel, autre, k, e: last try}
-  function abNom(b){ return b.id!=='mode' && FEATS.some(function(x){ return x.k===b.id; })?featName(b.id):b.name; }
+  function abNom(b){ return b.name; }   // same name everywhere in Dépannage, even if a home tile was renamed
   function abDec(h){ return /^fb06[0-9a-f]{14}$/.test(h||'')?{id:h.substr(4,6), k:parseInt(h.substr(12,2),16)}:null; }
   function abRole(h){ var d=abDec(h); return d&&KB_DEF[d.id]?KB_DEF[d.id][d.k]||'':''; }   // what the key does on this spa
   function abRender(){
+    rzRender();
     var box=$('abRows'); box.textContent='';
     ['jet1','jet2','jet3','aux','light','up','down','mode','time','invert'].forEach(function(id){
       var b=KEYS.filter(function(x){ return x.id===id; })[0]; if(!b) return;
@@ -1877,6 +1882,22 @@ de couleur</span></button>
       if(d){ c.textContent=kbNom(d.id)+' · '; c.appendChild(kbEl('b','',p2h(d.k).toUpperCase())); } else c.textContent='aucune';
       r.appendChild(n); r.appendChild(c); r.appendChild(kbEl('span','chev','›')); r.onclick=function(){ abOpen(b); }; box.appendChild(r); });
   }
+  // names typed by the user (keys, home tiles) and codes changed: counted, and put back in one go
+  var RZ_EQ=['jet1','jet2','jet3','aux','light'];
+  function rzDiff(){
+    var n=[], a=KB.lab?Object.keys(KB.lab).length:0, b=KEYS.filter(function(x){ return x.code!==x.def; }).length, c=RZ_EQ.filter(function(k){ return CFG.f[k]&&CFG.f[k].n; }).length;
+    if(a) n.push(a+(a>1?' touches renommées':' touche renommée')); if(b) n.push(b+(b>1?' boutons affectés à une autre touche':' bouton affecté à une autre touche')); if(c) n.push(c+(c>1?' tuiles renommées':' tuile renommée')+' sur l\'accueil');
+    return n;
+  }
+  function rzRender(){ if(!KB) return; var n=rzDiff(), pret=KB.lab&&KEYS.length; $('rzTxt').textContent=n.length?'Modifié : '+n.join(', ')+'.':pret?'Tous les noms et toutes les touches sont ceux par défaut.':'Lecture en cours…'; $('rzGo').hidden=!n.length; }
+  $('rzGo').onclick=function(){
+    if(!conf('Remettre par défaut : '+rzDiff().join(', ')+' ? Les noms saisis seront perdus.')) return;
+    var b=this, ko=function(q){ return function(r){ if(!r.ok) throw q; }; }; b.disabled=true;
+    post('/api/labels?id=all').then(ko('les noms des touches')).then(function(){ KB.lab={}; return post('/api/keys?id=all'); }).then(ko('les codes des boutons'))
+      .then(function(){ return RZ_EQ.some(function(k){ return CFG.f[k]&&CFG.f[k].n; })?cfgEcrire('',function(c){ RZ_EQ.forEach(function(k){ if(c.f&&c.f[k]) delete c.f[k].n; }); }):{ok:true}; }).then(ko('les noms de l\'accueil'))
+      .then(function(){ toast('Tout est remis par défaut'); },function(q){ toast('Échec pour '+(typeof q==='string'?q:'la remise par défaut')+' : réessayez'); })
+      .then(function(){ b.disabled=false; kbKeysRender(); loadKeys(); loadCfg(); });
+  };
   function abId(){ return AB.sel<3?KB_IDS[AB.sel][1]:(/^[0-9a-f]{6}$/.test(AB.autre)?AB.autre:''); }
   function abCode(){ var id=abId(); return id && AB.k!==null?kFrame(id,AB.k):''; }
   function abOpen(b){

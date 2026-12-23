@@ -1,6 +1,6 @@
 // "J'ai fini" (4.0.13): stop what the bather left running, cancel the planned bath, then Sleep at the
 // frost-protection set point (vSleepT), the same end as a planned bath.
-//   POST /api/finish  -> {"ok":true,"stop":"pompe 1, lumière","bath":1}
+//   POST /api/finish  -> {"ok":true,"stop":"Pompe 1, Éclairage","bath":1}
 //   status "fin": 1 while the keys or the Sleep sequence are running
 // Pump 1 at low speed while the spa filters or heats is the spa's own circulation: it is left alone.
 
@@ -17,7 +17,7 @@ const uint8_t FIN_TRIES = 3;                // presses per device: enough for an
 // a running pump reports level 2 on the bus, which with single-speed settings gave 0 presses, so pump 1 at
 // speed 2, pump 2 and the blower were reported as stopped but kept running.
 enum FinDev : uint8_t { FD_P1, FD_P2, FD_P3, FD_AUX, FD_LIGHT, FD_N };
-const char* const FIN_NAME[FD_N] = {"pompe 1", "pompe 2", "pompe 3", "blower", "lumière"};
+const char* const FIN_NAME[FD_N] = {"Pompe 1", "Pompe 2", "Pompe 3", "Blower", "Éclairage"};
 uint8_t finTries[FD_N];
 
 // does this device still need stopping? (pump 1 at low speed while the spa filters or heats is its own circulation)

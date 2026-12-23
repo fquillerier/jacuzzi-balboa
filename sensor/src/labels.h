@@ -49,8 +49,13 @@ void handleApiLabelsGet() {
   webserver.send(200, "text/plain; charset=utf-8", s.c_str());
 }
 
-// POST /api/labels?id=64d406&k=0a  (form field t; empty = back to the original name)
+// POST /api/labels?id=64d406&k=0a  (form field t; empty = back to the original name; id=all = every key)
 void handleApiLabelsPost() {
+  if (webserver.arg("id") == "all") {   // every key back to its original name
+    if (!hfOk || (LittleFS.exists(LB_PATH) && !LittleFS.remove(LB_PATH))) sendApiResult(false, "storage");
+    else sendApiResult(true, "ok");
+    return;
+  }
   uint8_t id[3], k;
   if (!glHexBytes(webserver.arg("id").c_str(), id, 3) || !glHexBytes(webserver.arg("k").c_str(), &k, 1)) {
     sendApiResult(false, "bad key");

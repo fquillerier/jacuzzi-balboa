@@ -9,8 +9,8 @@ struct KeyDef {
 };
 
 const KeyDef KEY_DEFS[K_COUNT] = {
-  {"up",    "Chaud (consigne +)",  DEF_COMMAND_UP},
-  {"down",  "Froid (consigne −)",  DEF_COMMAND_DOWN},
+  {"up",    "Chaud",               DEF_COMMAND_UP},
+  {"down",  "Froid",               DEF_COMMAND_DOWN},
   {"mode",  "Mode / Prog",         DEF_COMMAND_CHANGE_MODE},
   {"light", "Éclairage",           DEF_COMMAND_LIGHT},
   {"jet1",  "Pompe 1",             DEF_COMMAND_JET1},
@@ -89,8 +89,15 @@ void handleApiKeysGet() {
   webserver.send(200, "application/json", keysJson());
 }
 
-// POST /api/keys?id=jet3&h=fb06…   (h empty = back to the default code)
+// POST /api/keys?id=jet3&h=fb06…   (h empty = back to the default code; id=all = every button back to its default)
 void handleApiKeysPost() {
+  if (webserver.arg("id") == "all") {   // every button back to its default code, written once
+    for (int i = 0; i < K_COUNT; i++) keyCode[i] = KEY_DEFS[i].def;
+    keysSave();
+    logAdd('W', "Codes des touches : tous remis par défaut");
+    sendApiResult(true, "ok");
+    return;
+  }
   int k = keyIndex(webserver.arg("id"));
   if (k < 0) {
     sendApiResult(false, "bad id");

@@ -2,6 +2,12 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.15
+
+- **Un seul nom par touche, écrit partout pareil** : Pompe 1, Pompe 2, Pompe 3, Blower, Éclairage, Chaud, Froid, Heure, Mode / Prog, Temp. ±, Inverser l'écran. Les restes « Jets 3 », « pompe 3 », « lumière » ou « Chaud (consigne +) » sont remplacés dans le journal, les essais, l'apprentissage guidé et « J'ai fini ».
+- **Tout remettre par défaut** (Dépannage) : remet en une fois les noms des touches, les touches des boutons et les noms des tuiles de l'accueil. La carte indique ce qui est modifié, ou que tout est par défaut.
+- Les entités de Home Assistant et les anciennes lignes du journal ne changent pas.
+
 ## 5.6.14
 
 - **Boutons de l'application** (Dépannage) : une seule liste montre le clavier et la touche envoyés par chaque bouton. On y choisit une autre touche, on l'essaie, on l'enregistre ou on revient au code par défaut, sans recopier de trame. La page prévient si la touche sert déjà à un autre bouton ou ne fait rien.
