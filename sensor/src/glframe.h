@@ -18,6 +18,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdlib.h>
+#include <string>
 
 #define GL_FA_LEN 23
 #define GL_AE_LEN 16
@@ -40,16 +41,17 @@ inline uint8_t glFrameLen(uint8_t first) {
 
 // Check byte (last byte of every frame): c = (c ^ b) * 7 without carries, kept on 8 bits, then a constant per frame
 // type. Found on 2026-12-22 from the captures of two spas (this one and reverse-engineering/dumps).
-inline bool glCheckOk(const uint8_t* b, size_t len) {
-  if (len < 2) return false;
+// b: the frame without its check byte, n bytes.
+inline uint8_t glCheckByte(const uint8_t* b, size_t n) {
   uint8_t c = b[0] == 0xFA ? 0x31 : b[0] == 0xAE ? 0xB6 : 0xE2;
   uint8_t r = 0;
-  for (size_t i = 0; i + 1 < len; i++) {
+  for (size_t i = 0; i < n; i++) {
     r ^= b[i];
     r = (uint8_t)(r ^ (r << 1) ^ (r << 2));
   }
-  return (uint8_t)(r ^ c) == b[len - 1];
+  return (uint8_t)(r ^ c);
 }
+inline bool glCheckOk(const uint8_t* b, size_t len) { return len >= 2 && glCheckByte(b, len - 1) == b[len - 1]; }
 
 struct GlStatus {
   char disp[5];        // display text up to the first NUL byte (as the panel sends it), NUL-terminated
@@ -148,6 +150,64 @@ inline bool glParseKey(const char* h, uint8_t out[GL_FB_LEN]) {
   return out[0] == 0xFB && out[1] == 0x06;
 }
 
+// 2 * n hex characters -> n bytes. Returns false if the text is not exactly that.
+inline bool glHexBytes(const char* h, uint8_t* out, size_t n) {
+  if (!h || strlen(h) != n * 2) return false;
+  for (size_t i = 0; i < n * 2; i++) {
+    char c = h[i];
+    uint8_t d;
+    if (c >= '0' && c <= '9') d = c - '0';
+    else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+    else return false;
+    out[i / 2] = i % 2 ? (uint8_t)(out[i / 2] << 4 | d) : d;
+  }
+  return true;
+}
+
+// Button frame of a panel (3-byte id) and a key: the last two bytes are computed
+inline void glMakeKey(const uint8_t id[3], uint8_t key, uint8_t out[GL_FB_LEN]) {
+  out[0] = 0xFB;
+  out[1] = 0x06;
+  memcpy(out + 2, id, 3);
+  out[5] = 0;
+  out[6] = key;
+  out[7] = (uint8_t)~key;
+  out[8] = glCheckByte(out, GL_FB_LEN - 1);
+}
+
+// Key labels (labels.h): one line "key label\n" each, key = "64d4060a\t". Sets, replaces or removes (empty label)
+// one line. Returns 1 if the text changed, 0 if not, -1 if there are already max labels.
+inline int glLabelSet(std::string& s, const char* key, const char* label, size_t max) {
+  size_t klen = strlen(key), count = 0, at = std::string::npos, end = 0;
+  for (size_t p = 0; p < s.size();) {
+    size_t e = s.find('\n', p);
+    e = e == std::string::npos ? s.size() : e + 1;
+    count++;
+    if (s.compare(p, klen, key) == 0) {
+      at = p;
+      end = e;
+    }
+    p = e;
+  }
+  bool found = at != std::string::npos;
+  if (!*label) {
+    if (!found) return 0;
+    s.erase(at, end - at);
+    return 1;
+  }
+  std::string line = std::string(key) + label + "\n";
+  if (found) {
+    if (s.compare(at, end - at, line) == 0) return 0;
+    s.replace(at, end - at, line);
+    return 1;
+  }
+  if (count >= max) return -1;
+  if (!s.empty() && s.back() != '\n') s += '\n';
+  s += line;
+  return 1;
+}
+
 // Printable part of the display, without '"' and '\' (safe in JSON), trimmed. out needs 5 chars.
 inline void glCleanDisp(const char* disp, char* out) {
   size_t k = 0;
@@ -168,14 +228,17 @@ inline void glCleanDisp(const char* disp, char* out) {
 template <uint8_t N>
 class GlCmdQueue {
  public:
-  bool enqueue(const uint8_t f[GL_FB_LEN]) {
+  // test: a key tried from Dépannage (given up sooner, its result is shown on the page)
+  bool enqueue(const uint8_t f[GL_FB_LEN], bool test = false) {
     if (count_ >= N) return false;
     memcpy(buf_[(head_ + count_) % N], f, GL_FB_LEN);
+    test_[(head_ + count_) % N] = test;
     count_++;
     return true;
   }
   bool isEmpty() const { return count_ == 0; }
   uint8_t itemCount() const { return count_; }
+  bool headIsTest() const { return count_ && test_[head_]; }
   const uint8_t* head() const { return count_ ? buf_[head_] : nullptr; }
   void dequeue() {
     if (!count_) return;
@@ -191,6 +254,7 @@ class GlCmdQueue {
 
  private:
   uint8_t buf_[N][GL_FB_LEN];
+  bool test_[N] = {false};
   uint8_t head_ = 0;
   uint8_t count_ = 0;
 };

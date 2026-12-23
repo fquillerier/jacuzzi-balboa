@@ -250,7 +250,7 @@ Captures de la page **http://spa.local** sur un téléphone, **avec des données
 </tr>
 <tr>
 <td valign="top"><b>Historique</b> : courbe 24 h / 48 h / 7 j (bande jaune : filtration, barre orange : chauffe, pointillés : consigne), mini, maxi, vitesse de chauffe mesurée, fréquence du relevé.<br><img src="docs/ecrans/v4-historique.png" width="300" alt="Historique"></td>
-<td valign="top"><b>Plus</b> : chaque page avec son état en un coup d'œil. Dépannage (journal, espion du bus) demande le code 0000.<br><img src="docs/ecrans/v4-plus.png" width="300" alt="Plus"></td>
+<td valign="top"><b>Plus</b> : chaque page avec son état en un coup d'œil. Dépannage (essai des touches) demande le code 0000, à taper dans le menu.<br><img src="docs/ecrans/v4-plus.png" width="300" alt="Plus"></td>
 </tr>
 <tr>
 <td valign="top"><b>Thème sombre</b> : Auto, Clair ou Sombre, gardé sur chaque téléphone.<br><img src="docs/ecrans/v4-accueil-sombre.png" width="300" alt="Accueil en thème sombre"></td>
@@ -273,7 +273,7 @@ Les appuis sur Warm, Cool, Mode et Time ne font qu'afficher (consigne, mode, heu
 
 <img src="docs/ecrans/9-apprentissage.png" width="300" alt="Apprentissage : code relevé"> <img src="docs/ecrans/9-apprentissage-resume.png" width="300" alt="Apprentissage : résumé">
 
-Méthode manuelle, toujours disponible : **Dépannage → Journal → « Capturer les touches du clavier du spa »** ; les codes apparaissent avec la lettre **P**, à copier dans les champs des codes.
+Méthode manuelle, toujours disponible : **Dépannage → « Capturer les touches du clavier »** ; les codes apparaissent avec la lettre **P**, à copier dans les champs des codes.
 
 ## Programmation des modes de chauffe
 
@@ -394,6 +394,8 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `POST /api/log/frames?on=1` | Enregistre aussi les trames du spa (lignes R) dans le journal |
 | `GET /api/init` | Ce que la page charge à l'ouverture, en une requête (info, config, keys, sched, veille) |
 | `GET /api/cmd?a=up\|down\|light\|jet1\|jet2\|aux\|mode\|time` | Un appui de touche |
+| `POST /api/key/test?id=64d406&k=0a` | Essai d'une touche (00 à ff) avec l'identifiant de clavier `id` ; `msg` donne son numéro, le résultat est dans l'état (`tn`, `te`) |
+| `GET /api/labels`, `POST /api/labels?id=64d406&k=0a` (champ `t`) | Libellés des touches, par identifiant de clavier (texte vide : nom d'origine) |
 | `GET /api/target?t=37.5` | Réglage de la consigne (26–40 °C, pas de 0,5) |
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
 | `GET /api/config` / `POST /api/config` | Réglages de la page (nom, fonctions affichées) |
