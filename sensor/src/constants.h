@@ -6,7 +6,7 @@
 #define DEF_COMMAND_DOWN        "fb0664d4060002fd64" // Cool (02)
 #define DEF_COMMAND_TIME        "fb0664d4060003fc76" // Time (05)
 #define DEF_COMMAND_CHANGE_MODE "fb0664d4060004fb08" // Mode/Prog (08)
-#define DEF_COMMAND_AUX         ""                   // the blower of this spa is wired to the board, not reachable from the bus
+#define DEF_COMMAND_AUX         "fb06034306000af57a" // Blower (10): key 0A with the ML400 header 034306 (tested 2026-12-23); with 64d406 or 03450e the board starts pump 3 (switch B6 ON)
 #define DEF_COMMAND_JET1        "fb0664d4060006f92c" // Jets 1 (0b)
 #define DEF_COMMAND_JET2        "fb0664d4060007f83e" // Jets 2 (0c)
 #define DEF_COMMAND_JET3        "fb0664d406000af5f4" // Jets 3 (0d); code 08 does the same

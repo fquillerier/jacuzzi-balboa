@@ -21,7 +21,7 @@ static String evDuree(unsigned long ms) {
 }
 
 // cycles : octet 12 de la trame, bit 1 = filtration F1, bit 2 = F2 (relevé du 22/12/2026, cycles qui se chevauchent).
-// À appeler seulement hors des menus : l'octet 12 y change de sens.
+// À appeler seulement hors des menus.
 void journalEquip(const uint8_t niv[4], uint8_t cycles, bool chauffe) {
   static const char* const NOMS[4] = {"pompe 1", "pompe 2", "pompe 3", "blower"};
   static bool premier = true;

@@ -185,7 +185,9 @@ void test_queue() {
   q.dequeue();
   TEST_ASSERT_TRUE(q.enqueue(a));  // wraps round
   TEST_ASSERT_EQUAL(2, q.head()[2]);
+  TEST_ASSERT_TRUE(q.contains(a));
   q.dequeue();
+  TEST_ASSERT_FALSE(q.contains(b));  // already sent
   TEST_ASSERT_EQUAL(3, q.head()[2]);
   q.dequeue();
   TEST_ASSERT_EQUAL(1, q.head()[2]);
