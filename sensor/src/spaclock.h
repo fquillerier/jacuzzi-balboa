@@ -179,10 +179,10 @@ void ckPress(const String& code, char name, bool needFull) {
 
 const char* ckKeyFr(char k) {
   switch (k) {
-    case 'T': return "Time";
-    case 'M': return "Mode/Prog";
-    case '+': return "Warm";
-    case '-': return "Cool";
+    case 'T': return "Heure";
+    case 'M': return "Mode / Prog";
+    case '+': return "Chaud";
+    case '-': return "Froid";
     default: return "?";
   }
 }
@@ -247,8 +247,8 @@ bool ckStartSync(const char* who, String& why) {
   ck.stuck = 0;
   ck.lastVal = -1;
   kbProc = true;
-  logAdd('S', String("Horloge du spa (") + who + ") : lecture par la touche Time" +
-                  (ck.attempt ? ", sortie par Mode/Prog" : ""));
+  logAdd('S', String("Horloge du spa (") + who + ") : lecture par la touche Heure" +
+                  (ck.attempt ? ", sortie par Mode / Prog" : ""));
   ck.step = 2;
   ckPress(COMMAND_TIME, 'T', true);
   return true;
@@ -273,7 +273,7 @@ void ckStepSync() {
       int h = ckFullH(), m = ckFullM();
       struct tm lt;
       if (h < 0 || h > 23 || m < 0 || m > 59 || !ckLocal(nowEpoch(), lt)) {
-        ckEnd(false, "Horloge du spa : heure illisible après Time (" + ckWhy() + ")");
+        ckEnd(false, "Horloge du spa : heure illisible après la touche Heure (" + ckWhy() + ")");
         return;
       }
       ckSpaMin = h * 60 + m;
@@ -362,7 +362,7 @@ void ckStepSync() {
       }
       if (ck.attempt == 0) {
         ck.attempt = 1;
-        logAdd('E', "Horloge du spa encore à " + (h >= 0 ? ckHM(h, m) : String("?")) + " : nouvel essai, sortie par Mode/Prog");
+        logAdd('E', "Horloge du spa encore à " + (h >= 0 ? ckHM(h, m) : String("?")) + " : nouvel essai, sortie par Mode / Prog");
         ck.step = 1;
         ck.settleAt = millis();
         ck.extraWait = 5000;
@@ -399,7 +399,7 @@ bool ckStartFilterRead(String& why) {
   ck.modes = 0;
   ck.job = CJ_FREAD;
   kbProc = true;
-  logAdd('S', "Relevé des cycles de filtration (Time puis Mode/Prog, aucune valeur modifiée)");
+  logAdd('S', "Relevé des cycles de filtration (Heure puis Mode / Prog, aucune valeur modifiée)");
   ck.step = 1;
   ckPress(COMMAND_TIME, 'T', false);
   return true;
@@ -470,7 +470,7 @@ void ckStepFilterRead() {
       return;
     case 3:
       ckRecord('T');
-      ckReadDone("sortie par Time");
+      ckReadDone("sortie par la touche Heure");
       return;
   }
 }
@@ -577,7 +577,7 @@ void targetPeekTick() {
   if (!ckIdle() || COMMAND_UP.length() == 0) return;
   peekAt = millis();
   peekWanted = false;
-  logAdd('W', "Consigne inconnue : un appui sur Warm pour l'afficher (sans la modifier)");
+  logAdd('W', "Consigne inconnue : un appui sur Chaud pour l'afficher (sans la modifier)");
   queueKey(COMMAND_UP);
 }
 

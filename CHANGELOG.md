@@ -2,6 +2,13 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.14
+
+- **Boutons de l'application** (Dépannage) : une seule liste montre le clavier et la touche envoyés par chaque bouton. On y choisit une autre touche, on l'essaie, on l'enregistre ou on revient au code par défaut, sans recopier de trame. La page prévient si la touche sert déjà à un autre bouton ou ne fait rien.
+- **Mêmes noms partout, en français** : Pompe 1, 2 et 3, Blower, Éclairage, Chaud, Froid, Mode / Prog, Heure, Inverser l'écran. Les noms des touches 00 à 0F suivent les essais faits sur le spa. La touche 05 est « Temp. ± » : le premier appui affiche la consigne, les suivants la changent, dans un sens puis dans l'autre à chaque série. « Ignorée » : le spa ne répond pas ; « Sans effet » : il répond sans rien changer. Les libellés déjà modifiés et les entités de Home Assistant ne changent pas.
+- Cette liste remplace « Associer les touches à l'application » et les champs de codes. L'apprentissage guidé reste disponible.
+- Une touche affectée ici sert aussi à Home Assistant et aux programmes.
+
 ## 5.6.13
 
 - **Dépannage** est une ligne de la carte « Le spa » ; le code d'accès se tape directement à droite et la page s'ouvre au dernier chiffre.

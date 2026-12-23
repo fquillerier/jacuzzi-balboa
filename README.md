@@ -262,8 +262,8 @@ Captures de la page **http://spa.local** sur un téléphone, **avec des données
 
 Les codes des touches par défaut viennent de claviers de GL2000 ; celui de **Time** a même un en-tête différent des autres. Avant de compter dessus, faites l'**apprentissage guidé** :
 
-1. **Réglages → Clavier du spa → « Apprentissage guidé des touches »**.
-2. Pour chaque touche (Warm, Cool, Mode, Light, Jets 1, 2, 3, Blower, Time), la page vous demande d'**appuyer une fois sur cette touche du clavier du spa** et indique ce que le spa doit faire.
+1. **Dépannage → « Apprentissage guidé »**.
+2. Pour chaque touche (Chaud, Froid, Mode / Prog, Éclairage, Pompe 1, 2, 3, Blower, Heure), la page vous demande d'**appuyer une fois sur cette touche du clavier du spa** et indique ce que le spa doit faire.
 3. Le code relevé s'affiche, comparé au code enregistré : identique, différent (il le remplacera) ou nouveau. Un avertissement apparaît si deux touches donnent le même code.
 4. **« Tester ce code »** l'envoie au spa ; répondez si le spa a réagi comme avec la touche. Un code testé sans réaction n'est pas enregistré.
 5. **« Passer »** pour une touche absente (par exemple un blower commandé par un bouton à air, hors du clavier).
@@ -273,7 +273,7 @@ Les appuis sur Warm, Cool, Mode et Time ne font qu'afficher (consigne, mode, heu
 
 <img src="docs/ecrans/9-apprentissage.png" width="300" alt="Apprentissage : code relevé"> <img src="docs/ecrans/9-apprentissage-resume.png" width="300" alt="Apprentissage : résumé">
 
-Méthode manuelle, toujours disponible : **Dépannage → « Capturer les touches du clavier »** ; les codes apparaissent avec la lettre **P**, à copier dans les champs des codes.
+Méthode manuelle, toujours disponible : **Dépannage → « Capturer les touches du clavier »** ; les codes apparaissent avec la lettre **P**, dont l'avant-dernière paire est le numéro de la touche, à choisir dans « Boutons de l'application ».
 
 ## Programmation des modes de chauffe
 
@@ -324,7 +324,7 @@ Page **Plus → Filtration** :
 
 ## Codes des touches et pompe 3
 
-**Réglages → Clavier du spa → Codes des touches** : code envoyé au spa pour chaque touche. Après une capture (Journal → « Capturer les touches du clavier du spa »), collez le code affiché avec la lettre **P**, puis **Enregistrer** ; **Tester** l'envoie une fois au spa. Un champ vide remet le code par défaut.
+**Dépannage → Boutons de l'application** : clavier et touche envoyés au spa par chaque bouton de la page et de Home Assistant. Touchez une ligne, choisissez le clavier (ML700, ML400, ML5xx ou un identifiant libre) et la touche, puis **Essayer** (un envoi) et **Enregistrer**. **Code par défaut** annule la modification. La page prévient si la touche sert déjà à un autre bouton.
 
 La tuile **Pompe 3** apparaît dès que le code de **Jets 3** est renseigné (il n'a pas de valeur par défaut).
 

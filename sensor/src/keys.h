@@ -9,16 +9,16 @@ struct KeyDef {
 };
 
 const KeyDef KEY_DEFS[K_COUNT] = {
-  {"up",    "Warm (consigne +)",   DEF_COMMAND_UP},
-  {"down",  "Cool (consigne −)",   DEF_COMMAND_DOWN},
+  {"up",    "Chaud (consigne +)",  DEF_COMMAND_UP},
+  {"down",  "Froid (consigne −)",  DEF_COMMAND_DOWN},
   {"mode",  "Mode / Prog",         DEF_COMMAND_CHANGE_MODE},
-  {"light", "Light (éclairage)",   DEF_COMMAND_LIGHT},
-  {"jet1",  "Jets 1 (pompe 1)",    DEF_COMMAND_JET1},
-  {"jet2",  "Jets 2 (pompe 2)",    DEF_COMMAND_JET2},
-  {"jet3",  "Jets 3 (pompe 3)",    DEF_COMMAND_JET3},
-  {"aux",   "Blower / Aux",        DEF_COMMAND_AUX},
-  {"time",  "Time (heure)",        DEF_COMMAND_TIME},
-  {"invert", "Inverser l'affichage", DEF_COMMAND_INVERT},
+  {"light", "Éclairage",           DEF_COMMAND_LIGHT},
+  {"jet1",  "Pompe 1",             DEF_COMMAND_JET1},
+  {"jet2",  "Pompe 2",             DEF_COMMAND_JET2},
+  {"jet3",  "Pompe 3",             DEF_COMMAND_JET3},
+  {"aux",   "Blower",              DEF_COMMAND_AUX},
+  {"time",  "Heure",               DEF_COMMAND_TIME},
+  {"invert", "Inverser l'écran", DEF_COMMAND_INVERT},
 };
 
 String keyCode[K_COUNT] = {
