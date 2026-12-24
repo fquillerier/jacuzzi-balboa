@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.6.16
+
+- **« J'ai fini »** ne change plus la « Consigne au retour » (page Absence) quand le spa est déjà en Veille. Avant, la consigne du moment, par exemple 26,5 °C, remplaçait la consigne de bain. En partant du mode Standard ou Économie, la consigne en cours est toujours retenue.
+
 ## 5.6.15
 
 - **Un seul nom par touche, écrit partout pareil** : Pompe 1, Pompe 2, Pompe 3, Blower, Éclairage, Chaud, Froid, Heure, Mode / Prog, Temp. ±, Inverser l'écran. Les restes « Jets 3 », « pompe 3 », « lumière » ou « Chaud (consigne +) » sont remplacés dans le journal, les essais, l'apprentissage guidé et « J'ai fini ».
