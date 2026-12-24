@@ -121,8 +121,8 @@ void finishTick() {
     logAdd('S', "J'ai fini : le spa était déjà en Veille à " + String(vSleepT, 1) + " °C");
     return;
   }
-  if (modeOk) {
-    VStep st[1] = {{1, vSleepT, 0, true}};
+  if (modeOk) {   // already asleep: the current set point is not a bath one, vWakeT is kept
+    VStep st[1] = {{1, vSleepT, 0, false}};
     vStart("J'ai fini", st, 1);
   } else {
     VStep st[2] = {{2, 0, MODE_IDX_SLP, false}, {1, vSleepT, 0, true}};
