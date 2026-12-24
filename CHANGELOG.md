@@ -6,9 +6,9 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 
 - **Changer de réseau Wi-Fi** : le mot de passe se saisit même si le module est injoignable, et il n'est plus effacé. « Connecter » réessaie seul pendant 2 min, la recherche reprend après une coupure, et « Autre réseau : saisir son nom » évite la recherche.
 - **Boutons** : les boutons secondaires ont un contour et un texte verts, les actions à risque un contour rouge.
-- **Wi-Fi** (socle 0.32.1) : la radio ne se met plus en veille, canal de 20 MHz. Si les pertes durent, le module relance le Wi-Fi ou passe en mode simplifié (802.11g).
+- **Wi-Fi** (socle 0.33.0) : la radio ne se met plus en veille, canal de 20 MHz. Si les pertes durent, le module relance le Wi-Fi ou passe en mode simplifié (802.11g).
 - **Boucle principale** : les étapes de plus de 0,5 s sont notées au journal. Un démarrage figé plus de 3 min redémarre le module.
-- **Installation en ligne** : moins de mémoire utilisée, redémarrage préalable seulement si besoin.
+- **Installation en ligne** : un téléchargement coupé reprend là où il s'est arrêté, moins de mémoire utilisée, redémarrage préalable seulement si besoin, et la vraie erreur est affichée.
 
 ## 5.6.16
 
