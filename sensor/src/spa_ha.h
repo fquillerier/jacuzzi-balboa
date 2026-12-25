@@ -1,6 +1,6 @@
 // Home Assistant (5.3.0) : découverte MQTT et commandes par le MQTT du socle.
 //
-// 59 entités (liste validée le 18/12, blower ajouté le 23/12, carte et consommation le 25/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
+// 61 entités (liste validée le 18/12, blower ajouté le 23/12, carte et consommation le 25/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
 // « Prêt pour… », « J'ai fini », veille hors-gel, filtration, mesures et diagnostic. Identifiants spa_<objet>.
 // Home Assistant demande un résultat ; le module fait les appuis sur les touches et vérifie sur l'afficheur, comme
 // pour la page. Le décodage des trames et la mise à l'heure restent dans le module.
@@ -36,6 +36,7 @@ static const HaEnt HA_ENTS[] = {
     // 2. Accessoires
     {"select", "pompe1", "Pompe 1", HA_S | HA_C, ",\"options\":[\"Arrêt\",\"Marche\"],\"ic\":\"mdi:pump\""},
     {"switch", "pompe2", "Pompe 2", HA_S | HA_C, ",\"ic\":\"mdi:pump\""},
+    {"switch", "pompe3", "Pompe 3", HA_S | HA_C, ",\"ic\":\"mdi:pump\""},
     {"switch", "blower", "Blower", HA_S | HA_C, ",\"ic\":\"mdi:chart-bubble\""},
     {"light", "eclairage", "Éclairage", HA_S | HA_C, ""},
     {"button", "couleur", "Changer de couleur", HA_C, ",\"ic\":\"mdi:palette\""},
@@ -49,6 +50,8 @@ static const HaEnt HA_ENTS[] = {
      ",\"options\":[\"3 h\",\"6 h\",\"12 h\",\"24 h\",\"48 h\"],\"ic\":\"mdi:timer-sand\""},
     {"button", "bain_programmer", "Programmer le bain", HA_C, ",\"ic\":\"mdi:calendar-check\""},
     {"button", "bain_annuler", "Annuler le bain", HA_C, ",\"ic\":\"mdi:calendar-remove\""},
+    // la carte programme le bain en un message (même JSON que jacuzzi/cmd) : mqtt.publish est réservé aux administrateurs
+    {"text", "bain_carte", "Bain programmé par la carte", HA_C, ",\"ent_cat\":\"config\",\"ic\":\"mdi:view-dashboard-edit\""},
     {"sensor", "bain", "Bain programmé", HA_S, ",\"ic\":\"mdi:hot-tub\""},
     {"sensor", "bain_depart", "Mise en route", HA_S, ",\"dev_cla\":\"timestamp\""},
     {"sensor", "bain_pret", "Bain prêt à", HA_S, ",\"dev_cla\":\"timestamp\""},
@@ -100,14 +103,16 @@ static const HaEnt HA_ENTS[] = {
     {"sensor", "raison", "Dernier redémarrage", HA_D, HA_DIAG},
     {"button", "redemarrer", "Redémarrer", HA_C, ",\"dev_cla\":\"restart\"" HA_DIAG},
 };
-static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat, firmware, carte, réglages et alerte = 59
+static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat, firmware, carte, réglages et alerte = 61
 
 // Champs de Home Assistant gardés par le module (heure du bain, horaires de filtration à écrire)
 uint8_t haJour = 0, haRetour = 4;
 String haHeure = "", haF[4];
 bool haFEdit = false;                 // horaires modifiés depuis Home Assistant, pas encore appliqués
 float haBainT = 0;
-String haLast = "";
+String haLast = "", haCode = "";     // dernière commande : résultat affiché, et réponse brute pour la carte
+uint32_t haReponses = 0;
+bool haAcceptee = false;
 bool haRelire = false, haPresse = false;
 size_t haEtape = 0;                   // découverte par étapes (la file MQTT du socle garde 64 messages)
 unsigned long haEtatMs = 0, haDiagMs = 0;
@@ -133,6 +138,9 @@ static const char* haOn(bool b) { return b ? "\"ON\"" : "\"OFF\""; }
 
 void haResultat(const String& quoi, const String& r) {
   bool ok = r.length() == 0 || r == "ok" || r == "no change" || r == "started" || r == "cancelled" || r == "sleep";
+  haReponses++;
+  haAcceptee = ok;
+  haCode = r;
   haLast = quoi + (ok ? " : fait" : " : refusé (" + r + ")");
   logAdd('W', "Home Assistant : " + haLast);
   haPresse = true;
@@ -231,7 +239,7 @@ String haEtat() {
              ",\"consigne\":" + (tubTargetTemp > 0 ? haNum(tubTargetTemp) : String("null")) +
              ",\"preset\":\"" + (mode >= 0 && mode <= 2 ? PRESETS[mode] : "none") + "\",\"action\":\"" +
              (heaterVal == 1 ? "heating" : "idle") + "\",\"pompe1\":\"" + (pump1State > 0 ? "Marche" : "Arrêt") +
-             "\",\"pompe2\":" + haOn(pump2State > 0) + ",\"blower\":" + haOn(blowerLvl > 0) +
+             "\",\"pompe2\":" + haOn(pump2State > 0) + ",\"pompe3\":" + haOn(pump3Lvl > 0) + ",\"blower\":" + haOn(blowerLvl > 0) +
              ",\"eclairage\":" + haOn(lightState) + ",\"bain_jour\":\"" +
              HA_JOURS[haJour] + "\",\"bain_heure\":" + haQ(haHeure).c_str() +
              ",\"bain_temp\":" + haNum(haBainT > 0 ? haBainT : (bathOn ? bath.goal : 38.0)) + ",\"bain_retour\":\"" +
@@ -315,6 +323,9 @@ String haCarte() {
   j.boolean("fin", finPend || finSeq);
   j.key("spaD");                   // écart de l'horloge du spa, en minutes
   if (ckSpaDiff == 9999) j.raw("null"); else j.fmt("%d", ckSpaDiff);
+  j.num("cn", (long)haReponses);   // réponse à la dernière commande : la carte attend que le compte change
+  j.boolean("cv", haAcceptee);
+  j.str("cr", haCode.c_str());
   j.str("fv", (String(fvals[1]) + "," + fvals[2] + "," + fvals[3] + "," + fvals[4]).c_str());
   j.raw("}}");
   return String(b);
@@ -324,9 +335,8 @@ String haCarte() {
 String haReglages() {
   String cfg = prefs.getString("uiCfg", "");
   if (!cfg.length() || cfg.length() > 1400) cfg = "{}";   // un message MQTT est limité à 2 Ko
-  return "{\"version\":\"" FW_VERSION "\",\"reglages\":{\"titre\":" + String(haQ(uiTitle()).c_str()) + ",\"demarre\":" +
-         String(haDemarre()) + ",\"aux\":" + (COMMAND_AUX.length() ? "true" : "false") + ",\"jet3\":" +
-         (COMMAND_JET3.length() ? "true" : "false") + ",\"meteo\":" + socle::meteo().jsonEtat().c_str() + ",\"cfg\":" + cfg + "}}";
+  return String("{\"version\":\"" FW_VERSION "\",\"reglages\":{\"titre\":") + haQ(socle::titre()).c_str() + ",\"aux\":" +
+         (COMMAND_AUX.length() ? "true" : "false") + ",\"jet3\":" + (COMMAND_JET3.length() ? "true" : "false") + ",\"meteo\":" + socle::meteo().jsonEtat().c_str() + ",\"cfg\":" + cfg + "}}";
 }
 
 // « Dernière alerte » : les erreurs du journal depuis le démarrage, une par appel, dans l'ordre : celles d'une coupure
@@ -340,7 +350,7 @@ void haAlertes() {
   while (haAlerte < j.dernier() && message.empty()) {
     const socle::LigneJournal* l = j.ligne(++haAlerte);
     if (!l || l->demarrage != n.numeroDemarrage() || l->type != 'E' || strncmp(l->texte, "Message inconnu", 15) == 0) continue;
-    message = "{\"texte\":" + haQ(l->texte) + ",\"quand\":" + haIso(l->epoch) + "}";
+    message = "{\"texte\":" + haQ(l->texte) + ",\"quand\":" + haIso(l->epoch).c_str() + "}";
   }
   n.verrouJournal(false);
   if (!message.empty() && !socle::mqtt().publier(socle::mqtt().sujet("alerte"), message, true)) haAlerte--;
@@ -387,6 +397,8 @@ void haViseTick() {
   }
 }
 
+void haCmdJson(const std::string& msg);
+
 // Commandes reçues (dans la boucle)
 void haCommande(const std::string& obj, const std::string& v) {
   String o = obj.c_str(), s = v.c_str();
@@ -404,7 +416,7 @@ void haCommande(const std::string& obj, const std::string& v) {
     return;
   }
   static const struct { const char* obj; uint8_t d; } EQUIP[] = {
-      {"pompe1", FD_P1}, {"pompe2", FD_P2}, {"blower", FD_AUX}, {"eclairage", FD_LIGHT}};
+      {"pompe1", FD_P1}, {"pompe2", FD_P2}, {"pompe3", FD_P3}, {"blower", FD_AUX}, {"eclairage", FD_LIGHT}};
   for (const auto& e : EQUIP)
     if (o == e.obj) {
       haResultat(o, haDemander(e.d, s == "ON" || s == "Marche"));
@@ -436,6 +448,7 @@ void haCommande(const std::string& obj, const std::string& v) {
     haResultat("bain", bathPlan(0, at, at + HA_RETOURS_H[haRetour] * 3600UL, g, "Home Assistant"));
     return;
   }
+  if (o == "bain_carte") { haCmdJson(v); return; }
   if (o == "bain_annuler") { haResultat("annuler le bain", bathCancel("Home Assistant")); return; }
   if (o == "fini") {
     String stop;
