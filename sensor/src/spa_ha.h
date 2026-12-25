@@ -118,7 +118,9 @@ bool haRelire = false, haPresse = false;
 size_t haEtape = 0;                   // découverte par étapes (la file MQTT du socle garde 64 messages)
 unsigned long haEtatMs = 0, haDiagMs = 0;
 String haEtatPrec = "", haCartePrec = "", haReglagesPrec = "";
-uint32_t haAlerte = 0;                // dernière ligne du journal examinée
+// « Dernière alerte », « Firmware » et « Mode production », communs à tous les modules. « Message inconnu » : une trame du
+// bus non décodée, fréquente et sans conséquence.
+socle::HaModule haModule("spa_", false, [](const char* texte) { return strncmp(texte, "Message inconnu", 15) == 0; });
 float haKwh = 0, haChauffeH = 0;      // depuis le démarrage ; Home Assistant fait le total (total_increasing)
 uint8_t haVise[FD_N];                 // marche ou arrêt demandés : 0 rien, 1 arrêt, 2 marche
 uint8_t haEssais[FD_N];
@@ -130,15 +132,6 @@ unsigned long haTempMs = 0;
 bool haTempVite = false;              // tableau de bord affiché : relue sans attendre
 
 static std::string haQ(const String& s) { return std::string("\"") + jsonEscape(s).c_str() + "\""; }
-static String haIso(uint32_t t) {
-  if (!t) return "null";
-  time_t tt = t;
-  struct tm g;
-  gmtime_r(&tt, &g);
-  char b[32];
-  strftime(b, sizeof(b), "\"%Y-%m-%dT%H:%M:%S+00:00\"", &g);
-  return b;
-}
 static String haNum(double v, int d = 1) { return String(v, d); }
 static const char* haOn(bool b) { return b ? "\"ON\"" : "\"OFF\""; }
 
@@ -155,7 +148,7 @@ void haResultat(const String& quoi, const String& r) {
 void haDecouverte(size_t etape) {
   socle::Mqtt& m = socle::mqtt();
   const char* nom = socle::noyau().identite().nom;
-  std::string dev = ",\"dev\":" + m.jsonAppareil("Spa Balboa GL (ESP32)") + "}";
+  std::string appareil = m.jsonAppareil("Spa Balboa GL (ESP32)"), dev = ",\"dev\":" + appareil + "}";
   std::string dispo = ",\"avty_t\":\"" + m.sujetDisponibilite() + "\"";
   std::string etat = m.sujet("etat"), diag = m.sujet("diag");
   // default_entity_id (Home Assistant 2025.10 et après) : remplace object_id, retiré depuis
@@ -174,15 +167,11 @@ void haDecouverte(size_t etape) {
                      "\",\"curr_temp_tpl\":\"{{ value_json.temperature }}\",\"act_t\":\"" + etat +
                      "\",\"act_tpl\":\"{{ value_json.action }}\",\"min_temp\":26,\"max_temp\":40,\"temp_step\":0.5,"
                      "\"precision\":0.5,\"temp_unit\":\"C\",\"ic\":\"mdi:hot-tub\"" + dev);
-    m.decouverte("update", "spa_firmware",
-                 debut("update", "firmware", "Firmware") + ",\"stat_t\":\"" + m.sujet("maj") + "\",\"cmd_t\":\"" + m.sujet("maj/installer") +
-                     "\",\"pl_inst\":\"install\",\"dev_cla\":\"firmware\",\"ent_cat\":\"config\"" + dev);
     // Sans sujet de disponibilité : la carte garde les dernières valeurs quand le module est déconnecté.
     dispo = "";
     static const struct { const char *obj, *name, *cle, *icone; } LISIBLES[] = {
         {"carte", "Carte", "etat", "mdi:view-dashboard"},
         {"reglages", "Réglages de la carte", "version", "mdi:cog"},
-        {"alerte", "Dernière alerte", "texte", "mdi:alert-circle-outline"},
     };
     for (const auto& e : LISIBLES) {
       std::string t = m.sujet(e.obj);
@@ -192,7 +181,11 @@ void haDecouverte(size_t etape) {
     }
     return;
   }
-  for (size_t i = (etape - 1) * 4; i < HA_N && i < etape * 4; i++) {
+  if (etape == 1) {
+    haModule.decouverte(appareil);
+    return;
+  }
+  for (size_t i = (etape - 2) * 4; i < HA_N && i < (etape - 1) * 4; i++) {
     const HaEnt& e = HA_ENTS[i];
     std::string c = debut(e.comp, e.obj, e.name);
     if (e.f & (HA_S | HA_D)) {
@@ -257,15 +250,15 @@ String haEtat() {
              HA_JOURS[haJour] + "\",\"bain_heure\":" + haQ(haHeure).c_str() +
              ",\"bain_temp\":" + haNum(haBainT > 0 ? haBainT : (bathOn ? bath.goal : 38.0)) + ",\"bain_retour\":\"" +
              HA_RETOURS[haRetour] + "\",\"bain\":\"" + bainEtat + "\",\"bain_attr\":{\"objectif\":" +
-             (bathOn ? haNum(bath.goal) : String("null")) + "},\"bain_depart\":" + haIso(bathOn ? bath.start : 0) +
-             ",\"bain_pret\":" + haIso(bathOn ? bath.at : 0) + ",\"bain_fin\":" + haIso(bathOn ? bath.back : 0) +
+             (bathOn ? haNum(bath.goal) : String("null")) + "},\"bain_depart\":" + socle::jsonDate(bathOn ? bath.start : 0).c_str() +
+             ",\"bain_pret\":" + socle::jsonDate(bathOn ? bath.at : 0).c_str() + ",\"bain_fin\":" + socle::jsonDate(bathOn ? bath.back : 0).c_str() +
              ",\"fini_en_cours\":" + haOn(finPend || finSeq) + ",\"veille\":" + haOn(vOn) +
              ",\"veille_consigne\":" + haNum(vSleepT) + ",\"reveil_consigne\":" + haNum(vWakeT) +
              ",\"veille_clavier\":" + haOn(vFollow) + ",\"f1_debut\":" + haQ(haF[0]).c_str() +
              ",\"f1_fin\":" + haQ(haF[1]).c_str() + ",\"f2_debut\":" + haQ(haF[2]).c_str() + ",\"f2_fin\":" +
              haQ(haF[3]).c_str() + ",\"filtration\":" + haOn(spaFilt) + ",\"ozone\":" + haOn(spaO3) +
              ",\"filtration_jour\":" + (fj ? String(fj) : String("null")) + ",\"temp_affichee\":" + haOn(affichee) +
-             ",\"derniere_mesure\":" + haIso(affichee ? haTempT : tubTempAt) + ",\"chauffe\":" + haOn(heaterVal == 1) +
+             ",\"derniere_mesure\":" + socle::jsonDate(affichee ? haTempT : tubTempAt).c_str() + ",\"chauffe\":" + haOn(heaterVal == 1) +
              ",\"chauffe_restante\":" + (ttt >= 0 ? String(ttt) : String("null")) + ",\"puissance\":" + haNum(tubpowerCalc, 2) +
              ",\"energie\":" + haNum(floorf(haKwh * 10) / 10) + ",\"chauffe_cumul\":" + haNum(floorf(haChauffeH * 20) / 20, 2) +
              ",\"vitesse_chauffe\":" + (rateHeat > 0 ? haNum(rateHeat, 2) : String("null")) +
@@ -361,23 +354,6 @@ String haReglages() {
   if (!cfg.length() || cfg.length() > 1400) cfg = "{}";   // un message MQTT est limité à 2 Ko
   return String("{\"version\":\"" FW_VERSION "\",\"reglages\":{\"titre\":") + haQ(socle::titre()).c_str() + ",\"aux\":" +
          (COMMAND_AUX.length() ? "true" : "false") + ",\"jet3\":" + (COMMAND_JET3.length() ? "true" : "false") + ",\"meteo\":" + socle::meteo().jsonEtat().c_str() + ",\"cfg\":" + cfg + "}}";
-}
-
-// « Dernière alerte » : les erreurs du journal depuis le démarrage, une par appel, dans l'ordre : celles d'une coupure
-// partent à la reconnexion. « Message inconnu » : une trame du bus non décodée, fréquente et sans conséquence.
-void haAlertes() {
-  socle::Noyau& n = socle::noyau();
-  std::string message;
-  n.verrouJournal(true);
-  const socle::Journal& j = n.journalBrut();
-  if (j.dernier() > socle::JOURNAL_LIGNES) haAlerte = max<uint32_t>(haAlerte, j.dernier() - socle::JOURNAL_LIGNES);
-  while (haAlerte < j.dernier() && message.empty()) {
-    const socle::LigneJournal* l = j.ligne(++haAlerte);
-    if (!l || l->demarrage != n.numeroDemarrage() || l->type != 'E' || strncmp(l->texte, "Message inconnu", 15) == 0) continue;
-    message = "{\"texte\":" + haQ(l->texte) + ",\"quand\":" + haIso(l->epoch).c_str() + "}";
-  }
-  n.verrouJournal(false);
-  if (!message.empty() && !socle::mqtt().publier(socle::mqtt().sujet("alerte"), message, true)) haAlerte--;
 }
 
 // Pompes, blower, éclairage (5.8.0). Chaque touche inverse l'état : un appui ne part que si l'état lu sur le bus n'est
@@ -609,10 +585,10 @@ void haTick() {
         m.abonner(m.sujet((obj + "/set").c_str()), [obj](const std::string&, const std::string& v) { haCommande(obj, v); });
       }
       m.abonner(m.sujet("cmd"), [](const std::string&, const std::string& v) { haCmdJson(v); });
-      m.abonner(m.sujet("maj/installer"), [](const std::string&, const std::string&) { socle::maj().installerDerniere("Home Assistant"); });
+      haModule.abonner();
     }
   }
-  size_t etapes = 1 + (HA_N + 3) / 4;
+  size_t etapes = 2 + (HA_N + 3) / 4;
   if (haEtape < etapes) {   // une étape (au plus 5 entités) quand la précédente est partie : rien ne s'empile en mémoire
     if (!m.fileVide()) return;
     haDecouverte(haEtape++);
@@ -635,22 +611,16 @@ void haTick() {
     carteMs = now;
     String c = haCarte();
     if (c != haCartePrec && m.publier(m.sujet("carte"), c.c_str(), true)) haCartePrec = c;
-    haAlertes();
+    haModule.alertes();
   }
   if (haDiagMs == 0 || now - haDiagMs >= 60000UL) {
     haDiagMs = now;
     String g = haReglages();
     if (g != haReglagesPrec && m.publier(m.sujet("reglages"), g.c_str(), true)) haReglagesPrec = g;
-    String d = "{\"wifi\":" + String(WiFi.RSSI()) + ",\"memoire\":" + String(ESP.getFreeHeap() / 1024) +
-               ",\"demarrage\":" + haIso(haDemarre()) + ",\"raison\":" +
+    String d = "{\"wifi\":" + String(WiFi.RSSI()) + ",\"memoire\":" + String(socle::memoireLibre() / 1024) +
+               ",\"demarrage\":" + socle::jsonDate(haDemarre()).c_str() + ",\"raison\":" +
                haQ(socle::noyau().raisonDemarrage()).c_str() + "}";
     m.publier(m.sujet("diag"), d.c_str(), true);
-    std::string der = socle::jsonLireTexte(socle::maj().jsonEtat(), nullptr, "derniere");
-    String ver = FW_VERSION;
-    m.publier(m.sujet("maj"),
-              std::string("{\"installed_version\":\"") + ver.c_str() + "\",\"latest_version\":\"" +
-                  (der.empty() ? ver.c_str() : der.c_str()) +
-                  "\",\"title\":\"Spa\",\"release_url\":\"https://github.com/fquillerier/jacuzzi-balboa/releases\"}",
-              true);
+    haModule.etats("Spa");
   }
 }

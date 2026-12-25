@@ -73,7 +73,7 @@ jobs:
           fi
           T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
           printf '%s\n' "$CLE" | tr -d '\r' > "$T/cle.pem"
-          sed -n 's/^ *"\(.*\)\\n";\{0,1\}$/\1/p' sensor/src/cle_publique.h > "$T/pub.pem"
+          sed -n 's/^ *"\(.*\)\\n";\{0,1\}$/\1/p' sensor/.pio/libdeps/esp32dev/esp32-socle/src/socle/cle_publique.h > "$T/pub.pem"
           openssl dgst -sha256 -sign "$T/cle.pem" -out "$T/f.sig" out/jacuzzi-update.bin
           openssl dgst -sha256 -verify "$T/pub.pem" -signature "$T/f.sig" out/jacuzzi-update.bin
           echo "SIG=$(od -An -v -tx1 "$T/f.sig" | tr -d ' \n')" >> "$GITHUB_ENV"

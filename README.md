@@ -354,7 +354,7 @@ Limite : en dehors de notre tour, le module ne sait pas à quel port une trame e
 
 **En ligne :** **Réglages → Rechercher une mise à jour**, choisir la version dans la liste (la plus récente est proposée par défaut), puis **Installer**. Le module télécharge la version choisie dans les [Releases de ce dépôt](https://github.com/fquillerier/jacuzzi-balboa/releases), vérifie le fichier (SHA-256) et redémarre. La liste permet aussi de **revenir à une version plus ancienne** (jusqu'à la 1.7.0, première version avec la mise à jour en ligne) ou de réinstaller la version actuelle ; les réglages sont gardés. Le téléphone doit avoir Internet. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
 
-**Versions signées (5.6.7) :** la CI signe le firmware avec la clé privée du secret GitHub `SPA_CLE_SIGNATURE`, et le module le vérifie avec `sensor/src/cle_publique.h`. Sans ce secret, rien n'est publié. Les versions antérieures, non signées, s'installent seulement par envoi du fichier.
+**Versions signées (5.6.7) :** la CI signe le firmware avec la clé privée du secret GitHub `SPA_CLE_SIGNATURE`, et le module le vérifie avec la clé publique du socle (`src/socle/cle_publique.h`), la même pour tous les modules. Sans ce secret, rien n'est publié. Les versions antérieures, non signées, s'installent seulement par envoi du fichier.
 
 **Manuelle :** **Réglages → Mise à jour manuelle (fichier)** (ou `http://spa.local:8080/update`), puis envoyez `jacuzzi-update.bin`.
 

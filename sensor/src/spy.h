@@ -179,7 +179,7 @@ bool spySetMode(uint8_t m) {
     // 11 KB. 90 KB must stay free: the page and Wi-Fi take up to 82 KB at times (log of 2026-12-22: 135 KB free,
     // minimum 53 KB without the spy; it went down to 11 KB with the former 54 KB buffer).
     const size_t need = SPY_CAP * sizeof(SpyFrame);
-    if (ESP.getFreeHeap() >= need + 90000) spyBuf = (SpyFrame*)malloc(need);
+    if (socle::memoireLibre() >= need + 49000) spyBuf = (SpyFrame*)malloc(need);
     if (spyBuf) spyCap = SPY_CAP;
     if (!spyBuf) {
       logAdd('E', "Espion : pas assez de mémoire libre");
@@ -238,7 +238,7 @@ void handleApiSpy() {
   String head = "{\"mode\":" + String(spyMode) + ",\"cap\":" + String(spyCap) + ",\"seq\":" + String(end) +
                 ",\"last\":" + String(spySeq) + ",\"first\":" + String(first) + ",\"rate\":" + String(spyRate) +
                 ",\"seen\":" + String(spySeen) + ",\"start\":" + String(spyStartMs) + ",\"now\":" + String(millis()) +
-                ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"frames\":[";
+                ",\"heap\":" + String(socle::memoireLibre()) + ",\"frames\":[";
   webserver.setContentLength(CONTENT_LENGTH_UNKNOWN);
   webserver.send(200, "application/json", head);
 

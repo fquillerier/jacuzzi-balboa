@@ -5,6 +5,8 @@
 
 const PAGE = "@PAGE@";
 
+// @HISTORIQUE@
+
 const JOUR = 86400;
 const MODES = ["Standard", "Économie", "Veille"];
 const ATTENTE_REPONSE_MS = 8000;
@@ -262,6 +264,8 @@ class SpaCarte extends HTMLElement {
   }
 
   // ---------- historique, lu dans Home Assistant
+  lecture() { return this.lecteur = this.lecteur || new HistoriqueHa(message => this._hass.callWS(message)); }
+
   historique(heures) { return heures > 168 ? this.parJour(heures) : this.detail(heures); }
 
   // Jusqu'à 7 jours : les états enregistrés, relus à intervalle fixe comme les relevés du module.
@@ -269,19 +273,11 @@ class SpaCarte extends HTMLElement {
     const ids = ["sensor.spa_temperature", "sensor.spa_consigne", "binary_sensor.spa_chauffe"].map(id => this.entite(id));
     const now = Math.floor(Date.now() / 1000), pas = heures > 24 ? 600 : 300, t0 = now - heures * 3600;
     const [r, jours] = await Promise.all([
-      this._hass.callWS({
-        type: "history/history_during_period", start_time: new Date(t0 * 1000).toISOString(), end_time: new Date(now * 1000).toISOString(),
-        entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
-      }),
+      this.lecture().etats(ids, t0, now),
       this.jours().catch(() => []),  // seulement pour la date du premier relevé
     ]);
-    const lecteur = id => {
-      const l = r[id] || [];
-      let i = -1;
-      return t => { while (i + 1 < l.length && (l[i + 1].lu || l[i + 1].lc) <= t) i++; return i < 0 ? "" : l[i].s; };
-    };
-    const [eau, consigne, chauffe] = ids.map(lecteur), nombre = x => x === "" || isNaN(x) ? null : +x, p = [];
-    for (let t = t0; t <= now; t += pas) p.push([t - t0, nombre(eau(t)), chauffe(t) === "on" ? 1 : 0, 0, nombre(consigne(t))]);
+    const [eau, consigne, chauffe] = ids.map(id => r.get(id)), nombre = x => x && !isNaN(x.s) ? +x.s : null, p = [];
+    for (let t = t0; t <= now; t += pas) p.push([t - t0, nombre(eau(t)), (chauffe(t) || {}).s === "on" ? 1 : 0, 0, nombre(consigne(t))]);
     const app = this.attributs(this.lien.carte).app;
     return {iv: pas / 60, cap: 0, from: jours.length ? jours[0][0] : 0, now, t0, fv: app.fv, diff: app.spaD || 0, p};
   }
@@ -292,20 +288,12 @@ class SpaCarte extends HTMLElement {
     return {now, from: jours.length ? jours[0][0] : 0, vitesse: this.valeur("sensor.spa_vitesse_chauffe"), jours: jours.filter(j => j[0] >= now - heures * 3600 - JOUR)};
   }
 
-  // [début du jour, moyenne, mini, maxi, heures de chauffe], gardé 10 min
-  jours() {
-    if (this.lesJours && Date.now() - this.lesJours.lu < 600000) return this.lesJours.promesse;
+  // [début du jour, moyenne, mini, maxi, heures de chauffe]
+  async jours() {
     const eau = this.entite("sensor.spa_temperature"), chauffe = this.entite("sensor.spa_chauffe_cumul");
-    const promesse = this._hass.callWS({
-      type: "recorder/statistics_during_period", start_time: new Date(0).toISOString(), statistic_ids: [eau, chauffe], period: "day",
-      types: ["mean", "min", "max", "change"], units: {temperature: "°C", duration: "h"},
-    }).then(r => {
-      const h = new Map((r[chauffe] || []).map(x => [x.start, x.change || 0]));
-      return (r[eau] || []).filter(x => x.mean != null).map(x => [x.start / 1000, x.mean, x.min, x.max, h.get(x.start) || 0]);
-    });
-    this.lesJours = {lu: Date.now(), promesse};
-    promesse.catch(() => { this.lesJours = null; });
-    return promesse;
+    const r = await this.lecture().parJour([eau, chauffe], ["mean", "min", "max", "change"], {temperature: "°C", duration: "h"});
+    const h = new Map((r[chauffe] || []).map(x => [x.start, x.change || 0]));
+    return (r[eau] || []).filter(x => x.mean != null).map(x => [x.start / 1000, x.mean, x.min, x.max, h.get(x.start) || 0]);
   }
 }
 

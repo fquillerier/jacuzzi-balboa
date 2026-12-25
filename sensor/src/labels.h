@@ -19,7 +19,7 @@ bool lbRead(std::string& s) {
   File f = LittleFS.open(LB_PATH, "r");
   if (!f) return false;
   size_t n = f.size();
-  if (n > LB_FILE_MAX || ESP.getMaxAllocHeap() < n + LB_BYTES + LB_KEEP) {
+  if (n > LB_FILE_MAX || socle::memoireBloc() < n + LB_BYTES + LB_KEEP) {
     f.close();
     return false;
   }

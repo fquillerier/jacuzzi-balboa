@@ -585,10 +585,8 @@ void migration5();
 
 // Socle commun (5.0.0) : identité, Wi-Fi, page, journal, mise à jour, surveillance, MQTT.
 // 5.6.4 : la page répond seulement à http://spa.local ; « jacuzzi » reste le nom MQTT / HA.
-// 5.6.7 : la mise à jour en ligne exige un fichier signé (cle_publique.h).
-#include "cle_publique.h"
 static const socle::Identite IDENTITE = {"jacuzzi", "Spa", FW_VERSION, "fquillerier/jacuzzi-balboa", SETUP_AP_NAME,
-                                         SPA_CLE_PUBLIQUE, "spa", true};
+                                         "spa", true};
 
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);

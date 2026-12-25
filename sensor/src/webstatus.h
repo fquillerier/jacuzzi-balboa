@@ -189,8 +189,8 @@ String cmdGuard() {
 // GET /api/mem -> memory, to follow it over several days: free now, lowest since boot, largest block.
 // Not in the status: these numbers change all the time and would make the status be resent continuously.
 void handleApiMem() {
-  webserver.send(200, "application/json", "{\"heap\": " + String(ESP.getFreeHeap()) + ", \"heapMin\": " +
-                 String(ESP.getMinFreeHeap()) + ", \"heapBlock\": " + String(ESP.getMaxAllocHeap()) + "}");
+  webserver.send(200, "application/json", "{\"heap\": " + String(socle::memoireLibre()) + ", \"heapMin\": " +
+                 String(socle::memoireMin()) + ", \"heapBlock\": " + String(socle::memoireBloc()) + "}");
 }
 
 // /api/status

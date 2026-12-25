@@ -61,7 +61,8 @@ page = remplacer(page, '<div class="chead"><div class="label">Relevé</div><span
     'Conservé par Home Assistant.</p>\n    <div hidden><span id="hIvVal"></span>')
 page = remplacer(page, 'id="hIvSave">Enregistrer</button>', 'id="hIvSave">Enregistrer</button></div>')
 
-carte = remplacer(ha("carte.js"), '"@PAGE@"', json.dumps(page, ensure_ascii=False))
+carte = remplacer(ha("carte.js"), "// @HISTORIQUE@\n", lire(os.path.join(sys.argv[1], "ha/historique.js")))
+carte = remplacer(carte, '"@PAGE@"', json.dumps(page, ensure_ascii=False))
 os.makedirs(os.path.dirname(os.path.abspath(sys.argv[2])), exist_ok=True)
 open(sys.argv[2], "w", encoding="utf-8").write(carte)
 print("carte : %d octets" % len(carte.encode("utf-8")))
