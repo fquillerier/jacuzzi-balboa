@@ -438,8 +438,8 @@ void haCommande(const std::string& obj, const std::string& v) {
       haResultat(o, haDemander(e.d, s == "ON" || s == "Marche"));
       return;
     }
-  // au plus une fois toutes les 30 s (2 s de marge pour la minuterie de la carte), quel que soit le nombre d'écrans ouverts ; rien au journal
-  if (o == "actualiser") { haTempVite = millis() - haTempMs >= 28000UL; return; }
+  // une demande à l'ouverture de la carte puis toutes les 5 min : au plus une toutes les 30 s, rien au journal
+  if (o == "actualiser") { haTempVite = millis() - haTempMs >= 30000UL; return; }
   if (o == "couleur") { haResultat("changer de couleur", lcDemander(-1, "Home Assistant")); return; }
   if (o == "bain_jour") { for (uint8_t i = 0; i < 7; i++) if (s == HA_JOURS[i]) haJour = i; haPresse = true; return; }
   if (o == "bain_retour") { for (uint8_t i = 0; i < 5; i++) if (s == HA_RETOURS[i]) haRetour = i; haPresse = true; return; }

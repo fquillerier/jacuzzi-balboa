@@ -8,7 +8,7 @@ const PAGE = "@PAGE@";
 const JOUR = 86400;
 const MODES = ["Standard", "Économie", "Veille"];
 const ATTENTE_REPONSE_MS = 8000;
-const RELEVE_MS = 30000;
+const RELEVE_MS = 300000;
 
 class SpaCarte extends HTMLElement {
   setConfig() {}
