@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.9.0"
+#define FW_VERSION "5.9.1"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -989,10 +989,12 @@ void handleStatusFrame(const uint8_t* b, size_t len) {
         tubpowerCalc = P1[pump1Lvl] + P2[pump2Lvl] + (s.heat == 1 ? POWER_HEATER : 0);  // 2: heater not powered
 
         // temperature, or the set point while its menu is open
+        static GlWater water;
+        bool isWater = water.shown(s, millis());
         if (s.isTemp) {
             if (s.menu == MENU_SET_TEMP) {
                 tubTargetTemp = s.tempC;
-            } else {
+            } else if (isWater) {
                 tubTemp = s.tempC;
                 tubTempLast = s.tempC;
                 static unsigned long tAtMs = 0;

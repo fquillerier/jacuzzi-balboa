@@ -115,6 +115,23 @@ inline bool glDecodeFA(const uint8_t* b, size_t len, GlStatus& s) {
   return true;
 }
 
+// Is the temperature shown that of the water? No in the set point menu, nor just after: when the menu closes, the spa
+// still shows the set point for a frame, with the idle menu (seen in the dump-temp capture).
+struct GlWater {
+  bool menuSeen = false;
+  uint32_t menuMs = 0;
+  bool shown(const GlStatus& s, uint32_t ms) {
+    if (s.menu == MENU_SET_TEMP) {
+      menuSeen = true;
+      menuMs = ms;
+      return false;
+    }
+    if (menuSeen && ms - menuMs < 2000) return false;
+    menuSeen = false;
+    return s.isTemp;
+  }
+};
+
 // Button frame from a panel: fb 06 aa bb cc 00 XX ~XX crc, XX = 0 is "no button"
 inline bool glIsButtonFrame(const uint8_t* p, size_t len) {
   return len >= GL_FB_LEN && p[0] == 0xFB && p[1] == 0x06 && (uint8_t)(p[6] + p[7]) == 0xFF && p[6] != 0;

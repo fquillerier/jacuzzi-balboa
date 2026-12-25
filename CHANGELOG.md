@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.9.1
+
+- **Température de l'eau** : elle n'est plus remplacée par la consigne quand le spa ferme l'affichage de la consigne, ce qui arrivait à chaque redémarrage. « Prêt pour… » pouvait alors lancer la chauffe trop tard.
+
 ## 5.9.0
 
 - **Mode production** : une fois Home Assistant connecté, le module peut ne garder que le spa, ses programmes et Home Assistant. Ses pages, l'historique et l'espion s'arrêtent, ce qui libère de la mémoire. « Prêt pour… » continue de calculer l'heure de mise en route. L'historique déjà enregistré est conservé. Se quitte aussi depuis Home Assistant (interrupteur « Mode production »).

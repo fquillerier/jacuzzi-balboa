@@ -139,6 +139,27 @@ void test_same_as_v2_on_captures() {
          texts, clocks);
 }
 
+// dump-temp: the water stays at 38.5 while the set point goes from 38.0 to 40.0, then to 35.0.
+void test_water_is_not_the_set_point() {
+  std::ifstream in(std::string(DUMPS_DIR) + "/dump-temp", std::ios::binary);
+  std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  GlWater water;
+  size_t read = 0, left = 0;
+  uint32_t ms = 0xFFFFF000;  // the millisecond counter wraps during the test
+  for (size_t i = 0; i + GL_FA_LEN <= d.size(); i++) {
+    GlStatus s;
+    if (!glDecodeFA(&d[i], d.size() - i, s)) continue;
+    ms += 100;
+    bool idle = s.isTemp && s.menu == MENU_IDLE;
+    if (idle && std::fabs(s.tempC - 38.5) > 0.01) left++;
+    if (!water.shown(s, ms)) continue;
+    TEST_ASSERT_TRUE(std::fabs(s.tempC - 38.5) < 0.01);
+    read++;
+  }
+  TEST_ASSERT_EQUAL(2, left);  // the frames that were taken for the water
+  TEST_ASSERT_TRUE(read > 500);
+}
+
 void test_pump_levels_match_v2_states() {
   // v2.x mapped the pump nibble with an if-chain (single-speed pumps: high = 1) and left the state unchanged
   // for the values it did not list. The new code maps every value: min(level, high).
@@ -314,6 +335,7 @@ void test_labels() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_same_as_v2_on_captures);
+  RUN_TEST(test_water_is_not_the_set_point);
   RUN_TEST(test_pump_levels_match_v2_states);
   RUN_TEST(test_parse_key);
   RUN_TEST(test_queue);
