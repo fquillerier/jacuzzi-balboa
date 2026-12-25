@@ -101,7 +101,7 @@ void vRememberWake() {
 String requestModeV(int m, const char* who) {
   if (!panelDetected) return "nopanel";
   if (m < 0 || m > 2) return "bad mode";
-  if (otaTask || kbProc || seqProc) return "busy";
+  if (kbProc || seqProc) return "busy";
   if (faMenu == MENU_STANDBY) return "standby";   // the first key would only leave the Standby
   if (!vOn) return requestMode(m, who);
   int cur = modeIdx;
@@ -158,7 +158,7 @@ void vFollowCheck() {
   int prev = vAppliedMode;
   vAppliedMode = m;                // whatever happens, react once per change
   if (!vOn || !vFollow || !vTargetKnown()) return;
-  if (!panelDetected || kbProc || otaTask || !sendBuffer.isEmpty() || faMenu != MENU_IDLE) return;
+  if (!panelDetected || kbProc || !sendBuffer.isEmpty() || faMenu != MENU_IDLE) return;
   uint32_t now = nowEpoch();
   if (now) {
     time_t t = now;
@@ -189,7 +189,7 @@ void veilleTick() {
   VStep& s = vSteps[vI];
   switch (vPhase) {
     case 0: {   // start the step
-      if (!sendBuffer.isEmpty() || kbProc || otaTask) {
+      if (!sendBuffer.isEmpty() || kbProc) {
         if (millis() - vAt > V_WAIT_MS) vEnd(false, vWho + " : " + vStepText(s) + " impossible (file de commandes occupée)");
         return;
       }

@@ -206,7 +206,7 @@ void sendApiResult(bool ok, const String& msg) {
 
 // Why a single key press can't be queued now ("" = it can). Same rule for the page and Home Assistant.
 String cmdGuard() {
-  if (kbProc || seqProc || otaTask) return "busy";   // a key sequence or an update is running
+  if (kbProc || seqProc) return "busy";   // a key sequence is running
   if (!panelDetected) return "nopanel";
   if (sendBuffer.itemCount() >= SINGLE_CMD_QUEUE_MAX) return "busy";
   return "";
@@ -268,7 +268,7 @@ void handleApiCmd() {
 // Change the set point (page and Home Assistant): "ok" or why it could not be done
 String requestTarget(float t, const char* who) {
   if (faMenu == MENU_STANDBY) return "standby";       // the first key would only leave the Standby
-  if (kbProc || seqProc || otaTask) return "busy";    // a key sequence is running (clock, filter read-out, sleep set-point)
+  if (kbProc || seqProc) return "busy";    // a key sequence is running (clock, filter read-out, sleep set-point)
   if (!panelDetected) return "nopanel";
   t = round(t * 2) / 2.0;
   if (t < 26 || t > 40) return "out of range";
@@ -298,7 +298,7 @@ String requestModeV(int m, const char* who);  // veille.h: same, plus the sleep 
 String requestMode(int m, const char* who) {
   if (!panelDetected) return "nopanel";
   if (m < 0 || m > 2) return "bad mode";
-  if (otaTask || kbProc) return "busy";
+  if (kbProc) return "busy";
   if (faMenu == MENU_STANDBY) return "standby";   // the first key would only leave the Standby
   int currentIndex = modeIdx;
   if (currentIndex < 0) return "mode unknown";

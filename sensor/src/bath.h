@@ -35,7 +35,7 @@ void bathClear(const String& why) {
 
 // one sequence of the set-point rule; false while the module is busy (retried)
 bool bathRun(bool start) {
-  if (!panelDetected || otaTask || kbProc || seqProc || !sendBuffer.isEmpty() || faMenu == MENU_STANDBY) return false;
+  if (!panelDetected || kbProc || seqProc || !sendBuffer.isEmpty() || faMenu == MENU_STANDBY) return false;
   if (start) {
     VStep st[2] = {{2, 0, MODE_IDX_STD, false}, {1, bath.goal, 0, false}};
     vStart("Bain programmé : mise en route", st, 2);

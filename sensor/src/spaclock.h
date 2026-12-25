@@ -83,7 +83,7 @@ bool ckStatusDisp() {
 }
 
 bool ckIdle() {
-  return panelDetected && !otaTask && !seqProc && sendBuffer.isEmpty() && faMenu == MENU_IDLE && ckStatusDisp() && millis() - faAt < 2000;
+  return panelDetected && !seqProc && sendBuffer.isEmpty() && faMenu == MENU_IDLE && ckStatusDisp() && millis() - faAt < 2000;
 }
 
 int ckFullH() { return faFull[0] ? (faFull[0] - '0') * 10 + (faFull[1] - '0') : -1; }

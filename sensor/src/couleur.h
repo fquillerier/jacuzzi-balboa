@@ -119,12 +119,26 @@ int lcPressesTo(int t) {
 
 void lcTick() {
   if (lcPresses <= 0) return;
-  if (!sendBuffer.isEmpty() || kbProc || seqProc || otaTask || !panelDetected) return;
+  if (!sendBuffer.isEmpty() || kbProc || seqProc || !panelDetected) return;
   if (millis() - lcLastMs < LC_PAUSE_MS) return;
   if (queueKey(COMMAND_LIGHT)) {
     lcPresses--;
     lcLastMs = millis();
   }
+}
+
+// Passe à l'effet t (-1 : le suivant). "" si les appuis partent, sinon la raison.
+String lcDemander(int t, const char* who) {
+  if (lcPresses > 0) return "busy";
+  String why = cmdGuard();
+  if (why.length()) return why;
+  if (t < -1 || t >= LC_N) return "index";
+  int n = t < 0 ? (lightState ? 2 : 1) : lcPressesTo(t);  // suivante : éteindre puis rallumer
+  if (n == 0) return "no change";
+  lcPresses = n;
+  lcLastMs = millis() - LC_PAUSE_MS;
+  logAdd('W', String(who) + " : Éclairage, changement de couleur");
+  return "";
 }
 
 // /api/couleur?a=next | go&i=N | set&i=N
@@ -139,15 +153,7 @@ void handleApiCouleur() {
     logAdd('W', "Page : Éclairage, effet actuel indiqué n°" + String(i + 1));
     return sendApiResult(true, "");
   }
-  if (lcPresses > 0) return sendApiResult(false, "busy");
-  String why = cmdGuard();
-  if (why.length()) return sendApiResult(false, why);
-  int t = a == "next" ? (lcIdx + 1) % LC_N : i;
-  if (t < 0 || t >= LC_N) return sendApiResult(false, "index");
-  int n = a == "next" ? (lightState ? 2 : 1) : lcPressesTo(t);  // suivante : éteindre puis rallumer
-  if (n == 0) return sendApiResult(true, "no change");
-  lcPresses = n;
-  lcLastMs = millis() - LC_PAUSE_MS;
-  logAdd('W', "Page : Éclairage, changement de couleur");
-  sendApiResult(true, "");
+  if (a != "next" && i < 0) return sendApiResult(false, "index");
+  String why = lcDemander(a == "next" ? -1 : i, "Page");
+  sendApiResult(!why.length() || why == "no change", why);
 }

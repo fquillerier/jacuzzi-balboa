@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.7.1"
+#define FW_VERSION "5.8.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -251,8 +251,8 @@ extern bool finPend, finSeq;          // finish.h
 #include "bath.h"
 #include "finish.h"
 #include "spaclock.h"
-#include "spa_ha.h"
 #include "couleur.h"
+#include "spa_ha.h"
 
 void handleMessage(size_t len, const uint8_t* buf);
 void handleApiInit();
@@ -596,6 +596,8 @@ static const socle::Identite IDENTITE = {"jacuzzi", "Spa", FW_VERSION, "fquiller
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
     digitalWrite(LED_BUILTIN, HIGH);
+    pinMode(RTS_PIN_DEF, OUTPUT);   // jamais en émission sur le bus, même en mode installation
+    digitalWrite(RTS_PIN_DEF, LOW);
     prefs.begin("jacuzzi", false);   // réglages du spa (inchangés depuis la 4.x)
 
     // Routes du spa, ajoutées avant le démarrage du socle (installées dès que le serveur démarre).
@@ -666,6 +668,8 @@ void setup() {
     socle::sauvegarde().espaceApp("jacuzzi");
     for (const char* k : {"bath", "fvalsAt", "clkok", "socle5"}) socle::sauvegarde().exclure(k);
     socle::demarrer(IDENTITE, "5.0.0", INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
+    // 5.8.0 : mise à jour en cours : ni bus, ni historique, ni programmes, toute la mémoire pour elle.
+    if (socle::maj().enInstallation()) return;
     haSetup();   // Home Assistant (spa_ha.h)
     bootCount = socle::noyau().numeroDemarrage();
     bootReason = socle::noyau().raisonDemarrage();
@@ -681,8 +685,6 @@ void setup() {
     veilleLoad(); // set-point rule for the sleep mode
     migration5();
 
-    pinMode(RTS_PIN_DEF, OUTPUT);
-    digitalWrite(RTS_PIN_DEF, LOW);
     pinMode(PIN_5_PIN_DEF, INPUT);
     tub.begin(9600, SERIAL_8N1, RX_PIN, TX_PIN);
     while (tub.available() > 0) {  // workaround for a hang during Serial2.begin -
@@ -810,6 +812,10 @@ static void noterBlocage(unsigned long& depuis, const char* quoi) {
 }
 
 void loop() {
+    if (socle::maj().enInstallation()) {
+        socle::boucle();
+        return;
+    }
     unsigned long t = millis();
     bool panelSelect = (GPIO.in >> PIN_5_PIN_DEF) & 0x1;  // LOW when we are meant to read data
     readSerial(panelSelect);

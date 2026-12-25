@@ -3,21 +3,16 @@
 
 void sendApiResult(bool ok, const String& msg);  // webstatus.h
 
-// Une mise à jour est en cours : les séquences de touches attendent (même règle qu'avant).
-#define otaTask (socle::maj().enCours())
-
-// POST /api/ota?url=&sha=&ver=[&force=1] : installée par le socle (après un redémarrage, sur une mémoire neuve).
-// L'adresse doit être celle d'une version publiée de ce dépôt.
+// POST /api/ota?ver=[&force=1] : installée par le socle, après un redémarrage en mode installation (le spa n'y démarre pas).
 void handleApiOta() {
-  std::string r = socle::maj().installer(webserver.arg("url"), webserver.arg("sha"), webserver.arg("ver"),
-                                         webserver.arg("force") == "1", "page");
+  std::string r = socle::maj().installer(webserver.arg("ver"), webserver.arg("force") == "1", "page");
   if (r.empty()) sendApiResult(true, "started");
   else sendApiResult(false, String(r.c_str()));
 }
 
 // POST /api/wifi/strongest : même réseau, borne la plus forte (le socle trie les bornes par signal à la connexion).
 void handleApiWifiStrongest() {
-  if (WiFi.status() != WL_CONNECTED || otaTask) {
+  if (WiFi.status() != WL_CONNECTED) {
     sendApiResult(false, "busy");
     return;
   }

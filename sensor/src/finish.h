@@ -76,7 +76,7 @@ bool finStopStep() {
 String finishStart(const char* who, String& stop, bool& hadBath) {
   String why;
   if (!panelDetected) why = "nopanel";
-  else if (otaTask || kbProc || seqProc || finPend) why = "busy";
+  else if (kbProc || seqProc || finPend) why = "busy";
   else if (faMenu == MENU_STANDBY) why = "standby";
   else if (modeIdx < 0) why = "mode unknown";
   else if (!sendBuffer.isEmpty()) why = "busy";
@@ -112,7 +112,7 @@ void finishTick() {
     return;
   }
   if (!sendBuffer.isEmpty() || (finKeyAt && millis() - finKeyAt < FIN_SETTLE_MS)) return;
-  if (otaTask || kbProc || seqProc || faMenu == MENU_STANDBY) return;
+  if (kbProc || seqProc || faMenu == MENU_STANDBY) return;
   if (finStopStep()) return;   // a key was sent: read the levels again after FIN_SETTLE_MS
   finPend = false;
   bool modeOk = modeIdx == MODE_IDX_SLP;

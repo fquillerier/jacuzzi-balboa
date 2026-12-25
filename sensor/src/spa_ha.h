@@ -1,13 +1,15 @@
 // Home Assistant (5.3.0) : découverte MQTT et commandes par le MQTT du socle.
 //
-// 53 entités (liste validée le 18/12, blower ajouté le 23/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
+// 59 entités (liste validée le 18/12, blower ajouté le 23/12, carte et consommation le 25/12) : thermostat (consigne et mode Standard / Économie / Veille), accessoires,
 // « Prêt pour… », « J'ai fini », veille hors-gel, filtration, mesures et diagnostic. Identifiants spa_<objet>.
 // Home Assistant demande un résultat ; le module fait les appuis sur les touches et vérifie sur l'afficheur, comme
 // pour la page. Le décodage des trames et la mise à l'heure restent dans le module.
 //
 // Sujets : jacuzzi/etat (états, retenu, envoyé dès qu'il change, au plus toutes les 2 s, et chaque minute),
 // jacuzzi/diag (module, chaque minute), jacuzzi/<objet>/set (commandes), jacuzzi/cmd (JSON pour les scripts :
-// {"cmd":"bath","at":<epoch>,"goal":38,"back":<epoch>}).
+// {"cmd":"bath","start":<epoch>,"at":<epoch>,"goal":38,"back":<epoch>}, start facultatif).
+// 5.8.0, pour la carte de Home Assistant (ha/carte.js), retenus et lisibles module déconnecté : jacuzzi/carte (ce que
+// montre l'Accueil), jacuzzi/reglages (noms, éléments affichés, météo), jacuzzi/alerte (dernière erreur du journal).
 // Les callbacks MQTT du socle sont appelés dans la boucle (bus libre) : les commandes partent directement.
 
 struct HaEnt {
@@ -24,13 +26,6 @@ struct HaEnt {
 #define HA_DIAG ",\"ent_cat\":\"diagnostic\""
 #define HA_ONOFF ",\"pl_on\":\"ON\",\"pl_off\":\"OFF\""
 
-#if PUMP1_STATE_HIGH == 2
-#define HA_P1_OPTS "[\"Arrêt\",\"Petite vitesse\",\"Grande vitesse\"]"
-static const char* const HA_P1[] = {"Arrêt", "Petite vitesse", "Grande vitesse"};
-#else
-#define HA_P1_OPTS "[\"Arrêt\",\"Marche\"]"
-static const char* const HA_P1[] = {"Arrêt", "Marche"};
-#endif
 static const char* const HA_JOURS[] = {"Aujourd'hui", "Demain", "Dans 2 jours", "Dans 3 jours", "Dans 4 jours", "Dans 5 jours", "Dans 6 jours"};
 static const char* const HA_RETOURS[] = {"3 h", "6 h", "12 h", "24 h", "48 h"};
 static const uint8_t HA_RETOURS_H[] = {3, 6, 12, 24, 48};
@@ -39,10 +34,11 @@ static const HaEnt HA_ENTS[] = {
     // 1. Réglage du spa (le thermostat est à part, voir haDecouverte)
     {"button", "inverser", "Inverser l'affichage", HA_C, ",\"ic\":\"mdi:screen-rotation\""},
     // 2. Accessoires
-    {"select", "pompe1", "Pompe 1", HA_S | HA_C, ",\"options\":" HA_P1_OPTS ",\"ic\":\"mdi:pump\""},
+    {"select", "pompe1", "Pompe 1", HA_S | HA_C, ",\"options\":[\"Arrêt\",\"Marche\"],\"ic\":\"mdi:pump\""},
     {"switch", "pompe2", "Pompe 2", HA_S | HA_C, ",\"ic\":\"mdi:pump\""},
     {"switch", "blower", "Blower", HA_S | HA_C, ",\"ic\":\"mdi:chart-bubble\""},
     {"light", "eclairage", "Éclairage", HA_S | HA_C, ""},
+    {"button", "couleur", "Changer de couleur", HA_C, ",\"ic\":\"mdi:palette\""},
     // 3. Préparation
     {"select", "bain_jour", "Jour du bain", HA_S | HA_C,
      ",\"options\":[\"Aujourd'hui\",\"Demain\",\"Dans 2 jours\",\"Dans 3 jours\",\"Dans 4 jours\",\"Dans 5 jours\",\"Dans 6 jours\"],\"ic\":\"mdi:calendar\""},
@@ -86,6 +82,8 @@ static const HaEnt HA_ENTS[] = {
     {"binary_sensor", "chauffe", "Chauffe", HA_S, HA_ONOFF ",\"dev_cla\":\"heat\""},
     {"sensor", "chauffe_restante", "Temps de chauffe restant", HA_S, ",\"unit_of_meas\":\"min\",\"dev_cla\":\"duration\""},
     {"sensor", "puissance", "Puissance estimée", HA_S, ",\"unit_of_meas\":\"kW\",\"dev_cla\":\"power\",\"stat_cla\":\"measurement\""},
+    {"sensor", "energie", "Énergie estimée", HA_S, ",\"unit_of_meas\":\"kWh\",\"dev_cla\":\"energy\",\"stat_cla\":\"total_increasing\""},
+    {"sensor", "chauffe_cumul", "Temps de chauffe", HA_S, ",\"unit_of_meas\":\"h\",\"dev_cla\":\"duration\",\"stat_cla\":\"total_increasing\""},
     {"sensor", "vitesse_chauffe", "Vitesse de chauffe", HA_S, ",\"unit_of_meas\":\"°C/h\",\"ic\":\"mdi:thermometer-chevron-up\""},
     {"sensor", "vitesse_refroid", "Vitesse de refroidissement", HA_S, ",\"unit_of_meas\":\"°C/h\",\"ic\":\"mdi:thermometer-chevron-down\""},
     {"sensor", "etat", "État", HA_S, ",\"ic\":\"mdi:information-outline\""},
@@ -102,7 +100,7 @@ static const HaEnt HA_ENTS[] = {
     {"sensor", "raison", "Dernier redémarrage", HA_D, HA_DIAG},
     {"button", "redemarrer", "Redémarrer", HA_C, ",\"dev_cla\":\"restart\"" HA_DIAG},
 };
-static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat + firmware = 53
+static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat, firmware, carte, réglages et alerte = 59
 
 // Champs de Home Assistant gardés par le module (heure du bain, horaires de filtration à écrire)
 uint8_t haJour = 0, haRetour = 4;
@@ -112,8 +110,13 @@ float haBainT = 0;
 String haLast = "";
 bool haRelire = false, haPresse = false;
 size_t haEtape = 0;                   // découverte par étapes (la file MQTT du socle garde 64 messages)
-unsigned long haEtatMs = 0, haDiagMs = 0, haPasMs = 0;
-String haEtatPrec = "";
+unsigned long haEtatMs = 0, haDiagMs = 0;
+String haEtatPrec = "", haCartePrec = "", haReglagesPrec = "";
+uint32_t haAlerte = 0;                // dernière ligne du journal examinée
+float haKwh = 0, haChauffeH = 0;      // depuis le démarrage ; Home Assistant fait le total (total_increasing)
+uint8_t haVise[FD_N];                 // marche ou arrêt demandés : 0 rien, 1 arrêt, 2 marche
+uint8_t haEssais[FD_N];
+unsigned long haViseMs = 0, haToucheMs = 0;   // dernière demande, dernier appui
 
 static std::string haQ(const String& s) { return std::string("\"") + jsonEscape(s).c_str() + "\""; }
 static String haIso(uint32_t t) {
@@ -160,6 +163,19 @@ void haDecouverte(size_t etape) {
     m.decouverte("update", "spa_firmware",
                  debut("update", "firmware", "Firmware") + ",\"stat_t\":\"" + m.sujet("maj") + "\",\"cmd_t\":\"" + m.sujet("maj/installer") +
                      "\",\"pl_inst\":\"install\",\"dev_cla\":\"firmware\",\"ent_cat\":\"config\"" + dev);
+    // Sans sujet de disponibilité : la carte garde les dernières valeurs quand le module est déconnecté.
+    dispo = "";
+    static const struct { const char *obj, *name, *cle, *icone; } LISIBLES[] = {
+        {"carte", "Carte", "etat", "mdi:view-dashboard"},
+        {"reglages", "Réglages de la carte", "version", "mdi:cog"},
+        {"alerte", "Dernière alerte", "texte", "mdi:alert-circle-outline"},
+    };
+    for (const auto& e : LISIBLES) {
+      std::string t = m.sujet(e.obj);
+      m.decouverte("sensor", std::string("spa_") + e.obj,
+                   debut("sensor", e.obj, e.name) + ",\"stat_t\":\"" + t + "\",\"val_tpl\":\"{{ value_json." + e.cle +
+                       " }}\",\"json_attr_t\":\"" + t + "\",\"ic\":\"" + e.icone + "\"" HA_DIAG + dev);
+    }
     return;
   }
   for (size_t i = (etape - 1) * 4; i < HA_N && i < etape * 4; i++) {
@@ -214,7 +230,7 @@ String haEtat() {
   String j = "{\"temperature\":" + (affichee ? haNum(tubTemp) : String("null")) +
              ",\"consigne\":" + (tubTargetTemp > 0 ? haNum(tubTargetTemp) : String("null")) +
              ",\"preset\":\"" + (mode >= 0 && mode <= 2 ? PRESETS[mode] : "none") + "\",\"action\":\"" +
-             (heaterVal == 1 ? "heating" : "idle") + "\",\"pompe1\":\"" + HA_P1[constrain(pump1State, 0, PUMP1_STATE_HIGH)] +
+             (heaterVal == 1 ? "heating" : "idle") + "\",\"pompe1\":\"" + (pump1State > 0 ? "Marche" : "Arrêt") +
              "\",\"pompe2\":" + haOn(pump2State > 0) + ",\"blower\":" + haOn(blowerLvl > 0) +
              ",\"eclairage\":" + haOn(lightState) + ",\"bain_jour\":\"" +
              HA_JOURS[haJour] + "\",\"bain_heure\":" + haQ(haHeure).c_str() +
@@ -228,8 +244,9 @@ String haEtat() {
              ",\"f1_fin\":" + haQ(haF[1]).c_str() + ",\"f2_debut\":" + haQ(haF[2]).c_str() + ",\"f2_fin\":" +
              haQ(haF[3]).c_str() + ",\"filtration\":" + haOn(spaFilt) + ",\"ozone\":" + haOn(spaO3) +
              ",\"filtration_jour\":" + (fj ? String(fj) : String("null")) + ",\"temp_affichee\":" + haOn(affichee) +
-             ",\"derniere_mesure\":" + haIso(affichee ? now : tubTempAt) + ",\"chauffe\":" + haOn(heaterVal == 1) +
+             ",\"derniere_mesure\":" + haIso(affichee ? tubTempAt / 300 * 300 : tubTempAt) + ",\"chauffe\":" + haOn(heaterVal == 1) +
              ",\"chauffe_restante\":" + (ttt >= 0 ? String(ttt) : String("null")) + ",\"puissance\":" + haNum(tubpowerCalc, 2) +
+             ",\"energie\":" + haNum(floorf(haKwh * 10) / 10) + ",\"chauffe_cumul\":" + haNum(floorf(haChauffeH * 20) / 20, 2) +
              ",\"vitesse_chauffe\":" + (rateHeat > 0 ? haNum(rateHeat, 2) : String("null")) +
              ",\"vitesse_refroid\":" + (rateCool > 0 ? haNum(rateCool, 2) : String("null")) + ",\"etat\":" +
              haQ(haEtatFr()).c_str() + ",\"message\":" + haQ(msg ? panelMsg : String("")).c_str() +
@@ -238,6 +255,136 @@ String haEtat() {
              ",\"derniere_commande\":" + haQ(haLast).c_str() + ",\"signal_spa\":" + haOn(panelDetected) +
              ",\"horloge_ecart\":" + (ckSpaDiff == 9999 ? String("null") : String(ckSpaDiff)) + "}";
   return j;
+}
+
+// Heure de démarrage du module, fixée une fois (recalculée, elle bougerait d'une seconde d'un envoi à l'autre)
+static uint32_t haDemarre() {
+  static uint32_t d = 0;
+  uint32_t t = nowEpoch(), up = socle::noyau().secondesDepuisDemarrage();
+  if (!d && t > up) d = t - up;
+  return d;
+}
+
+// Ce que montre l'Accueil, avec les mêmes noms que l'état de la page (statusJson). Rien n'y change tout seul avec le
+// temps : la marche des pompes part en heure de début, pour ne pas ajouter une ligne par minute dans Home Assistant.
+String haCarte() {
+  static uint32_t depuis[2] = {0, 0};
+  static unsigned long vu[2] = {0, 0};
+  for (int i = 0; i < 2; i++)
+    if (vu[i] != pumpOnMs[i]) {
+      vu[i] = pumpOnMs[i];
+      uint32_t t = nowEpoch();
+      depuis[i] = vu[i] && t ? t - (millis() - vu[i]) / 1000 : 0;
+    }
+  bool msg = panelMsgSeen && millis() - panelMsgSeen < 60000UL;
+  char b[800];
+  JsonBuf j(b, sizeof(b));
+  j.raw("{");
+  j.str("etat", haEtatFr());
+  j.key("app");
+  j.raw("{");
+  j.key("temp"); j.fmt("\"%.1f\"", tubTemp);
+  if (tubTemp <= 0 && tubTempLast > 0) {
+    j.key("tempLast"); j.fmt("%.1f", tubTempLast);
+    j.num("tempAt", (long)tubTempAt);
+  }
+  j.key("target"); j.fmt("\"%.1f\"", tubTargetTemp);
+  j.boolean("heater", heaterState);
+  j.num("heat", heaterVal);
+  j.boolean("light", lightState);
+  j.num("lcb", lcPresses);
+  j.num("p1l", pump1Lvl);
+  j.num("p2l", pump2Lvl);
+  j.num("p1d", (long)depuis[0]);   // en marche depuis (epoch, 0 : arrêtée ou inconnu)
+  j.num("p2d", (long)depuis[1]);
+  j.num("p3", pump3Lvl);
+  j.num("bl", blowerLvl);
+  j.key("mode"); j.fmt("\"%d\"", modeIdx);
+  j.str("state", state.c_str());
+  j.num("timeToTemp", timeToTempMin());
+  j.boolean("panel", panelDetected);
+  j.str("msg", msg ? panelMsg.c_str() : "");
+  j.boolean("filt", spaFilt);
+  j.boolean("o3", spaO3);
+  j.num("bS", bathOn ? (long)bath.start : 0);
+  j.num("bA", bathOn ? (long)bath.at : 0);
+  j.num("bB", bathOn ? (long)bath.back : 0);
+  j.num("bG", bathOn ? lround(bath.goal * 10) : 0);
+  j.num("bP", bathOn ? bath.phase : 0);
+  j.num("vST", lround(vSleepT * 10));
+  j.boolean("fin", finPend || finSeq);
+  j.key("spaD");                   // écart de l'horloge du spa, en minutes
+  if (ckSpaDiff == 9999) j.raw("null"); else j.fmt("%d", ckSpaDiff);
+  j.str("fv", (String(fvals[1]) + "," + fvals[2] + "," + fvals[3] + "," + fvals[4]).c_str());
+  j.raw("}}");
+  return String(b);
+}
+
+// Réglages de la page dont la carte a besoin : ils changent rarement.
+String haReglages() {
+  String cfg = prefs.getString("uiCfg", "");
+  if (!cfg.length() || cfg.length() > 1400) cfg = "{}";   // un message MQTT est limité à 2 Ko
+  return "{\"version\":\"" FW_VERSION "\",\"reglages\":{\"titre\":" + String(haQ(uiTitle()).c_str()) + ",\"demarre\":" +
+         String(haDemarre()) + ",\"aux\":" + (COMMAND_AUX.length() ? "true" : "false") + ",\"jet3\":" +
+         (COMMAND_JET3.length() ? "true" : "false") + ",\"meteo\":" + socle::meteo().jsonEtat().c_str() + ",\"cfg\":" + cfg + "}}";
+}
+
+// « Dernière alerte » : les erreurs du journal depuis le démarrage, une par appel, dans l'ordre : celles d'une coupure
+// partent à la reconnexion. « Message inconnu » : une trame du bus non décodée, fréquente et sans conséquence.
+void haAlertes() {
+  socle::Noyau& n = socle::noyau();
+  std::string message;
+  n.verrouJournal(true);
+  const socle::Journal& j = n.journalBrut();
+  if (j.dernier() > socle::JOURNAL_LIGNES) haAlerte = max<uint32_t>(haAlerte, j.dernier() - socle::JOURNAL_LIGNES);
+  while (haAlerte < j.dernier() && message.empty()) {
+    const socle::LigneJournal* l = j.ligne(++haAlerte);
+    if (!l || l->demarrage != n.numeroDemarrage() || l->type != 'E' || strncmp(l->texte, "Message inconnu", 15) == 0) continue;
+    message = "{\"texte\":" + haQ(l->texte) + ",\"quand\":" + haIso(l->epoch) + "}";
+  }
+  n.verrouJournal(false);
+  if (!message.empty() && !socle::mqtt().publier(socle::mqtt().sujet("alerte"), message, true)) haAlerte--;
+}
+
+// Pompes, blower, éclairage (5.8.0). Chaque touche inverse l'état : un appui ne part que si l'état lu sur le bus n'est
+// pas celui demandé, puis l'état est relu avant tout autre appui. Deux demandes rapprochées ne s'annulent donc plus, et
+// une pompe à deux vitesses s'arrête sans rester en grande vitesse.
+static bool haAtteint(uint8_t d, uint8_t vise) {
+  if (vise == 1) return !finRunning(d);
+  return d == FD_P1 ? pump1Lvl >= 2 : finRunning(d);   // petite vitesse : la filtration du spa, pas une demande
+}
+
+String haDemander(uint8_t d, bool marche) {
+  String r = finPend ? String("busy") : cmdGuard();
+  if (r.length()) return r;
+  if (d == FD_LIGHT && lcPresses > 0) return "busy";
+  if (!finKey(d).length()) return "no code";
+  haVise[d] = marche ? 2 : 1;
+  haEssais[d] = 0;
+  haViseMs = millis();
+  return "";
+}
+
+void haViseTick() {
+  if (!sendBuffer.isEmpty() || (haToucheMs && millis() - haToucheMs < FIN_SETTLE_MS)) return;
+  for (uint8_t d = 0; d < FD_N; d++) {
+    if (!haVise[d]) continue;
+    bool marche = haVise[d] == 2;
+    // En marche : un seul appui (la pompe 1 peut passer par la petite vitesse). À l'arrêt : jusqu'à lire l'arrêt.
+    if (haAtteint(d, haVise[d]) || (marche && haEssais[d])) { haVise[d] = 0; continue; }
+    if (finPend || seqProc || kbProc || !panelDetected) {
+      if (finPend || millis() - haViseMs > FIN_GIVEUP_MS) haVise[d] = 0;   // « J'ai fini » arrête déjà tout
+      continue;
+    }
+    if (haEssais[d]++ >= FIN_TRIES) {
+      haVise[d] = 0;
+      logAdd('E', String("Home Assistant : ") + FIN_NAME[d] + " toujours en marche après " + String(FIN_TRIES) + " appuis");
+      continue;
+    }
+    if (!queueKey(finKey(d))) { haVise[d] = 0; continue; }
+    haToucheMs = millis() | 1;
+    return;
+  }
 }
 
 // Commandes reçues (dans la boucle)
@@ -256,38 +403,14 @@ void haCommande(const std::string& obj, const std::string& v) {
     haResultat("inverser l'affichage", r);
     return;
   }
-  if (o == "blower") {
-    // La touche inverse l'état : l'appui ne part que si l'état lu sur le bus n'est pas déjà celui demandé, et pas
-    // si un appui attend encore (l'état lu serait en retard).
-    String r = cmdGuard();
-    uint8_t f[GL_FB_LEN];
-    if (!r.length()) {
-      if (!glParseKey(COMMAND_AUX.c_str(), f)) r = "no code";
-      else if (sendBuffer.contains(f)) r = "busy";
-      else if ((s == "ON") == (blowerLvl > 0)) r = "no change";
-      else if (!queueKey(COMMAND_AUX)) r = "busy";
+  static const struct { const char* obj; uint8_t d; } EQUIP[] = {
+      {"pompe1", FD_P1}, {"pompe2", FD_P2}, {"blower", FD_AUX}, {"eclairage", FD_LIGHT}};
+  for (const auto& e : EQUIP)
+    if (o == e.obj) {
+      haResultat(o, haDemander(e.d, s == "ON" || s == "Marche"));
+      return;
     }
-    haResultat(o, r);
-    return;
-  }
-  if (o == "pompe1" || o == "pompe2" || o == "eclairage") {
-    String r = cmdGuard();
-    if (!r.length()) {
-      if (o == "eclairage") {
-        if ((s == "ON") != lightState) queueKey(COMMAND_LIGHT);
-      } else if (o == "pompe2") {
-        setOption(pump2State, s == "ON" ? 1 : 0, PUMP2_STATE_HIGH + 1, COMMAND_JET2);
-      } else {
-        int k = -1;
-        for (int i = 0; i <= PUMP1_STATE_HIGH; i++)
-          if (s == HA_P1[i]) k = i;
-        if (k < 0) r = "bad option";
-        else setOption(pump1State, k, PUMP1_STATE_HIGH + 1, COMMAND_JET1);
-      }
-    }
-    haResultat(o, r);
-    return;
-  }
+  if (o == "couleur") { haResultat("changer de couleur", lcDemander(-1, "Home Assistant")); return; }
   if (o == "bain_jour") { for (uint8_t i = 0; i < 7; i++) if (s == HA_JOURS[i]) haJour = i; haPresse = true; return; }
   if (o == "bain_retour") { for (uint8_t i = 0; i < 5; i++) if (s == HA_RETOURS[i]) haRetour = i; haPresse = true; return; }
   if (o == "bain_heure") { haHeure = s; haPresse = true; return; }
@@ -380,11 +503,22 @@ void haSetup() {
 
 void haTick() {
   socle::Mqtt& m = socle::mqtt();
-  if (!m.connecte()) return;
   unsigned long now = millis();
+  static unsigned long compteMs = 0;
+  float h = (now - compteMs) / 3600000.0f;
+  if (now - compteMs >= 1000) {
+    if (panelDetected && now - faAt < 10000) {   // rien n'est compté sur un état périmé
+      haKwh += tubpowerCalc * h;
+      if (heaterVal == 1) haChauffeH += h;
+    }
+    compteMs = now;
+  }
+  haViseTick();
+  if (!m.connecte()) return;
   if (haRelire) {
     haRelire = false;
     haEtape = 0;
+    haCartePrec = haReglagesPrec = "";   // l'autre serveur, ou le même redémarré, les reçoit à nouveau
     static bool abonne = false;
     if (!abonne) {
       abonne = true;
@@ -402,9 +536,8 @@ void haTick() {
     }
   }
   size_t etapes = 1 + (HA_N + 3) / 4;
-  if (haEtape < etapes) {   // une étape (au plus 4 entités) toutes les 250 ms : la file MQTT se vide entre deux
-    if (now - haPasMs < 250) return;
-    haPasMs = now;
+  if (haEtape < etapes) {   // une étape (au plus 5 entités) quand la précédente est partie : rien ne s'empile en mémoire
+    if (!m.fileVide()) return;
     haDecouverte(haEtape++);
     if (haEtape == etapes) haEtatMs = haDiagMs = 0, haEtatPrec = "";
     return;
@@ -419,11 +552,19 @@ void haTick() {
       haPresse = false;
     }
   }
+  static unsigned long carteMs = 0;
+  if (now - carteMs >= 1000) {
+    carteMs = now;
+    String c = haCarte();
+    if (c != haCartePrec && m.publier(m.sujet("carte"), c.c_str(), true)) haCartePrec = c;
+    haAlertes();
+  }
   if (haDiagMs == 0 || now - haDiagMs >= 60000UL) {
     haDiagMs = now;
-    uint32_t t = nowEpoch(), up = socle::noyau().secondesDepuisDemarrage();
+    String g = haReglages();
+    if (g != haReglagesPrec && m.publier(m.sujet("reglages"), g.c_str(), true)) haReglagesPrec = g;
     String d = "{\"wifi\":" + String(WiFi.RSSI()) + ",\"memoire\":" + String(ESP.getFreeHeap() / 1024) +
-               ",\"demarrage\":" + haIso(t > up ? t - up : 0) + ",\"raison\":" +
+               ",\"demarrage\":" + haIso(haDemarre()) + ",\"raison\":" +
                haQ(socle::noyau().raisonDemarrage()).c_str() + "}";
     m.publier(m.sujet("diag"), d.c_str(), true);
     std::string der = socle::jsonLireTexte(socle::maj().jsonEtat(), nullptr, "derniere");

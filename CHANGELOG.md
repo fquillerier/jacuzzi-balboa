@@ -2,6 +2,15 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.8.0
+
+- Home Assistant : la carte du spa (Accueil et Historique de l'application) peut lire tout ce qu'elle affiche, même module déconnecté.
+- Pompes, blower et éclairage depuis Home Assistant : l'état réel est contrôlé avant chaque appui. Deux demandes rapprochées ne s'annulent plus, et une pompe ne reste plus en grande vitesse à la place de l'arrêt.
+- Nouvelles entités : Changer de couleur, Énergie estimée, Temps de chauffe, Dernière alerte.
+- Beaucoup moins de lignes écrites dans l'historique de Home Assistant pendant la filtration.
+- L'historique du module continue de s'enregistrer quand Home Assistant est connecté.
+- Mise à jour : le module redémarre et n'installe que la nouvelle version, avec toute sa mémoire. Le spa n'est pas lu pendant l'installation.
+
 ## 5.7.1
 
 - **Enregistrement de l'historique plus rapide** (socle 0.33.1) : toutes les 30 min, les relevés sont écrits en un seul passage au lieu d'un par un. Le module se bloquait 1,4 s à chaque fois pendant la filtration. Le fichier est d'abord écrit à côté, puis remplace l'ancien : une coupure de courant pendant l'écriture ne peut plus l'abîmer. L'historique déjà enregistré est conservé.
