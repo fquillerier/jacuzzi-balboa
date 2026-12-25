@@ -2,6 +2,10 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.7.1
+
+- **Enregistrement de l'historique plus rapide** (socle 0.33.1) : toutes les 30 min, les relevés sont écrits en un seul passage au lieu d'un par un. Le module se bloquait 1,4 s à chaque fois pendant la filtration. Le fichier est d'abord écrit à côté, puis remplace l'ancien : une coupure de courant pendant l'écriture ne peut plus l'abîmer. L'historique déjà enregistré est conservé.
+
 ## 5.7.0
 
 - **Changer de réseau Wi-Fi** : le mot de passe se saisit même si le module est injoignable, et il n'est plus effacé. « Connecter » réessaie seul pendant 2 min, la recherche reprend après une coupure, et « Autre réseau : saisir son nom » évite la recherche.
