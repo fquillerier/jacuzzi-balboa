@@ -47,7 +47,7 @@ page = remplacer(page, "$('histHint').textContent='Collecte en cours : un point 
     "sansTuiles(); $('histHint').textContent='Aucune mesure de l\\'eau sur cette durée : en Veille, le spa ne la mesure que pendant la filtration.'; return;")
 page = remplacer(page, "      if(r && r.p && r.iv){ GR.iv=r.iv;",
     "      GR.err=!r||!(r.p||r.jours); if(GR.err){ drawChart(); return; }\n"
-    "      if(r.from) $('hPrem').textContent=fmtWhen(r.from);\n"
+    "      if(r.from) $('hPrem').textContent=new Date(r.from*1000).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});\n"
     "      if(r.jours){ GR.data[h]=r; drawChart(); return; }\n"
     "      if(r && r.p && r.iv){ GR.iv=r.iv;")
 page = remplacer(page, "GR.h=+b.dataset.g; try", "GR.h=+b.dataset.g; GR.err=false; try")

@@ -33,7 +33,6 @@ class SpaCarte extends HTMLElement {
     this.cadre.title = "Spa";
     this.cadre.className = "cache";
     this.cadre.carte = this;
-    this.cadre.srcdoc = PAGE;
     this.shadowRoot.append(this.cadre);
     this.afficher();
   }
@@ -68,8 +67,12 @@ class SpaCarte extends HTMLElement {
     a.querySelector("p").textContent = vide ? "Vérifiez que le module est en version 5.8.0 ou plus et connecté à Home Assistant. Le spa apparaîtra ici tout seul." : "";
     a.hidden = !!(this.lien && this.affiche);
     this.cadre.classList.toggle("cache", !a.hidden);
+    if (!this.lien) return;
+    // La page lit ses réglages (noms, éléments affichés) à l'ouverture : elle se rouvre s'ils changent.
+    const reglages = JSON.stringify(this.reglages());
+    if (reglages !== this.ouverte) { this.ouverte = reglages; this.recharger(); return; }
     const page = this.cadre.contentWindow;
-    if (this.lien && page && page.actualiser) page.actualiser();
+    if (page && page.actualiser) page.actualiser();
   }
 
   // ---------- appelé par la page (ha/adaptateur.js)

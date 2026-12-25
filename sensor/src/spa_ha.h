@@ -123,6 +123,10 @@ uint8_t haVise[FD_N];                 // marche ou arrêt demandés : 0 rien, 1 
 uint8_t haEssais[FD_N];
 unsigned long haViseMs = 0, haToucheMs = 0;   // dernière demande, dernier appui
 
+double haTemp = -1;                   // température envoyée : relue toutes les 30 min, assez pour l'historique
+uint32_t haTempT = 0;                 // ... et heure de cette lecture
+unsigned long haTempMs = 0;
+
 static std::string haQ(const String& s) { return std::string("\"") + jsonEscape(s).c_str() + "\""; }
 static String haIso(uint32_t t) {
   if (!t) return "null";
@@ -220,9 +224,17 @@ static int haMinutes(const char* hhmm) {   // "HHMM" -> minutes, -1 inconnu
   return (hhmm[0] - '0') * 600 + (hhmm[1] - '0') * 60 + (hhmm[2] - '0') * 10 + (hhmm[3] - '0');
 }
 
+// Température de l'eau : toutes les 30 min, et tout de suite quand le spa commence ou cesse de l'afficher.
+static void haLireTemp() {
+  if ((tubTemp > 0) == (haTemp > 0) && millis() - haTempMs < 1800000UL) return;
+  haTemp = tubTemp;
+  haTempT = tubTempAt;
+  haTempMs = millis();
+}
+
 String haEtat() {
   uint32_t now = nowEpoch();
-  bool affichee = tubTemp > 0;
+  bool affichee = haTemp > 0;
   int mode = modeIdx;
   static const char* const PRESETS[] = {"Standard", "Économie", "Veille"};
   if (!haFEdit)
@@ -235,7 +247,7 @@ String haEtat() {
   const char* bainEtat = !bathOn ? "Aucun" : bath.phase == 0 ? "Prévu" : now < bath.at ? "En chauffe" : now < bath.back ? "Prêt" : "Remise en veille";
   bool msg = panelMsgSeen && millis() - panelMsgSeen < 60000UL && panelMsg.length();
   int ttt = timeToTempMin();
-  String j = "{\"temperature\":" + (affichee ? haNum(tubTemp) : String("null")) +
+  String j = "{\"temperature\":" + (affichee ? haNum(haTemp) : String("null")) +
              ",\"consigne\":" + (tubTargetTemp > 0 ? haNum(tubTargetTemp) : String("null")) +
              ",\"preset\":\"" + (mode >= 0 && mode <= 2 ? PRESETS[mode] : "none") + "\",\"action\":\"" +
              (heaterVal == 1 ? "heating" : "idle") + "\",\"pompe1\":\"" + (pump1State > 0 ? "Marche" : "Arrêt") +
@@ -252,7 +264,7 @@ String haEtat() {
              ",\"f1_fin\":" + haQ(haF[1]).c_str() + ",\"f2_debut\":" + haQ(haF[2]).c_str() + ",\"f2_fin\":" +
              haQ(haF[3]).c_str() + ",\"filtration\":" + haOn(spaFilt) + ",\"ozone\":" + haOn(spaO3) +
              ",\"filtration_jour\":" + (fj ? String(fj) : String("null")) + ",\"temp_affichee\":" + haOn(affichee) +
-             ",\"derniere_mesure\":" + haIso(affichee ? tubTempAt / 300 * 300 : tubTempAt) + ",\"chauffe\":" + haOn(heaterVal == 1) +
+             ",\"derniere_mesure\":" + haIso(affichee ? haTempT : tubTempAt) + ",\"chauffe\":" + haOn(heaterVal == 1) +
              ",\"chauffe_restante\":" + (ttt >= 0 ? String(ttt) : String("null")) + ",\"puissance\":" + haNum(tubpowerCalc, 2) +
              ",\"energie\":" + haNum(floorf(haKwh * 10) / 10) + ",\"chauffe_cumul\":" + haNum(floorf(haChauffeH * 20) / 20, 2) +
              ",\"vitesse_chauffe\":" + (rateHeat > 0 ? haNum(rateHeat, 2) : String("null")) +
@@ -291,8 +303,8 @@ String haCarte() {
   j.str("etat", haEtatFr());
   j.key("app");
   j.raw("{");
-  j.key("temp"); j.fmt("\"%.1f\"", tubTemp);
-  if (tubTemp <= 0 && tubTempLast > 0) {
+  j.key("temp"); j.fmt("\"%.1f\"", haTemp);
+  if (haTemp <= 0 && tubTempLast > 0) {
     j.key("tempLast"); j.fmt("%.1f", tubTempLast);
     j.num("tempAt", (long)tubTempAt);
   }
@@ -557,6 +569,7 @@ void haTick() {
   }
   // états : dès qu'ils changent (au plus toutes les 2 s, tout de suite après une commande), et chaque minute
   if (haPresse || haEtatMs == 0 || now - haEtatMs >= 2000) {
+    haLireTemp();
     String e = haEtat();
     if (haPresse || e != haEtatPrec || haEtatMs == 0 || now - haEtatMs >= 60000UL) {
       m.publier(m.sujet("etat"), e.c_str(), true);

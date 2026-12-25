@@ -362,13 +362,17 @@ Limite : en dehors de notre tour, le module ne sait pas à quel port une trame e
 
 Le module publie l'état du spa en MQTT et **apparaît tout seul** dans Home Assistant (découverte automatique) : température, consigne, mode, pompes, éclairage… Réglages dans **Réglages → Home Assistant (MQTT)** (le module redémarre pour les appliquer).
 
-- **Home Assistant chez vous**, avec un serveur MQTT sur le réseau local (module Mosquitto…) : port **1883**.
+- **Home Assistant chez vous**, avec un serveur MQTT sur le réseau local (module Mosquitto…) : port **1883**. La liaison n'est pas chiffrée : le mot de passe MQTT circule en clair sur votre réseau, donnez au spa un compte MQTT réservé.
 - **Home Assistant en ligne** (hébergé chez Render, Oracle…) : il ne peut pas joindre le module, qui est sur votre réseau local. Le module et Home Assistant se connectent alors tous les deux à un **serveur MQTT en ligne** (par exemple HiveMQ Cloud, offre gratuite) sur le port **8883** : la connexion est **chiffrée (TLS)**.
   1. Créez le serveur MQTT en ligne et un identifiant (utilisateur et mot de passe) pour le module.
   2. Dans la page du spa : serveur (par exemple `xxxx.s1.eu.hivemq.cloud`, sans `https://`), port 8883, utilisateur, mot de passe, puis **Enregistrer et redémarrer**. L'état doit passer à « Connecté (chiffré) ».
   3. Dans Home Assistant : ajoutez l'intégration **MQTT** avec le même serveur, le port 8883 et l'option TLS. Le spa apparaît dans les appareils.
 
 Le certificat du serveur MQTT n'est pas vérifié : la connexion est chiffrée, mais le module ne contrôle pas l'identité du serveur.
+
+La température de l'eau est envoyée toutes les 30 min, et dès que le spa commence ou cesse de l'afficher. Les autres états partent dès qu'ils changent.
+
+**Carte Accueil et Historique (5.8.0) :** `spa-carte.js` affiche dans Home Assistant la vraie page du module, avec l'historique de Home Assistant (24 h à 1 an). Elle se génère avec `python3 outils/carte_ha.py <dossier esp32-socle> <sortie>/spa-carte.js`, à refaire quand la page change. Sources : `ha/`.
 
 ## Sécurité
 

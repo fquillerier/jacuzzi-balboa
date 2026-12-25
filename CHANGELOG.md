@@ -7,7 +7,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 - Home Assistant : la carte du spa (Accueil et Historique de l'application) peut lire tout ce qu'elle affiche, même module déconnecté.
 - Pompes, blower et éclairage depuis Home Assistant : l'état réel est contrôlé avant chaque appui. Deux demandes rapprochées ne s'annulent plus, et une pompe ne reste plus en grande vitesse à la place de l'arrêt.
 - Nouvelles entités : Changer de couleur, Énergie estimée, Temps de chauffe, Dernière alerte.
-- Beaucoup moins de lignes écrites dans l'historique de Home Assistant pendant la filtration.
+- Température envoyée à Home Assistant toutes les 30 min : beaucoup moins de lignes dans son historique. Les autres états partent dès qu'ils changent.
 - L'historique du module continue de s'enregistrer quand Home Assistant est connecté.
 - Mise à jour : le module redémarre et n'installe que la nouvelle version, avec toute sa mémoire. Le spa n'est pas lu pendant l'installation.
 
