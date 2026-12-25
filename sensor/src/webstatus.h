@@ -136,7 +136,6 @@ size_t statusJson(char* out, size_t cap) {
     j.num("otaPct", otaPct);
   }
   j.boolean("sniff", sniffOn);
-  j.boolean("lfr", logFrames);
   j.boolean("filt", spaFilt);
   j.boolean("o3", spaO3);
   j.num("bS", bathOn ? (long)bath.start : 0);   // bath planned with "Prêt pour…" (bath.h)
@@ -171,31 +170,6 @@ String infoJson() {
 // GET /api/info
 void handleApiInfo() {
   webserver.send(200, "application/json", infoJson());
-}
-
-// The original minimal status page from the upstream project, kept for debugging
-
-// Raw command passthrough (hex string in the request body) - for debugging only
-void handleSend() {
-
-    if (webserver.hasArg("plain")== false){ //Check if body received
-          webserver.send(400, "text/plain", "Body not received");
-          return;
-    }
-
-    String message = webserver.arg("plain");
-    message.trim();
-    message.toLowerCase();
-    if (!keyValid(message)) {   // 18 hex characters "fb06…": anything else used to overflow the 9-byte send buffer
-      webserver.send(400, "text/plain", "Code invalide (18 caractères hexadécimaux fb06…)");
-      return;
-    }
-    logAdd('W', "Page /send : " + message);
-    if (!queueKey(message)) {
-      webserver.send(503, "text/plain", "File de commandes pleine");
-      return;
-    }
-    webserver.send(200, "text/plain", message);
 }
 
 void sendApiResult(bool ok, const String& msg) {
@@ -328,25 +302,11 @@ void handleApiMode() {
   }
 }
 
-// POST /api/restart
-void handleApiRestart() {
-  sendApiResult(true, "restarting");
-  delay(500);
-  restartWith("redémarrage depuis la page");
-}
-
 // POST /api/queue/clear - drop every command still waiting
 void handleApiQueueClear() {
   int n = queueClear();
   logAdd('W', "Page : file vidée (" + String(n) + " commandes)");
   sendApiResult(true, String(n));
-}
-
-// POST /api/log/clear
-void handleApiLogClear() {
-  logClear();
-  logAdd('W', "Journal vidé");
-  sendApiResult(true, "cleared");
 }
 
 // POST /api/log/note  (form field t) - a note typed by the user, e.g. "appui sur Pompe 3 au clavier"
@@ -366,14 +326,6 @@ void handleApiSniff() {
   sniffOn = webserver.arg("on") == "1";
   logAdd('S', sniffOn ? "Capture des touches du clavier : activée" : "Capture des touches du clavier : arrêtée");
   sendApiResult(true, sniffOn ? "on" : "off");
-}
-
-// POST /api/log/frames?on=1 - also log the spa status frames (R lines); kept across restarts
-void handleApiLogFrames() {
-  logFrames = webserver.arg("on") == "1";
-  prefs.putBool("logfr", logFrames);
-  logAdd('S', logFrames ? "Trames du spa dans le journal : activées" : "Trames du spa dans le journal : arrêtées");
-  sendApiResult(true, logFrames ? "on" : "off");
 }
 
 // POST /api/sendhex?h=fb0603450e0006f9xx - send one raw 9-byte button frame (testing codes seen from the panel)
@@ -418,21 +370,15 @@ void handleApiKeyTest() {
 }
 
 // ---------------------------------------------------------------------------
-// Page settings shared by every phone: header title, function names, which
-// functions are shown. Stored on the ESP32 (NVS) so all phones see the same page.
+// Page settings shared by every phone: function names, which functions are
+// shown, consumption. The title is the one of the socle (/api/titre). Stored on the ESP32 (NVS) so all phones see the same page.
 // The cfg blob is JSON written by the page; the firmware only stores it.
 // ---------------------------------------------------------------------------
-#define UI_TITLE_MAX_BYTES 120
 #define UI_CFG_MAX_BYTES 1500
-
-String uiTitle() {
-  String t = prefs.getString("uiTitle", "");
-  return t.length() > 0 ? t : String("Spa");
-}
 
 String configJson() {
   String cfg = prefs.getString("uiCfg", "");
-  return "{\"title\": \"" + jsonEscape(uiTitle()) + "\", \"cfg\": \"" + jsonEscape(cfg) + "\"}";
+  return "{\"title\": \"" + jsonEscape(socle::titre()) + "\", \"cfg\": \"" + jsonEscape(cfg) + "\"}";
 }
 
 // GET /api/config
@@ -440,29 +386,22 @@ void handleApiConfigGet() {
   webserver.send(200, "application/json", configJson());
 }
 
-// POST /api/config  (form fields: title, cfg)
+// POST /api/config  (form field: cfg)
 void handleApiConfigPost() {
-  String title = webserver.arg("title");
-  title.trim();
   String cfg = webserver.arg("cfg");
-  if (title.length() == 0 || title.length() > UI_TITLE_MAX_BYTES) {
-    sendApiResult(false, "bad title");
-    return;
-  }
   if (cfg.length() > UI_CFG_MAX_BYTES || (cfg.length() > 0 && cfg[0] != '{')) {
     sendApiResult(false, "bad cfg");
     return;
   }
-  prefs.putString("uiTitle", title);
   prefs.putString("uiCfg", cfg);
   sendApiResult(true, "saved");
 }
 
 // ---------------------------------------------------------------------------
-// Home-screen icon: web app manifest (uses the custom title) and PNG icons
+// Home-screen icon: web app manifest (uses the title of the socle) and PNG icons
 // ---------------------------------------------------------------------------
 void handleManifest() {
-  String t = jsonEscape(uiTitle());
+  String t = jsonEscape(socle::titre());
   String j = "{\"name\": \"" + t + "\", \"short_name\": \"" + t + "\", \"start_url\": \"/\", \"scope\": \"/\", "
              "\"display\": \"standalone\", \"background_color\": \"#f4f6f5\", \"theme_color\": \"#0f6b5f\", "
              "\"icons\": [{\"src\": \"/icon-192.png\", \"sizes\": \"192x192\", \"type\": \"image/png\"}, "

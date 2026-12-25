@@ -392,6 +392,10 @@ de couleur</span></button>
     return f(u,o).then(function(r){ SOCLE.liaison(true); if(r.status===401 && !o.discret){ var b=document.getElementById('cx-btn'); if(b) b.click(); } return r; },function(e){ SOCLE.liaison(false); throw e; });
   };
 })(window.fetch.bind(window));
+// Mode production (5.9.0) : ce que la page du socle annonce avant de l'activer.
+SOCLE.production={texte:"Le spa se règle dans Home Assistant. Le module continue vos programmes, même si Home Assistant s'arrête.",
+  continue:["Lecture et commandes du spa","Bain programmé, J'ai fini et veille hors-gel","Horloge du spa et journal des erreurs","Calcul de « Prêt pour… »"],
+  arrete:["Accueil, Historique et réglages du module","Enregistrement de l'historique","Espion du bus et outils de dépannage"]};
 (function(){
   // Les éléments des anciennes pages reprises par le socle (mise à jour, réseau, mot de passe…) n'existent plus : $
   // rend alors un élément détaché, pour que le code qui les touchait encore reste sans effet.
@@ -404,7 +408,7 @@ de couleur</span></button>
   var LANG='fr';
   var MODE_NAMES = ['Standard','Économie','Veille'];
   var STANDBY_MSG='Le spa est en arrêt temporaire (Standby) : réessayez après sa sortie (appui sur une touche du spa, ou automatiquement au bout d\'1 h)';
-  var STATE_FR = {'Standard':'Standard','Economy':'Économie','Sleep':'Veille','Circulation':'Circulation','Circulation in sleep':'Circulation (veille)','Cleaning':'Nettoyage','Std in Eco':'Standard temporaire (depuis Économie)','Set Mode':'Changement de mode','Set Temperature':'Réglage de la consigne','Temp Up':'Consigne +','Temp Down':'Consigne −','Standby':'Arrêt temporaire (Standby) : retour automatique au bout d\'1 h ou à l\'appui d\'une touche du spa','Standby?':'Arrêt temporaire','unknown':'Inconnu','Panel select (pin5) not detected':'Signal de sélection (circuit 2) non détecté'};
+  var STATE_FR = {'Standard':'Standard','Economy':'Économie','Sleep':'Veille','Std in Eco':'Standard temporaire (depuis Économie)','Set Mode':'Changement de mode','Set Temperature':'Réglage de la consigne','Temp Up':'Consigne +','Temp Down':'Consigne −','Standby':'Arrêt temporaire (Standby) : retour automatique au bout d\'1 h ou à l\'appui d\'une touche du spa','Standby?':'Arrêt temporaire','unknown':'Inconnu','Panel select (pin5) not detected':'Signal de sélection (circuit 2) non détecté'};
 
 
   function apiFetch(path){
@@ -619,8 +623,10 @@ de couleur</span></button>
 
   // The WebSocket is closed after 30 s in the background (phone locked, other app, forgotten tab): the module
   // then has fewer clients to update. It is reopened, with a fresh status, as soon as the page is shown again.
+  var prodT=null;   // mode production : le module n'a plus ces pages ; elles se rechargent quand il en sort
   var wsPaused=false, hideTimer=null, wsOpened=false;
   function connectWs(){
+    if(SOCLE.enProduction){ if(!prodT) prodT=setInterval(function(){ if(!SOCLE.enProduction) location.reload(); },2000); return; }
     if(wsPaused || (ws && ws.readyState<=1)) return;
     try { ws = new WebSocket('ws://'+location.hostname+':81'); } catch(e){ startPoll(); return; }
     ws.onmessage=function(ev){ wsLast=Date.now(); SOCLE.liaison(true); try{ var msg=JSON.parse(ev.data); if(msg.type==='status') onStatus(msg.data); }catch(e){} };
@@ -646,7 +652,7 @@ de couleur</span></button>
   });
   window.addEventListener('pageshow',function(e){ if(e.persisted) resume(); });
   window.addEventListener('focus',function(){ if(Date.now()-lastMsg>10000) resume(); });
-  function poll(){ api('/api/status').then(function(r){ if(r && r.data) onStatus(r.data); }); }
+  function poll(){ if(SOCLE.enProduction) return; api('/api/status').then(function(r){ if(r && r.data) onStatus(r.data); }); }
   function startPoll(){ if(!pollTimer && !wsPaused){ poll(); pollTimer=setInterval(poll,5000); } }
   function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
 
@@ -1299,11 +1305,11 @@ de couleur</span></button>
     });
   }
   // Relit les réglages du module, les modifie et les renvoie : ce qu'un autre téléphone a enregistré entre-temps reste.
-  function cfgEcrire(title, modif){
+  function cfgEcrire(modif){
     return apiFetch('/api/config').then(function(r){
       if(!r || typeof r.title!=='string') return {ok:false,msg:'offline'};
       var c={}; try{ c=JSON.parse(r.cfg||'{}')||{}; }catch(e){} modif(c);
-      return fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'title='+encodeURIComponent(title||r.title)+'&cfg='+encodeURIComponent(JSON.stringify(c))})
+      return fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cfg='+encodeURIComponent(JSON.stringify(c))})
         .then(function(x){ return x.json(); }).catch(function(){ return {ok:false,msg:'offline'}; });
     });
   }
@@ -1318,7 +1324,7 @@ de couleur</span></button>
       if(n && n!==d.def) f[d.k].n=n;
     });
     var errOn=$('cfgErr').checked;
-    cfgEcrire(title,function(c){ c.f=f; c.err=errOn?1:0; }).then(function(r){
+    post('/api/titre?t='+encodeURIComponent(title)).then(function(r){ return r.ok?cfgEcrire(function(c){ c.f=f; c.err=errOn?1:0; }):r; }).then(function(r){
       if(!r.ok){ toast(refus(r,'Enregistrement impossible')); return; }
       CFG.title=title; CFG.f=f; CFG.err=errOn; applyCfg(); buildCfgForm(); toast('Enregistré'); loadHistory();
     });
@@ -1366,7 +1372,7 @@ de couleur</span></button>
   function consoSave(){
     var n=function(id,def,min,max){ var x=parseFloat($(id).value); return x>=min&&x<=max?x:def; };
     var v={kw:n('hKw',heatKw(),0.5,20), prix:n('hPrix',kwhPrix(),0,2), pmin:n('pMin',pMin(),1,240)};
-    cfgEcrire('',function(c){ c.conso=v; }).then(function(r){
+    cfgEcrire(function(c){ c.conso=v; }).then(function(r){
       if(r.ok) CFG.conso=v;
       toast(r.ok?'Enregistré pour tous les téléphones':refus(r,'Enregistrement impossible')); consoShow();
     });
@@ -1443,7 +1449,7 @@ de couleur</span></button>
     suCalc();
   }
   function loadHistory(){
-    if(!feat('graph').v) return;
+    if(SOCLE.enProduction || !feat('graph').v) return;
     var h=GR.h;
     apiFetch('/api/hist?h='+h+'&max=600').then(function(r){
       if(r && r.p && r.iv){ GR.iv=r.iv; GR.cap=r.cap; if(r.from) GR.from=r.from; ivShow(); }
@@ -1894,7 +1900,7 @@ de couleur</span></button>
     if(!conf('Remettre par défaut : '+rzDiff().join(', ')+' ? Les noms saisis seront perdus.')) return;
     var b=this, ko=function(q){ return function(r){ if(!r.ok) throw q; }; }; b.disabled=true;
     post('/api/labels?id=all').then(ko('les noms des touches')).then(function(){ KB.lab={}; return post('/api/keys?id=all'); }).then(ko('les codes des boutons'))
-      .then(function(){ return RZ_EQ.some(function(k){ return CFG.f[k]&&CFG.f[k].n; })?cfgEcrire('',function(c){ RZ_EQ.forEach(function(k){ if(c.f&&c.f[k]) delete c.f[k].n; }); }):{ok:true}; }).then(ko('les noms de l\'accueil'))
+      .then(function(){ return RZ_EQ.some(function(k){ return CFG.f[k]&&CFG.f[k].n; })?cfgEcrire(function(c){ RZ_EQ.forEach(function(k){ if(c.f&&c.f[k]) delete c.f[k].n; }); }):{ok:true}; }).then(ko('les noms de l\'accueil'))
       .then(function(){ toast('Tout est remis par défaut'); },function(q){ toast('Échec pour '+(typeof q==='string'?q:'la remise par défaut')+' : réessayez'); })
       .then(function(){ b.disabled=false; kbKeysRender(); loadKeys(); loadCfg(); });
   };

@@ -78,7 +78,7 @@ jobs:
           openssl dgst -sha256 -verify "$T/pub.pem" -signature "$T/f.sig" out/jacuzzi-update.bin
           echo "SIG=$(od -An -v -tx1 "$T/f.sig" | tr -d ' \n')" >> "$GITHUB_ENV"
 
-      # Every build of main publishes (or refreshes) the release for the version in sensor.cpp.
+      # A build of main publishes the version in sensor.cpp only if it is new: a published file never changes.
       # The module's "Rechercher une mise à jour" button reads the newest release from the GitHub API.
       - name: Publish release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -87,6 +87,7 @@ jobs:
         run: |
           set -e
           VER=$(grep -oP '#define FW_VERSION "\K[^"]+' sensor/src/sensor.cpp)
+          if gh release view "v$VER" >/dev/null 2>&1; then echo "::notice::v$VER déjà publiée : rien à publier"; exit 0; fi
           [ -n "$SIG" ]
           SHA=$(sha256sum out/jacuzzi-update.bin | cut -d' ' -f1)
           # version.json: read by Home Assistant through releases/latest/download/version.json
@@ -101,9 +102,4 @@ jobs:
           if [ ! -s notes.md ]; then git log -1 --format=%B | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md; fi
           printf '\nsha256: %s\n' "$SHA" >> notes.md
           cat notes.md
-          if gh release view "v$VER" >/dev/null 2>&1; then
-            gh release upload "v$VER" out/*.bin out/version.json out/manifest.json --clobber
-            gh release edit "v$VER" --notes-file notes.md
-          else
-            gh release create "v$VER" out/*.bin out/version.json out/manifest.json --title "v$VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
-          fi
+          gh release create "v$VER" out/*.bin out/version.json out/manifest.json --title "v$VER" --notes-file notes.md --target "$GITHUB_SHA" --latest

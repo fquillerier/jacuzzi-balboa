@@ -3,8 +3,8 @@
 
   carte_ha.py chemin/esp32-socle build/spa-carte.js
 
-La page reste celle de l'application. Seuls changent : la source des données (ha/adaptateur.js), l'onglet Plus (Prêt pour,
-Absence et Filtration seulement, avec le suivi du réglage), et dans l'Historique les durées 30 jours et 1 an, le
+La page reste celle de l'application. Seuls changent : la source des données (ha/adaptateur.js), l'onglet Plus (les programmes
+et les réglages du spa seulement, avec le suivi du réglage de la filtration), et dans l'Historique les durées 30 jours et 1 an, le
 chargement et l'erreur, et la carte « Relevé ».
 Chaque repère doit exister une seule fois : si la page change, la fabrication s'arrête au lieu de produire une carte fausse.
 """

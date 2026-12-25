@@ -689,12 +689,21 @@ void clockTick() {
 
 // ---- web API ----
 
+const char* ckJobNom() {
+  return ck.job == CJ_SYNC ? "sync" : ck.job == CJ_FREAD ? (ck.verify ? "fcheck" : "fread") : ck.job == CJ_FWRITE ? "fwrite" : "";
+}
+
+void ckReglerAuto(bool oui) {
+  clockAuto = oui;
+  clockSave();
+  logAdd('W', String("Mise à l'heure automatique du spa ") + (oui ? "activée" : "désactivée"));
+}
+
 // GET /api/clock
 void handleApiClockGet() {
   int d = ckDiff();
   String spa = spaHour >= 0 ? timeString : (ckSpaMin >= 0 ? ckHM(ckSpaMin / 60, ckSpaMin % 60) : String(""));
-  const char* job = ck.job == CJ_SYNC ? "sync" : ck.job == CJ_FREAD ? (ck.verify ? "fcheck" : "fread") : ck.job == CJ_FWRITE ? "fwrite" : "";
-  String j = "{\"auto\":" + String(clockAuto ? 1 : 0) + ",\"ok\":" + String(clockOk ? 1 : 0) + ",\"job\":\"" + job +
+  String j = "{\"auto\":" + String(clockAuto ? 1 : 0) + ",\"ok\":" + String(clockOk ? 1 : 0) + ",\"job\":\"" + ckJobNom() +
              "\",\"now\":" + String(nowEpoch()) + ",\"spa\":\"" + jsonEscape(spa) + "\",\"spaAt\":" +
              String(spaHour >= 0 ? nowEpoch() : ckSpaAt) + ",\"live\":" + String(spaHour >= 0 ? 1 : 0) + ",\"diff\":" +
              (d == 9999 ? String("null") : String(d)) + ",\"last\":\"" + jsonEscape(ckLast) + "\",\"lastAt\":" +
@@ -712,11 +721,7 @@ void handleApiClockGet() {
 
 // POST /api/clock?auto=0|1
 void handleApiClockPost() {
-  if (webserver.hasArg("auto")) {
-    clockAuto = webserver.arg("auto") == "1";
-    clockSave();
-    logAdd('W', String("Mise à l'heure automatique du spa ") + (clockAuto ? "activée" : "désactivée"));
-  }
+  if (webserver.hasArg("auto")) ckReglerAuto(webserver.arg("auto") == "1");
   sendApiResult(true, "ok");
 }
 

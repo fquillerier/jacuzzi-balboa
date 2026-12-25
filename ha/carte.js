@@ -1,4 +1,4 @@
-// Spa pour Home Assistant (module à partir de la version 5.8.0)
+// Spa pour Home Assistant (module à partir de la version 5.9.0)
 // Carte personnalisée (type: custom:spa-carte) : l'Accueil, l'Historique et les réglages d'usage de l'application du spa, dans un
 // cadre, avec les états, les commandes et l'historique de Home Assistant. Le module est retrouvé seul.
 // Fichier généré par outils/carte_ha.py du dépôt jacuzzi-balboa : ne pas le modifier ici.
@@ -9,7 +9,6 @@ const JOUR = 86400;
 const MODES = ["Standard", "Économie", "Veille"];
 const ATTENTE_REPONSE_MS = 8000;
 const RELEVE_MS = 300000;
-const CLAVIER_MS = {fread: 60000, fwrite: 180000};  // au plus, pour une séquence de filtration au clavier du spa
 
 class SpaCarte extends HTMLElement {
   setConfig() {}
@@ -59,7 +58,6 @@ class SpaCarte extends HTMLElement {
     const avant = this._hass;
     this._hass = hass;
     if (!this.lien || avant.entities !== hass.entities) this.chercher();
-    this.suivreFiltration();
     const change = !avant || !this.lien || avant.themes !== hass.themes || avant.config !== hass.config ||
       this.lien.vus.some(id => avant.states[id] !== hass.states[id]);
     if (change) this.afficher();
@@ -84,12 +82,13 @@ class SpaCarte extends HTMLElement {
     const a = this.shadowRoot.getElementById("attente"), vide = !this.lien && !demarre;
     a.classList.toggle("vide", vide);
     a.querySelector("b").textContent = vide ? "Aucun module de spa trouvé" : "Chargement du spa…";
-    a.querySelector("p").textContent = vide ? "Vérifiez que le module est en version 5.8.0 ou plus et connecté à Home Assistant. Le spa apparaîtra ici tout seul." : "";
+    a.querySelector("p").textContent = vide ? "Vérifiez que le module est en version 5.9.0 ou plus et connecté à Home Assistant. Le spa apparaîtra ici tout seul." : "";
     a.hidden = !!(this.lien && this.affiche);
     this.cadre.classList.toggle("cache", !a.hidden);
     if (!this.lien) return;
-    // La page lit ses réglages (noms, éléments affichés) à l'ouverture : elle se rouvre s'ils changent.
-    const reglages = JSON.stringify(this.reglages());
+    // La page lit ses réglages (noms, éléments affichés) à l'ouverture : elle se rouvre s'ils changent, sauf pour la
+    // consommation, qui se règle depuis la carte.
+    const r = this.reglages(), reglages = JSON.stringify({...r, cfg: {...r.cfg, conso: null}});
     if (reglages !== this.ouverte) { this.ouverte = reglages; this.recharger(); return; }
     const page = this.cadre.contentWindow;
     if (page && page.actualiser) page.actualiser();
@@ -132,7 +131,8 @@ class SpaCarte extends HTMLElement {
     if (!this.lien) return {};
     const app = this.attributs(this.lien.carte).app || {};
     const minutes = debut => debut ? Math.max(0, Math.floor((Date.now() / 1000 - debut) / 60)) : -1;
-    return {...app, p1s: minutes(app.p1d), p2s: minutes(app.p2d), msgActive: !!app.msg, jet3: !!this.reglages().jet3};
+    const {spaM, spaAt} = app.ck || {};
+    return {...app, spaM, spaAt, p1s: minutes(app.p1d), p2s: minutes(app.p2d), msgActive: !!app.msg, jet3: !!this.reglages().jet3};
   }
 
   reglages() { return (this.lien && this.attributs(this.lien.reglages).reglages) || {}; }
@@ -174,72 +174,36 @@ class SpaCarte extends HTMLElement {
     return {ok: true};
   }
 
-  // ---------- filtration
-  // Horaires lus sur le spa, dans l'ordre F1 début, F1 fin, F2 début, F2 fin ; null s'il en manque.
-  horaires() {
-    const l = (this.etat().fv || "").split(",");
-    return l.length === 4 && l.every(x => /^\d{4}$/.test(x)) ? l.map(x => x.slice(0, 2) + ":" + x.slice(2)) : null;
-  }
-
-  // Même forme que la réponse du module. L'heure de lecture n'est connue que si la carte a suivi le relevé.
+  // ---------- horloge et filtration : la réponse de GET /api/clock du module
   horloge() {
-    this.suivreFiltration();
-    const f = this.filtration || {}, h = (f.job === "fwrite" ? f.voulu : this.horaires()) || ["", "", "", ""];
-    return {auto: 0, job: f.job || "", spa: "", diff: null, last: f.dit || "", lastAt: 0, lastOk: f.ok, fv: {at: f.luA || 0, f1s: h[0], f1e: h[1], f2s: h[2], f2e: h[3]}};
+    const app = this.etat(), ck = app.ck;
+    if (!ck) return {};
+    const hm = x => /^\d{4}$/.test(x) ? x.slice(0, 2) + ":" + x.slice(2) : "", [f1s, f1e, f2s, f2e] = (app.fv || ",,,").split(",").map(hm);
+    const spa = ck.spaM < 0 ? "" : String(Math.floor(ck.spaM / 60)).padStart(2, "0") + ":" + String(ck.spaM % 60).padStart(2, "0");
+    // Pendant un réglage lancé d'ici, le module n'a pas encore relu les horaires : la page montre ceux demandés.
+    const demande = this.demande && ["fwrite", "fcheck"].includes(ck.job);
+    return {...ck, now: Math.floor(Date.now() / 1000), spa, live: 0, diff: app.spaD, demande, fv: demande ? this.demande : {at: ck.fvAt, f1s, f1e, f2s, f2e}};
   }
 
-  // Lance un réglage (voulu : les 4 horaires) ou un relevé. Le module répond dès le départ ; la suite est dans suivreFiltration.
-  async lancerFiltration(voulu) {
+  async reglerFiltration(q) {
     if (this.horsDepuis()) return {ok: false, msg: "offline"};
-    if (this.filtration && this.filtration.job) return {ok: false, msg: "busy"};
-    const avant = this.filtration;
-    this.filtration = {job: voulu ? "fwrite" : "fread", voulu, alerte: this.alerte().cle, fin: Date.now() + CLAVIER_MS[voulu ? "fwrite" : "fread"]};
-    try {
-      const noms = ["text.spa_f1_debut", "text.spa_f1_fin", "text.spa_f2_debut", "text.spa_f2_fin"];
-      if (voulu) for (const [i, nom] of noms.entries()) await this._hass.callService("text", "set_value", {value: voulu[i]}, {entity_id: this.entite(nom)});
-      const r = await this.envoyer(["button", "press", voulu ? "button.spa_filtration_appliquer" : "button.spa_filtration_relire"]);
-      if (!r.ok) this.filtration = avant;
-      return r;
-    } catch (e) {
-      this.filtration = avant;
-      throw e;
-    }
-  }
-
-  alerte() {
-    const a = this.attributs("sensor.spa_alerte");
-    return {texte: a.texte || "", cle: a.texte + "|" + a.quand};
-  }
-
-  // Le module efface les horaires quand il commence à les relire, y compris pour vérifier un réglage : le relevé est
-  // terminé quand ils sont revenus. Un échec arrive par « Dernière alerte », avec sa cause.
-  suivreFiltration() {
-    const f = this.filtration;
-    if (!f || !f.job || !this.lien) return;
-    const lus = this.horaires(), alerte = this.alerte();
-    const finir = (ok, dit) => { this.filtration = {ok, dit, luA: lus && f.relu ? Math.floor(Date.now() / 1000) : 0}; };
-    if (alerte.cle !== f.alerte && /filtration|séquence au clavier|^réglage|^relevé/i.test(alerte.texte)) return finir(false, alerte.texte);
-    if (lus) f.vus = true;
-    else if (f.vus || f.job === "fread") f.relu = true;
-    if (lus && f.relu) {
-      if (f.job === "fread") finir(true, "Horaires relus sur le spa.");
-      else if (lus.join() === f.voulu.join()) finir(true, "Réglé et vérifié sur le spa.");
-      else finir(false, "Réglage non confirmé : le spa garde les horaires affichés ci-dessus.");
-    } else if (Date.now() > f.fin) finir(false, (f.job === "fread" ? "Relevé" : "Réglage") + " non confirmé. Appuyez sur « Relire sur le spa » pour voir les horaires réels.");
+    for (const [k, nom] of [["f1s", "f1_debut"], ["f1e", "f1_fin"], ["f2s", "f2_debut"], ["f2e", "f2_fin"]])
+      await this._hass.callService("text", "set_value", {value: q.get(k)}, {entity_id: this.entite("text.spa_" + nom)});
+    this.demande = Object.fromEntries(q);
+    return this.envoyer(["button", "press", "button.spa_filtration_appliquer"]);
   }
 
   async repondre(route, q) {
     if (route === "/api/module") return {titre: this.reglages().titre || "Spa", version: "ha", auth: false, connecte: true, production: null, meteo: this.meteo(), maj: {}, wifi: {}, mqtt: {}};
     if (route === "/api/init") return {config: this.config(), keys: {keys: [{id: "aux", code: this.reglages().aux ? "oui" : ""}]}, veille: this.veille(), info: {fw: "ha"}};
-    if (route === "/api/config") return this.config();
+    if (route === "/api/config" && !q.has("cfg")) return this.config();
     if (route === "/api/veille" && !q.has("on")) return this.veille();
-    if (route === "/api/clock") return this.horloge();
+    if (route === "/api/clock" && !q.has("auto")) return this.horloge();
     if (route === "/api/status") return {data: this.etat()};
     try {
       if (route === "/api/hist") return await this.historique(+q.get("h"));
       if (route === "/api/veille") return await this.reglerVeille(q);
-      if (route === "/api/filter/write") return await this.lancerFiltration(["f1s", "f1e", "f2s", "f2e"].map(k => q.get(k)));
-      if (route === "/api/clock/fread") return await this.lancerFiltration();
+      if (route === "/api/filter/write") return await this.reglerFiltration(q);
       const envoi = this.commande(route, q);
       if (envoi) return await this.envoyer(envoi);
     } catch (e) {
@@ -268,10 +232,12 @@ class SpaCarte extends HTMLElement {
     if (route === "/api/couleur") return ["button", "press", "button.spa_couleur"];
     if (route === "/api/finish") return ["button", "press", "button.spa_fini"];
     if (route === "/api/bath/cancel") return ["button", "press", "button.spa_bain_annuler"];
-    if (route === "/api/bath") {
-      const bain = {cmd: "bath", start: +q.get("start"), at: +q.get("at"), goal: +q.get("goal"), back: +q.get("back")};
-      return ["text", "set_value", "text.spa_bain_carte", {value: JSON.stringify(bain)}];
-    }
+    if (route === "/api/clock/fread") return ["button", "press", "button.spa_filtration_relire"];
+    const json = c => ["text", "set_value", "text.spa_bain_carte", {value: JSON.stringify(c)}];
+    if (route === "/api/bath") return json({cmd: "bath", start: +q.get("start"), at: +q.get("at"), goal: +q.get("goal"), back: +q.get("back")});
+    if (route === "/api/clock/sync") return json({cmd: "clock_sync"});
+    if (route === "/api/clock") return json({cmd: "clock_auto", on: +q.get("auto")});
+    if (route === "/api/config") return json({cmd: "conso", ...JSON.parse(q.get("cfg")).conso});
     return null;
   }
 

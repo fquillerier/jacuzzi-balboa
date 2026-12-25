@@ -8,7 +8,7 @@ const CARTE = frameElement.carte;
     chemin = String(chemin);
     if (chemin[0] !== "/") return vraiFetch(chemin, o);
     const [route, q] = chemin.split("?");
-    const reponse = await CARTE.repondre(route, new URLSearchParams(q));
+    const reponse = await CARTE.repondre(route, new URLSearchParams(o && o.body || q));
     return new Response(JSON.stringify(reponse), {headers: {"Content-Type": "application/json"}});
   };
   // L'état arrivait du module par WebSocket : la carte le pousse à chaque changement.

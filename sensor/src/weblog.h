@@ -9,9 +9,6 @@ uint32_t nowEpoch() { return socle::noyau().epoch(); }
 
 void logAdd(char type, const String& msg) { socle::noyau().journal(type, "%s", msg.c_str()); }
 
-// Le journal du socle ne s'efface pas (il sert à comprendre un plantage) : la page n'affiche que la suite.
-void logClear() {}
-
 void handleApiLog() {
   uint32_t since = webserver.hasArg("since") ? strtoul(webserver.arg("since").c_str(), NULL, 10) : 0;
   socle::Noyau& n = socle::noyau();

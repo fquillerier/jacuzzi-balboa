@@ -2,6 +2,14 @@
 
 Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages et informations → Rechercher une mise à jour).
 
+## 5.9.0
+
+- **Mode production** : une fois Home Assistant connecté, le module peut ne garder que le spa, ses programmes et Home Assistant. Ses pages, l'historique et l'espion s'arrêtent, ce qui libère de la mémoire. « Prêt pour… » continue de calculer l'heure de mise en route. L'historique déjà enregistré est conservé.
+- **Tableau de bord Home Assistant** : l'horloge du spa et la consommation se règlent aussi depuis l'onglet Plus. La filtration affiche l'étape en cours, le résultat et la date de lecture.
+- **Nom du spa** : le nom choisi dans « Affichage de l'accueil » est maintenant celui de l'en-tête et de Home Assistant.
+- Vitesses de chauffe et de refroidissement gardées quand l'historique récent ne permet pas de les mesurer.
+- Retrait de fonctions qui ne servaient plus (trames dans le journal, envoi brut, effacement du journal).
+
 ## 5.8.0
 
 - Home Assistant : la carte du spa (Accueil et Historique de l'application) peut lire tout ce qu'elle affiche, même module déconnecté.

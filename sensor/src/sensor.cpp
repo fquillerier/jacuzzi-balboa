@@ -37,7 +37,7 @@
 #define LED_BUILTIN 2
 #endif
 
-#define FW_VERSION "5.8.0"
+#define FW_VERSION "5.9.0"
 
 // Name of the setup hotspot shown on the phone on first start (or when the saved WiFi is not reachable)
 #define SETUP_AP_NAME "Jacuzzi-Setup"
@@ -161,7 +161,6 @@ volatile uint32_t pin5Edges = 0;      // panel-select pulses, counted by the int
 TaskHandle_t rxFlushTask = NULL;      // woken by the pin 5 interrupt, clears the RX buffer
 uint32_t pin5Rate = 0;                // pulses per second, measured every 5 s
 bool sniffOn = false;                 // log button codes sent by the physical panel
-bool logFrames = false;               // log the spa status frames (R lines); off by default since 4.0.1
 String bootReason = "";
 uint32_t bootCount = 0;
 // Current mode (0 Standard, 1 Economy, 2 Sleep, -1 not known yet). Kept here because the Home Assistant
@@ -230,7 +229,6 @@ extern int lcPresses;
 String headHex();
 void dropHead(const char* res);
 int queueClear();
-void restartWith(const String& why);
 void attachPanelInterrupt();
 int timeToTempMin();
 String faHexStr(int from, int to);
@@ -369,8 +367,7 @@ int queueClear() {
 }
 
 void hfFlush();
-// Redémarrage propre par le socle : l'historique est écrit d'abord (avantRedemarrage, dans setup).
-void restartWith(const String& why) { socle::noyau().redemarrer(why.c_str()); }
+void hfMemo();
 
 
 // Minutes left to reach the set point while heating (0 otherwise)
@@ -591,7 +588,7 @@ void migration5();
 // 5.6.7 : la mise à jour en ligne exige un fichier signé (cle_publique.h).
 #include "cle_publique.h"
 static const socle::Identite IDENTITE = {"jacuzzi", "Spa", FW_VERSION, "fquillerier/jacuzzi-balboa", SETUP_AP_NAME,
-                                         SPA_CLE_PUBLIQUE, "spa"};
+                                         SPA_CLE_PUBLIQUE, "spa", true};
 
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
@@ -600,11 +597,21 @@ void setup() {
     digitalWrite(RTS_PIN_DEF, LOW);
     prefs.begin("jacuzzi", false);   // réglages du spa (inchangés depuis la 4.x)
 
-    // Routes du spa, ajoutées avant le démarrage du socle (installées dès que le serveur démarre).
+    // 5.9.0 : le nom affiché est celui du socle ; la page en gardait un second.
+    String titre = prefs.getString("uiTitle", "");
+    if (titre.length()) {
+        Preferences s;
+        if (s.begin("socle", false)) {
+            s.putString("titre", titre);
+            s.end();
+            prefs.remove("uiTitle");
+        }
+    }
+
+    // Routes du spa, ajoutées une fois le socle démarré ; en mode production, seulement les icônes.
     // Lecture : publique ; action : protégée par le mot de passe s'il est défini.
     struct R { const char* p; HTTPMethod m; void (*f)(); bool prot; };
     static const R routes[] = {
-        {"/send", HTTP_ANY, handleSend, true},
         {"/api/status", HTTP_GET, handleApiStatus, false},
         {"/api/mem", HTTP_GET, handleApiMem, false},
         {"/api/info", HTTP_GET, handleApiInfo, false},
@@ -614,7 +621,6 @@ void setup() {
         {"/api/mode", HTTP_ANY, handleApiMode, true},
         {"/api/couleur", HTTP_ANY, handleApiCouleur, true},
         {"/api/finish", HTTP_POST, handleApiFinish, true},
-        {"/api/wifi/strongest", HTTP_POST, handleApiWifiStrongest, true},
         {"/api/config", HTTP_GET, handleApiConfigGet, false},
         {"/api/config", HTTP_POST, handleApiConfigPost, true},
         {"/api/history", HTTP_GET, handleApiHistory, false},
@@ -624,13 +630,10 @@ void setup() {
         {"/api/log", HTTP_GET, handleApiLog, false},
         {"/api/time", HTTP_POST, handleApiTime, true},
         {"/api/ota", HTTP_POST, handleApiOta, true},
-        {"/api/log/clear", HTTP_POST, handleApiLogClear, true},
         {"/api/log/note", HTTP_POST, handleApiLogNote, true},
         {"/api/log/sniff", HTTP_POST, handleApiSniff, true},
-        {"/api/log/frames", HTTP_POST, handleApiLogFrames, true},
         {"/api/learn", HTTP_GET, handleApiLearn, false},
         {"/api/queue/clear", HTTP_POST, handleApiQueueClear, true},
-        {"/api/restart", HTTP_POST, handleApiRestart, true},
         {"/api/sendhex", HTTP_POST, handleApiSendHex, true},
         {"/api/key/test", HTTP_POST, handleApiKeyTest, true},
         {"/api/labels", HTTP_GET, handleApiLabelsGet, false},
@@ -661,25 +664,26 @@ void setup() {
         {"/apple-touch-icon-precomposed.png", HTTP_GET, handleIcon180, false},
         {"/favicon.ico", HTTP_GET, handleIcon192, false},
     };
-    for (const R& r : routes) socle::web().route(r.p, r.m, r.f, r.prot);
-
     // 5.5.0 : la sauvegarde des paramètres prend aussi les réglages du spa (programmes, codes des touches...),
     // rangés dans « jacuzzi » ; pas le bain programmé ni les états du moment.
     socle::sauvegarde().espaceApp("jacuzzi");
-    for (const char* k : {"bath", "fvalsAt", "clkok", "socle5"}) socle::sauvegarde().exclure(k);
+    for (const char* k : {"bath", "fvalsAt", "clkok", "socle5", "memoT"}) socle::sauvegarde().exclure(k);
     socle::demarrer(IDENTITE, "5.0.0", INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
     // 5.8.0 : mise à jour en cours : ni bus, ni historique, ni programmes, toute la mémoire pour elle.
     if (socle::maj().enInstallation()) return;
+    const bool production = socle::noyau().production();
+    for (const R& r : routes)
+        if (!production || strncmp(r.p, "/api/", 5) != 0) socle::web().route(r.p, r.m, r.f, r.prot);
     haSetup();   // Home Assistant (spa_ha.h)
     bootCount = socle::noyau().numeroDemarrage();
     bootReason = socle::noyau().raisonDemarrage();
     socle::noyau().avantRedemarrage([] {
         hfFlush();      // et le fichier des relevés
+        hfMemo();
     });
 
     keysLoad();   // button codes changed from the page
     bathLoad();   // bath planned with "Prêt pour…"
-    logFrames = prefs.getBool("logfr", false);
     clockLoad();  // spa clock setting
     hfBegin();    // temperature log file (circular)
     veilleLoad(); // set-point rule for the sleep mode
@@ -699,8 +703,10 @@ void setup() {
     // 5.5.3 : comme la ligne « Radio CC1101 prête » des radiateurs, une ligne pour le matériel propre au spa
     logAdd('S', "Bus RS485 prêt (115200 bauds), signal de sélection sur le circuit 2 (J70)");
 
-    webSocket.begin();
-    webSocket.onEvent(webSocketEvent);
+    if (!production) {
+        webSocket.begin();
+        webSocket.onEvent(webSocketEvent);
+    }
 
     lastWebServe = millis();
     digitalWrite(LED_BUILTIN, LOW);
@@ -721,8 +727,6 @@ void migration5() {
         s.putString("mq_mdp", prefs.getString("mqttPass", ""));
         s.putBool("mq_tls", port == 8883);
     }
-    String titre = prefs.getString("uiTitle", "");
-    if (titre.length()) s.putString("titre", titre);
     const char* anciennes[] = {"mqttHost", "mqttPort", "mqttUser", "mqttPass", "sched", "sched401", "logbak", "boots", "rstWhy"};
     for (const char* k : anciennes) prefs.remove(k);
     if (LittleFS.begin(true)) {
@@ -811,6 +815,20 @@ static void noterBlocage(unsigned long& depuis, const char* quoi) {
     depuis = millis();
 }
 
+// L'état pour les pages ouvertes : construit quelques fois par seconde (pas à chaque tour de la boucle), dans un tampon
+// fixe, et envoyé seulement s'il a changé.
+static void envoyerEtat() {
+    webSocket.loop();
+    static unsigned long lastJsonAt = 0;
+    if (millis() - lastJsonAt < WS_STATUS_MS) return;
+    lastJsonAt = millis();
+    if (webSocket.connectedClients(false) == 0) return;
+    static char cur[STATUS_JSON_MAX];
+    static char sent[STATUS_JSON_MAX] = "";
+    size_t n = statusJson(cur, sizeof(cur));
+    if (strcmp(cur, sent) != 0 && webSocket.diffuser(cur, n)) memcpy(sent, cur, n + 1);
+}
+
 void loop() {
     if (socle::maj().enInstallation()) {
         socle::boucle();
@@ -839,22 +857,7 @@ void loop() {
             haTick();
             noterBlocage(t, "envoi à Home Assistant");
             lcTick();
-            webSocket.loop();
-
-            // The status is built a few times a second (not at every turn of the loop), in a fixed buffer,
-            // and sent only when it changed
-            static unsigned long lastJsonAt = 0;
-            if (millis() - lastJsonAt >= WS_STATUS_MS) {
-                lastJsonAt = millis();
-                if (webSocket.connectedClients(false) > 0) {
-                    static char cur[STATUS_JSON_MAX];
-                    static char sent[STATUS_JSON_MAX] = "";
-                    size_t n = statusJson(cur, sizeof(cur));
-                    if (strcmp(cur, sent) != 0) {
-                        if (webSocket.diffuser(cur, n)) memcpy(sent, cur, n + 1);
-                    }
-                }
-            }
+            if (!socle::noyau().production()) envoyerEtat();
             noterBlocage(t, "envoi de l'état à la page");
         }
     }

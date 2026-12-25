@@ -30,8 +30,28 @@ uint32_t hfLastSlot = 0;
 uint8_t hfIv = 5;   // minutes between records
 void hfRates();
 float rateHeat = 0, rateCool = 0;     // °C/h, see hfRates
-uint8_t rateHeatN = 0, rateCoolN = 0;
 unsigned long ratesAt = 0;
+
+// 5.9.0 : ce que « Prêt pour… » tire de l'historique (vitesses et dernière température), gardé à part : en mode
+// production, le module n'enregistre plus d'historique (Home Assistant le fait), et le calcul continue avec ceci.
+struct HfMemo {
+  float heat, cool;
+  uint32_t tempAt;
+  float temp;
+};
+void hfMemo() {
+  HfMemo m = {rateHeat, rateCool, tubTempAt, (float)tubTempLast}, avant = {};
+  prefs.getBytes("memoT", &avant, sizeof(avant));
+  if (memcmp(&m, &avant, sizeof(m)) != 0) prefs.putBytes("memoT", &m, sizeof(m));
+}
+void hfMemoLire() {
+  HfMemo m;
+  if (prefs.getBytes("memoT", &m, sizeof(m)) != sizeof(m)) return;
+  rateHeat = m.heat;
+  rateCool = m.cool;
+  tubTempAt = m.tempAt;
+  tubTempLast = m.temp;
+}
 
 // Records oldest first, from 'since' (records waiting in memory included)
 template <typename F>
@@ -98,7 +118,9 @@ bool hfImportOld() {
 }
 
 void hfBegin() {
+  hfMemoLire();
   hfIv = constrain(prefs.getUChar("hiv", 5), 1, 30);
+  if (socle::noyau().production()) return;   // les relevés déjà en flash restent, pour le retour au mode complet
   // the 4.x file is converted before the history opens the new one (LittleFS mounted here for it)
   if (LittleFS.begin(true) && LittleFS.exists(HF_OLD_PATH)) hfImportOld();
   hfOk = socle::historiqueFlash(hfHist, hfStock, sizeof(HfRec), HF_CAP, HF_VERSION);
@@ -115,6 +137,8 @@ void hfBegin() {
   if (last.t > tubTempAt) {
     tubTempLast = last.c / 10.0;
     tubTempAt = last.t;
+  }
+  if (tubTempAt) {
     char b[8];
     snprintf(b, sizeof(b), "%.1f", tubTempLast);
     logAdd('S', String("Dernière température connue : ") + b + " °C (affichée jusqu'à la prochaine mesure du spa)");
@@ -123,11 +147,23 @@ void hfBegin() {
   logAdd('S', "Historique : " + String(n) + " relevés en flash, un toutes les " + String(hfIv) + " min");
 }
 
+HfRec hfReleve(uint32_t now) {
+  HfRec r;
+  r.t = now;
+  r.c = (int16_t)lround(tubTemp * 10);
+  r.f = (heaterVal == 1 ? 1 : 0) | (uint8_t)(((modeIdx + 1) & 3) << 1);
+  r.sp = tubTargetTemp > 0 ? (uint8_t)lround(tubTargetTemp * 2) : 0;
+  return r;
+}
+
 void hfFlush() {
   if (hfOk) hfHist.ecrire();
 }
 
+void hfTickProduction();
+
 void hfTick() {
+  if (socle::noyau().production()) { hfTickProduction(); return; }
   if (!hfOk) return;
   if (!ratesAt ? millis() > 90000UL : millis() - ratesAt > 1800000UL) hfRates();   // 1.5 min after start, then every 30 min
   uint32_t now = nowEpoch();
@@ -135,11 +171,7 @@ void hfTick() {
   uint32_t slot = now / (hfIv * 60UL);
   if (slot == hfLastSlot) return;
   hfLastSlot = slot;
-  HfRec r;
-  r.t = now;
-  r.c = (int16_t)lround(tubTemp * 10);
-  r.f = (heaterVal == 1 ? 1 : 0) | (uint8_t)(((modeIdx + 1) & 3) << 1);
-  r.sp = tubTargetTemp > 0 ? (uint8_t)lround(tubTargetTemp * 2) : 0;
+  HfRec r = hfReleve(now);
   hfHist.ajouter(&r);
 }
 
@@ -229,10 +261,36 @@ void hfRates() {
   hfForEach(since, feed);
   h.close();
   c.close();
-  rateHeat = h.sumH > 0 ? h.sumD / h.sumH : 0;
-  rateCool = c.sumH > 0 ? c.sumD / c.sumH : 0;
-  rateHeatN = h.n;
-  rateCoolN = c.n;
+  if (h.sumH > 0) rateHeat = h.sumD / h.sumH;   // sinon la dernière vitesse connue
+  if (c.sumH > 0) rateCool = c.sumD / c.sumH;
+}
+
+// Mode production : un relevé toutes les 5 min, gardé seulement le temps d'une montée ou d'une descente. Chaque période
+// mesurée corrige la vitesse d'un quart, pour suivre la saison sans qu'une seule mesure ne la fausse.
+void hfTickProduction() {
+  static HfRun h, c;
+  static unsigned long memoAt = 0;
+  uint32_t now = nowEpoch();
+  if (!now || tubTemp <= 0 || now / 300 == hfLastSlot) return;
+  hfLastSlot = now / 300;
+  h.want = true; h.minS = 2400;
+  c.want = false; c.minS = 7200;
+  HfRec r = hfReleve(now);
+  h.add(r, 1800);
+  c.add(r, 1800);
+  auto corriger = [](HfRun& run, float& vitesse) {
+    if (!run.n) return false;
+    float v = run.sumD / run.sumH;
+    vitesse = vitesse > 0 ? vitesse + (v - vitesse) / 4 : v;
+    run.sumD = run.sumH = run.n = 0;
+    return true;
+  };
+  bool change = corriger(h, rateHeat);
+  change |= corriger(c, rateCool);
+  if (change || !memoAt || millis() - memoAt > 1800000UL) {
+    memoAt = millis();
+    hfMemo();
+  }
 }
 
 // GET /api/hist?h=48&max=600 -> records of the last h hours, at most max points (averaged by groups)

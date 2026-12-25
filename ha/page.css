@@ -6,7 +6,7 @@
 #hErr .btn{margin-top:10px}
 .squel{height:150px;border-radius:12px;background:var(--seg);margin-top:8px}
 .chart:empty{display:none}
-#v-plus [data-go=horloge],#v-plus [data-go=conso],#depOpen,#depRow,.fdet{display:none!important}
+#depOpen,#depRow,.fdet{display:none!important}
 #v-plus [hidden]{display:none}
 #fSuivi{margin:10px 0 0;padding:9px 12px;border-radius:12px;font-size:13.5px;font-weight:600;background:var(--seg)}
 #fSuivi:empty{display:none}

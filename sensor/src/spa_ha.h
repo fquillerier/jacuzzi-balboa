@@ -211,9 +211,6 @@ static const char* haEtatFr() {
   if (state == "Standard") return "Standard";
   if (state == "Economy") return "Économie";
   if (state == "Sleep") return "Veille";
-  if (state == "Circulation") return "Circulation";
-  if (state == "Circulation in sleep") return "Circulation (veille)";
-  if (state == "Cleaning") return "Nettoyage";
   if (state == "Std in Eco") return "Standard temporaire";
   if (state == "Standby" || state == "Standby?") return "Arrêt temporaire";
   if (state.startsWith("Panel select")) return "Signal du spa absent";
@@ -301,7 +298,7 @@ String haCarte() {
       depuis[i] = vu[i] && t ? t - (millis() - vu[i]) / 1000 : 0;
     }
   bool msg = panelMsgSeen && millis() - panelMsgSeen < 60000UL;
-  char b[800];
+  char b[1200];
   JsonBuf j(b, sizeof(b));
   j.raw("{");
   j.str("etat", haEtatFr());
@@ -343,7 +340,18 @@ String haCarte() {
   j.boolean("cv", haAcceptee);
   j.str("cr", haCode.c_str());
   j.str("fv", (String(fvals[1]) + "," + fvals[2] + "," + fvals[3] + "," + fvals[4]).c_str());
-  j.raw("}}");
+  j.key("ck");                     // horloge et filtration : comme GET /api/clock
+  j.raw("{");
+  j.str("job", ckJobNom());
+  j.num("auto", clockAuto ? 1 : 0);
+  j.num("ok", clockOk ? 1 : 0);
+  j.num("spaM", ckSpaMin);
+  j.num("spaAt", (long)ckSpaAt);
+  j.str("last", ckLast.c_str());
+  j.num("lastAt", (long)ckLastAt);
+  j.num("lastOk", ckLastOk ? 1 : 0);
+  j.num("fvAt", (long)fvalsAt);
+  j.raw("}}}");
   return String(b);
 }
 
@@ -511,13 +519,35 @@ void haCommande(const std::string& obj, const std::string& v) {
   if (o == "redemarrer") { socle::noyau().redemarrer("Home Assistant"); return; }
 }
 
-// JSON pour les scripts : {"cmd":"bath","at":..,"goal":38,"back":..} ou {"cmd":"bath_cancel"}
+// JSON pour les scripts et la carte : {"cmd":"bath","at":..,"goal":38,"back":..}, {"cmd":"bath_cancel"},
+// {"cmd":"clock_sync"}, {"cmd":"clock_auto","on":1} ou {"cmd":"conso","kw":3,"prix":0.2,"pmin":20}
 static uint32_t haJsonNum(const String& j, const char* k) {
   int p = j.indexOf(String("\"") + k + "\"");
   if (p < 0) return 0;
   p = j.indexOf(':', p);
   return p < 0 ? 0 : (uint32_t)strtoul(j.c_str() + p + 1, nullptr, 10);
 }
+static float haJsonReel(const String& j, const char* k) {
+  int p = j.indexOf(String("\"") + k + "\"");
+  if (p >= 0) p = j.indexOf(':', p);
+  return p < 0 ? -1 : j.substring(p + 1).toFloat();
+}
+
+// Remplace « conso » dans les réglages de la page (uiCfg), sans toucher au reste. Mêmes bornes que la page.
+bool haRegleConso(const String& j) {
+  float kw = haJsonReel(j, "kw"), prix = haJsonReel(j, "prix"), pmin = haJsonReel(j, "pmin");
+  if (kw < 0.5 || kw > 20 || prix < 0 || prix > 2 || pmin < 1 || pmin > 240) return false;
+  String cfg = prefs.getString("uiCfg", "");
+  if (cfg.length() < 2) cfg = "{}";
+  String conso = "\"conso\":{\"kw\":" + String(kw, 2) + ",\"prix\":" + String(prix, 4) + ",\"pmin\":" + String((int)lround(pmin)) + "}";
+  int a = cfg.indexOf("\"conso\":"), b = a < 0 ? -1 : cfg.indexOf(cfg[a + 8] == '{' ? "}" : "null", a);
+  if (b >= 0) cfg = cfg.substring(0, a) + conso + cfg.substring(b + (cfg[a + 8] == '{' ? 1 : 4));
+  else cfg = "{" + conso + (cfg == "{}" ? "" : ",") + cfg.substring(1);
+  if (cfg.length() > UI_CFG_MAX_BYTES) return false;
+  prefs.putString("uiCfg", cfg);
+  return true;
+}
+
 void haCmdJson(const std::string& msg) {
   String j = msg.c_str();
   if (j.indexOf("\"bath_cancel\"") >= 0) { haResultat("annuler le bain", bathCancel("Home Assistant")); return; }
@@ -525,6 +555,22 @@ void haCmdJson(const std::string& msg) {
     int p = j.indexOf("\"goal\"");
     float g = p < 0 ? 38.0 : j.substring(j.indexOf(':', p) + 1).toFloat();
     haResultat("bain", bathPlan(haJsonNum(j, "start"), haJsonNum(j, "at"), haJsonNum(j, "back"), g, "Home Assistant"));
+    return;
+  }
+  if (j.indexOf("\"clock_sync\"") >= 0) {
+    String why;
+    ck.attempt = 0;
+    haResultat("mettre le spa à l'heure", ckStartSync("depuis Home Assistant", why) ? String("started") : why);
+    return;
+  }
+  if (j.indexOf("\"clock_auto\"") >= 0) {
+    ckReglerAuto(haJsonNum(j, "on") == 1);
+    haResultat("mise à l'heure automatique", "");
+    return;
+  }
+  if (j.indexOf("\"conso\"") >= 0) {
+    haResultat("consommation", haRegleConso(j) ? "" : "out of range");
+    haDiagMs = 0;                  // les réglages partent tout de suite
   }
 }
 

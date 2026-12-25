@@ -372,7 +372,9 @@ Le certificat du serveur MQTT n'est pas vérifié : la connexion est chiffrée, 
 
 La température de l'eau est envoyée toutes les 30 min, à l'ouverture de la carte puis toutes les 5 min tant qu'elle est affichée, et dès que le spa commence ou cesse de l'afficher. Les autres états partent dès qu'ils changent.
 
-**Carte du spa (5.8.0) :** `spa-carte.js` affiche dans Home Assistant la vraie page du module, avec l'historique de Home Assistant (24 h à 1 an) et un onglet Plus limité à l'usage : Prêt pour…, Absence et Filtration. Elle se génère avec `python3 outils/carte_ha.py <dossier esp32-socle> <sortie>/spa-carte.js`, à refaire quand la page change. Sources : `ha/`.
+**Carte du spa (5.8.0) :** `spa-carte.js` affiche dans Home Assistant la vraie page du module, avec l'historique de Home Assistant (24 h à 1 an) et un onglet Plus limité à l'usage : Prêt pour…, Absence, Filtration, Horloge et Consommation (5.9.0). Elle se génère avec `python3 outils/carte_ha.py <dossier esp32-socle> <sortie>/spa-carte.js`, à refaire quand la page change. Sources : `ha/`.
+
+**Mode production (5.9.0) :** se règle dans la page Home Assistant du module, une fois la liaison connectée. Le module ne garde que le spa, ses programmes, Home Assistant, le Wi-Fi, la mise à jour et les erreurs du journal. Ni pages, ni historique, ni espion. « Prêt pour… » garde les vitesses de chauffe et de refroidissement, corrigées à chaque période mesurée. L'historique déjà en flash est conservé pour le retour au mode complet.
 
 ## Sécurité
 
@@ -395,20 +397,19 @@ Le module n'a **aucun mot de passe** (page, API, mise à jour manuelle sur le po
 | `POST /api/bath?start=&at=&back=&goal=` | Programme le bain (heures en secondes Unix, température en °C) |
 | `POST /api/bath/cancel` | Annule le bain ; après la mise en route, remet le spa en Veille |
 | `POST /api/finish` | « J'ai fini » : arrête pompes et éclairage, annule le bain programmé, Veille à la consigne hors-gel |
-| `POST /api/log/frames?on=1` | Enregistre aussi les trames du spa (lignes R) dans le journal |
 | `GET /api/init` | Ce que la page charge à l'ouverture, en une requête (info, config, keys, sched, veille) |
 | `GET /api/cmd?a=up\|down\|light\|jet1\|jet2\|aux\|mode\|time` | Un appui de touche |
 | `POST /api/key/test?id=64d406&k=0a` | Essai d'une touche (00 à ff) avec l'identifiant de clavier `id` ; `msg` donne son numéro, le résultat est dans l'état (`tn`, `te`) |
 | `GET /api/labels`, `POST /api/labels?id=64d406&k=0a` (champ `t`) | Libellés des touches, par identifiant de clavier (texte vide : nom d'origine) |
 | `GET /api/target?t=37.5` | Réglage de la consigne (26–40 °C, pas de 0,5) |
 | `GET /api/mode?m=0\|1\|2` | Standard / Économie / Veille |
-| `GET /api/config` / `POST /api/config` | Réglages de la page (nom, fonctions affichées) |
+| `GET /api/config` / `POST /api/config` | Réglages de la page (fonctions affichées, consommation) ; le nom : `POST /api/titre?t=` |
 | `GET /api/history` | Température des dernières 24 h (un point toutes les 5 min), cycles de filtration lus sur le spa |
 | `GET /api/hist?h=48&max=600` | Relevés du fichier des températures sur les h dernières heures (heure, température, chauffe, mode, consigne) |
 | `GET /api/hist/cfg` · `POST /api/hist/cfg?iv=5` | Intervalle des relevés (1 à 30 min), taille du fichier ; `clear=1` l'efface |
 | `GET /api/history7` | Température des 7 derniers jours (un point par demi-heure, gardé après un redémarrage) et part du temps en chauffe |
 | `GET /api/mqtt` / `POST /api/mqtt` | Réglages MQTT (le mot de passe n'est jamais renvoyé ; l'envoi redémarre le module) |
-| `GET /api/wifi` · `POST /api/wifi/scan` · `POST /api/wifi/connect` · `POST /api/wifi/strongest` | Réseau actuel, scan des réseaux et de leur force, changement de réseau (retour à l'ancien en cas d'échec), point d'accès le plus fort |
+| `GET /api/wifi` · `POST /api/wifi/scan` · `POST /api/wifi/connect` | Réseau actuel, scan des réseaux et de leur force, changement de réseau (retour à l'ancien en cas d'échec) |
 | `GET /api/clock` · `POST /api/clock/sync` · `POST /api/clock/fread` | Horloge du spa et cycles de filtration lus, mise à l'heure, relevé |
 | `POST /api/filter/write?f1s=08:00&f1e=10:00&f2s=20:00&f2e=22:00` | Réglage des cycles de filtration (pas de 5 min) |
 | `POST /api/wifireset` | Efface le réseau Wi-Fi et redémarre en mode configuration |

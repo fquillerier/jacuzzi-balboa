@@ -6,7 +6,7 @@
   });
   appliquerTheme = () => document.documentElement.classList.toggle("dark", CARTE.sombre());
   // La liaison est celle du module avec Home Assistant, pas celle de cette page.
-  SOCLE.vuesCommande = ["home", "pret", "absence", "filtration"];
+  SOCLE.vuesCommande = ["home", "pret", "absence", "filtration", "horloge", "conso"];
   SOCLE.liaison = () => {};
   // Sous la météo : version et heure de démarrage du module, comme sur la carte des radiateurs.
   const ligneModule = document.createElement("section");
@@ -25,11 +25,13 @@
   suivi.setAttribute("role", "status");
   $("fvInfo").after(suivi);
   window.suiviFiltration = r => {
-    const h = r.fv;
-    if (h.f1s) $("fvInfo").textContent = (r.job === "fwrite" ? "Demandé" : "Lu sur le spa" + (h.at ? " " + jourHeure(new Date(h.at * 1000)) : "")) +
-      " : F1 " + h.f1s + "–" + h.f1e + ", F2 " + h.f2s + "–" + h.f2e;
-    suivi.textContent = {fwrite: "Réglage en cours, environ 1 min. Ne touchez pas au clavier du spa.", fread: "Relevé en cours. Ne touchez pas au clavier du spa."}[r.job] || r.last;
-    suivi.className = r.job || !r.last ? "" : r.lastOk ? "ok" : "ko";
+    const h = r.fv, quand = t => t ? jourHeure(new Date(t * 1000)) : "";
+    if (h.f1s) $("fvInfo").textContent = (r.demande ? "Demandé" : "Lu sur le spa " + quand(h.at)) + " : F1 " + h.f1s + "–" + h.f1e + ", F2 " + h.f2s + "–" + h.f2e;
+    const enCours = {fwrite: "Réglage en cours, environ 1 min.", fcheck: "Vérification en cours.", fread: "Relevé en cours."}[r.job];
+    // « last » est la dernière séquence au clavier du spa : l'horloge a sa page.
+    const fini = !r.job && /filtration|réglage|relevé|clavier/i.test(r.last) ? r.last : "";
+    suivi.textContent = enCours ? enCours + " Ne touchez pas au clavier du spa." : fini;
+    suivi.className = fini && (r.lastOk ? "ok" : "ko");
   };
   const afficherVersion = () => {
     const {version, demarre} = CARTE.module();
