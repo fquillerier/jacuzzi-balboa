@@ -582,12 +582,16 @@ void targetPeekTick() {
 }
 
 // After start-up: read the spa clock and the filter cycles (Time, then Mode/Prog only: nothing is changed),
-// once the bus has been seen idle for a while; up to 5 tries, 2 min apart.
+// once the bus has been seen idle for a while; up to 5 tries, 2 min apart, until one reading ends well.
 uint8_t ckBootReadTries = 0;
 unsigned long ckBootReadAt = 0;
 
 bool ckBootRead() {
-  if (ckBootReadDone || ckBootReadTries >= 5) return false;
+  if (ckBootReadDone) return false;
+  if ((ckFrDone && ckLastOk) || ckBootReadTries >= 5) {
+    ckBootReadDone = true;
+    return false;
+  }
   if (millis() < 90000UL || millis() - ckBootReadAt < 120000UL) return false;
   if (!ckSafeForAuto()) return false;
   ckBootReadAt = millis();
@@ -595,7 +599,6 @@ bool ckBootRead() {
   String why;
   ck.verify = false;
   if (ckStartFilterRead(why)) {
-    ckBootReadDone = true;
     logAdd('S', "Démarrage : relevé de l'heure du spa et des cycles de filtration");
     return true;
   }

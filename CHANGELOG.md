@@ -5,6 +5,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 ## 5.9.1
 
 - **Température de l'eau** : elle n'est plus remplacée par la consigne quand le spa ferme l'affichage de la consigne, ce qui arrivait à chaque redémarrage. « Prêt pour… » pouvait alors lancer la chauffe trop tard.
+- **Lecture au démarrage** de l'heure et de la filtration : refaite toutes les 2 minutes si elle échoue (5 essais au plus), au lieu d'être abandonnée.
 
 ## 5.9.0
 
