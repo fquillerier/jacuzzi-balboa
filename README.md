@@ -370,7 +370,7 @@ Le module publie l'état du spa en MQTT et **apparaît tout seul** dans Home Ass
 
 Le certificat du serveur MQTT n'est pas vérifié : la connexion est chiffrée, mais le module ne contrôle pas l'identité du serveur.
 
-La température de l'eau est envoyée toutes les 30 min, et dès que le spa commence ou cesse de l'afficher. Les autres états partent dès qu'ils changent.
+La température de l'eau est envoyée toutes les 30 min, toutes les 30 s tant que la carte est affichée, et dès que le spa commence ou cesse de l'afficher. Les autres états partent dès qu'ils changent.
 
 **Carte Accueil et Historique (5.8.0) :** `spa-carte.js` affiche dans Home Assistant la vraie page du module, avec l'historique de Home Assistant (24 h à 1 an). Elle se génère avec `python3 outils/carte_ha.py <dossier esp32-socle> <sortie>/spa-carte.js`, à refaire quand la page change. Sources : `ha/`.
 

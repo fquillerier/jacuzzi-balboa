@@ -39,6 +39,7 @@ static const HaEnt HA_ENTS[] = {
     {"switch", "pompe3", "Pompe 3", HA_S | HA_C, ",\"ic\":\"mdi:pump\""},
     {"switch", "blower", "Blower", HA_S | HA_C, ",\"ic\":\"mdi:chart-bubble\""},
     {"light", "eclairage", "Éclairage", HA_S | HA_C, ""},
+    {"button", "actualiser", "Actualiser la température", HA_C, ",\"ic\":\"mdi:thermometer-water\",\"ent_cat\":\"diagnostic\""},
     {"button", "couleur", "Changer de couleur", HA_C, ",\"ic\":\"mdi:palette\""},
     // 3. Préparation
     {"select", "bain_jour", "Jour du bain", HA_S | HA_C,
@@ -103,7 +104,7 @@ static const HaEnt HA_ENTS[] = {
     {"sensor", "raison", "Dernier redémarrage", HA_D, HA_DIAG},
     {"button", "redemarrer", "Redémarrer", HA_C, ",\"dev_cla\":\"restart\"" HA_DIAG},
 };
-static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat, firmware, carte, réglages et alerte = 61
+static const size_t HA_N = sizeof(HA_ENTS) / sizeof(HA_ENTS[0]);   // + thermostat, firmware, carte, réglages et alerte = 62
 
 // Champs de Home Assistant gardés par le module (heure du bain, horaires de filtration à écrire)
 uint8_t haJour = 0, haRetour = 4;
@@ -126,6 +127,7 @@ unsigned long haViseMs = 0, haToucheMs = 0;   // dernière demande, dernier appu
 double haTemp = -1;                   // température envoyée : relue toutes les 30 min, assez pour l'historique
 uint32_t haTempT = 0;                 // ... et heure de cette lecture
 unsigned long haTempMs = 0;
+bool haTempVite = false;              // tableau de bord affiché : relue sans attendre
 
 static std::string haQ(const String& s) { return std::string("\"") + jsonEscape(s).c_str() + "\""; }
 static String haIso(uint32_t t) {
@@ -224,9 +226,11 @@ static int haMinutes(const char* hhmm) {   // "HHMM" -> minutes, -1 inconnu
   return (hhmm[0] - '0') * 600 + (hhmm[1] - '0') * 60 + (hhmm[2] - '0') * 10 + (hhmm[3] - '0');
 }
 
-// Température de l'eau : toutes les 30 min, et tout de suite quand le spa commence ou cesse de l'afficher.
+// Température de l'eau : toutes les 30 min, sur demande de la carte affichée, et tout de suite quand le spa commence ou
+// cesse de l'afficher.
 static void haLireTemp() {
-  if ((tubTemp > 0) == (haTemp > 0) && millis() - haTempMs < 1800000UL) return;
+  if (!haTempVite && (tubTemp > 0) == (haTemp > 0) && millis() - haTempMs < 1800000UL) return;
+  haTempVite = false;
   haTemp = tubTemp;
   haTempT = tubTempAt;
   haTempMs = millis();
@@ -434,6 +438,8 @@ void haCommande(const std::string& obj, const std::string& v) {
       haResultat(o, haDemander(e.d, s == "ON" || s == "Marche"));
       return;
     }
+  // au plus une fois toutes les 30 s (2 s de marge pour la minuterie de la carte), quel que soit le nombre d'écrans ouverts ; rien au journal
+  if (o == "actualiser") { haTempVite = millis() - haTempMs >= 28000UL; return; }
   if (o == "couleur") { haResultat("changer de couleur", lcDemander(-1, "Home Assistant")); return; }
   if (o == "bain_jour") { for (uint8_t i = 0; i < 7; i++) if (s == HA_JOURS[i]) haJour = i; haPresse = true; return; }
   if (o == "bain_retour") { for (uint8_t i = 0; i < 5; i++) if (s == HA_RETOURS[i]) haRetour = i; haPresse = true; return; }

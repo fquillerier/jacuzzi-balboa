@@ -8,12 +8,17 @@ const PAGE = "@PAGE@";
 const JOUR = 86400;
 const MODES = ["Standard", "Économie", "Veille"];
 const ATTENTE_REPONSE_MS = 8000;
+const RELEVE_MS = 30000;
 
 class SpaCarte extends HTMLElement {
   setConfig() {}
   getCardSize() { return 12; }
 
   connectedCallback() {
+    this.minuteur = setInterval(() => this.relever(), RELEVE_MS);
+    this.auRetour = () => this.relever();
+    document.addEventListener("visibilitychange", this.auRetour);
+    if (this.affiche) this.relever();   // sinon, à la fin du chargement (pret)
     if (this.shadowRoot) return;
     this.attachShadow({mode: "open"}).innerHTML = `<style>
       :host{display:block;position:relative;height:calc(100vh - var(--header-height,56px));height:calc(100dvh - var(--header-height,56px) - env(safe-area-inset-top,0px));min-height:420px;background:#f3f5f4;color:#10201f}
@@ -35,6 +40,18 @@ class SpaCarte extends HTMLElement {
     this.cadre.carte = this;
     this.shadowRoot.append(this.cadre);
     this.afficher();
+  }
+
+  disconnectedCallback() {
+    clearInterval(this.minuteur);
+    document.removeEventListener("visibilitychange", this.auRetour);
+  }
+
+  // Le module n'envoie la température que toutes les 30 min : la carte la redemande tant qu'elle est à l'écran.
+  relever() {
+    if (!this.isConnected || !this.lien || document.hidden || this.horsDepuis() || !(this.etat().temp > 0)) return;
+    const id = "button.spa_actualiser";
+    if (this.lien.ids.includes(id)) this._hass.callService("button", "press", {}, {entity_id: id}).catch(e => console.error("spa-carte", e));
   }
 
   set hass(hass) {
@@ -79,6 +96,7 @@ class SpaCarte extends HTMLElement {
   pret() {
     if (this.affiche || !this.lien) return;
     this.affiche = true;
+    this.relever();
     this.afficher();
   }
 
