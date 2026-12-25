@@ -1,4 +1,3 @@
-.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.n5{grid-template-columns:repeat(5,auto)}
 .seg.n5 button{padding:4px 7px}
 .ch-band{fill:var(--accent);fill-opacity:.22}
@@ -7,3 +6,9 @@
 #hErr .btn{margin-top:10px}
 .squel{height:150px;border-radius:12px;background:var(--seg);margin-top:8px}
 .chart:empty{display:none}
+#v-plus [data-go=horloge],#v-plus [data-go=conso],#depOpen,#depRow,.fdet{display:none!important}
+#v-plus [hidden]{display:none}
+#fSuivi{margin:10px 0 0;padding:9px 12px;border-radius:12px;font-size:13.5px;font-weight:600;background:var(--seg)}
+#fSuivi:empty{display:none}
+#fSuivi.ok{background:var(--accent-bg);color:var(--accent)}
+#fSuivi.ko{background:var(--warn-bg);color:var(--warn)}

@@ -3,8 +3,9 @@
 
   carte_ha.py chemin/esp32-socle build/spa-carte.js
 
-La page reste celle de l'application. Seuls changent : la source des données (ha/adaptateur.js), l'onglet Plus (masqué),
-et dans l'Historique les durées 30 jours et 1 an, le chargement et l'erreur, et la carte « Relevé ».
+La page reste celle de l'application. Seuls changent : la source des données (ha/adaptateur.js), l'onglet Plus (Prêt pour,
+Absence et Filtration seulement, avec le suivi du réglage), et dans l'Historique les durées 30 jours et 1 an, le
+chargement et l'erreur, et la carte « Relevé ».
 Chaque repère doit exister une seule fois : si la page change, la fabrication s'arrête au lieu de produire une carte fausse.
 """
 import json, os, sys
@@ -52,6 +53,8 @@ page = remplacer(page, "      if(r && r.p && r.iv){ GR.iv=r.iv;",
     "      if(r && r.p && r.iv){ GR.iv=r.iv;")
 page = remplacer(page, "GR.h=+b.dataset.g; try", "GR.h=+b.dataset.g; GR.err=false; try")
 page = remplacer(page, "  function loadHistory(){", ha("jours.js") + "  function loadHistory(){")
+# Filtration : la carte suit le réglage jusqu'à sa vérification
+page = remplacer(page, "      var fs=r.fr&&r.fr.steps||[]", "      suiviFiltration(r);\n      var fs=r.fr&&r.fr.steps||[]")
 # « Relevé » règle la mémoire du module : ici, seule la date du premier relevé a un sens. Le curseur reste, caché.
 page = remplacer(page, '<div class="chead"><div class="label">Relevé</div><span class="cst" id="hIvVal">5 min</span></div>',
     '<div class="label">Relevé</div><p class="small" style="margin:6px 0 0">Premier relevé : <span id="hPrem">--</span><br>'
