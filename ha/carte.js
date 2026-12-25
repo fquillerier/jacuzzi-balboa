@@ -71,7 +71,8 @@ class SpaCarte extends HTMLElement {
     const ids = Object.keys(entities).filter(id => entities[id].device_id === entities[carte].device_id);
     const reglages = ids.find(id => states[id] && states[id].attributes.reglages);
     const thermostat = ids.find(id => id.startsWith("climate."));
-    this.lien = {ids, carte, reglages, thermostat, vus: [carte, reglages, thermostat].filter(Boolean)};
+    const demarrage = ids.find(id => id === "sensor.spa_demarrage");
+    this.lien = {ids, carte, reglages, thermostat, demarrage, vus: [carte, reglages, thermostat, demarrage].filter(Boolean)};
   }
 
   afficher() {
@@ -100,7 +101,11 @@ class SpaCarte extends HTMLElement {
     this.afficher();
   }
 
-  recharger() { this.cadre.srcdoc = PAGE; }
+  // Bouton ⟳ de l'en-tête, ou réglages changés.
+  recharger() {
+    this.cadre.srcdoc = PAGE;
+    if (this.affiche) this.relever();
+  }
 
   sombre() { return !!(this._hass.themes && this._hass.themes.darkMode); }
 
@@ -130,6 +135,19 @@ class SpaCarte extends HTMLElement {
 
   reglages() { return (this.lien && this.attributs(this.lien.reglages).reglages) || {}; }
 
+  // Ville choisie dans le module, sinon le lieu de Home Assistant (arrondi à environ 1 km) : le spa est au même endroit.
+  meteo() {
+    const m = this.reglages().meteo || {}, c = this._hass.config || {};
+    if (m.actif && m.lat || typeof c.latitude !== "number") return m;
+    return {actif: true, ville: c.location_name || "", lat: c.latitude.toFixed(2), lon: c.longitude.toFixed(2)};
+  }
+
+  // Version et heure de démarrage (millisecondes, 0 si inconnue).
+  module() {
+    const s = this._hass.states[this.lien.demarrage];
+    return {version: this.attributs(this.lien.reglages).version, demarre: s && Date.parse(s.state) || 0};
+  }
+
   config() { const r = this.reglages(); return {title: r.titre || "Spa", cfg: JSON.stringify(r.cfg || {})}; }
 
   veille() {
@@ -138,7 +156,7 @@ class SpaCarte extends HTMLElement {
   }
 
   async repondre(route, q) {
-    if (route === "/api/module") return {titre: this.reglages().titre || "Spa", version: "ha", auth: false, connecte: true, production: null, meteo: this.reglages().meteo || {}, maj: {}, wifi: {}, mqtt: {}};
+    if (route === "/api/module") return {titre: this.reglages().titre || "Spa", version: "ha", auth: false, connecte: true, production: null, meteo: this.meteo(), maj: {}, wifi: {}, mqtt: {}};
     if (route === "/api/init") return {config: this.config(), keys: {keys: [{id: "aux", code: this.reglages().aux ? "oui" : ""}]}, veille: this.veille(), info: {fw: "ha"}};
     if (route === "/api/config") return this.config();
     if (route === "/api/veille") return this.veille();
