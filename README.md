@@ -374,7 +374,7 @@ La température de l'eau est envoyée toutes les 30 min, à l'ouverture de la ca
 
 **Carte du spa (5.8.0) :** `spa-carte.js` affiche dans Home Assistant la vraie page du module, avec l'historique de Home Assistant (24 h à 1 an) et un onglet Plus limité à l'usage : Prêt pour…, Absence, Filtration, Horloge et Consommation (5.9.0). Elle se génère avec `python3 outils/carte_ha.py <dossier esp32-socle> <sortie>/spa-carte.js`, à refaire quand la page change. Sources : `ha/`.
 
-**Mode production (5.9.0) :** se règle dans la page Home Assistant du module, une fois la liaison connectée. Le module ne garde que le spa, ses programmes, Home Assistant, le Wi-Fi, la mise à jour et les erreurs du journal. Ni pages, ni historique, ni espion. « Prêt pour… » garde les vitesses de chauffe et de refroidissement, corrigées à chaque période mesurée. L'historique déjà en flash est conservé pour le retour au mode complet.
+**Mode production (5.9.0) :** se règle dans la page Home Assistant du module, une fois la liaison connectée, ou par l'interrupteur « Mode production » de Home Assistant. Le module ne garde que le spa, ses programmes, Home Assistant, le Wi-Fi, la mise à jour et les erreurs du journal. Ni pages, ni historique, ni espion. « Prêt pour… » garde les vitesses de chauffe et de refroidissement, corrigées à chaque période mesurée. L'historique déjà en flash est conservé pour le retour au mode complet.
 
 ## Sécurité
 
