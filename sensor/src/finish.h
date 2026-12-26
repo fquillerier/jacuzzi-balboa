@@ -108,6 +108,7 @@ void finishTick() {
   if (!finPend) return;
   if (millis() - finAt > FIN_GIVEUP_MS) {
     finPend = false;
+    haSuite = false;
     logAdd('E', "J'ai fini : mise en veille abandonnée (spa occupé)");
     return;
   }
@@ -118,7 +119,7 @@ void finishTick() {
   bool modeOk = modeIdx == MODE_IDX_SLP;
   bool tOk = vTargetKnown() && fabs(tubTargetTemp - vSleepT) <= 0.2;
   if (modeOk && tOk) {
-    logAdd('S', "J'ai fini : le spa était déjà en Veille à " + String(vSleepT, 1) + " °C");
+    logSuite("J'ai fini : le spa était déjà en Veille à " + String(vSleepT, 1) + " °C");
     return;
   }
   if (modeOk) {   // already asleep: the current set point is not a bath one, vWakeT is kept

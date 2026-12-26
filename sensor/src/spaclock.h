@@ -164,7 +164,12 @@ void ckEnd(bool ok, const String& msg) {
   ckLast = msg;
   ckLastAt = nowEpoch();
   ckLastOk = ok;
-  logAdd(ok ? 'S' : 'E', msg);
+  if (ok) {
+    logSuite(msg);
+  } else {
+    haSuite = false;
+    logAdd('E', msg);
+  }
 }
 
 void ckPress(const String& code, char name, bool needFull) {

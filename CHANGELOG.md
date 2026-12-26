@@ -4,6 +4,7 @@ Chaque section s'affiche comme note lors de la mise à jour en ligne (Réglages 
 
 ## 5.9.2
 
+- **Commandes de Home Assistant au journal** : la ligne dit le résultat lu sur le spa, par exemple « Pompe 1 allumée » ou « Éclairage éteint », au lieu de « pompe1 : fait ». La consigne, le mode, « J'ai fini », l'heure et la filtration indiquent la valeur vérifiée, aussi en mode production.
 - **Journal** : « Mémoire au plus bas » n'est écrit que sous 30 Ko. Au-dessus, la valeur se lit en tête du fichier du journal.
 
 ## 5.9.1

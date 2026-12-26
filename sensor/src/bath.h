@@ -122,7 +122,7 @@ String bathPlan(uint32_t a, uint32_t b, uint32_t c, float g, const char* who) {
   bath = {a < now ? now : a, b, c, g, 0};
   bathOn = true;
   bathSave();
-  logAdd('W', String(who) + (was ? " : bain modifié, prêt à " : " : bain programmé, prêt à ") + String(g, 1) + " °C, mise en route " + String(bath.start) + ", fin " + String(c));
+  logAdd('W', String(who) + (was ? " : bain modifié, prêt à " : " : bain programmé, prêt à ") + String(g, 1) + " °C, mise en route " + logDate(bath.start) + ", fin " + logDate(c));
   return "";
 }
 

@@ -72,7 +72,12 @@ void vEnd(bool ok, const String& msg) {
   vLast = msg;
   vLastAt = nowEpoch();
   vLastOk = ok;
-  logAdd(ok ? 'S' : 'E', msg);
+  if (ok) {
+    logSuite(msg + " (vérifié)");
+  } else {
+    haSuite = false;
+    logAdd('E', msg);
+  }
 }
 
 void vStart(const char* who, const VStep* steps, uint8_t n) {

@@ -246,7 +246,7 @@ String requestTarget(float t, const char* who) {
   if (!panelDetected) return "nopanel";
   t = round(t * 2) / 2.0;
   if (t < 26 || t > 40) return "out of range";
-  logAdd('W', String(who) + " : consigne " + String(t, 1) + " (actuelle " + String(tubTargetTemp, 1) + ")");
+  logAdd('W', String(who) + " : consigne demandée " + String(t, 1) + " °C (actuelle " + String(tubTargetTemp, 1) + ")");
   return setTargetTemperature(t) ? "ok" : "target unknown";
 }
 
@@ -265,6 +265,7 @@ void handleApiTarget() {
   }
 }
 
+extern const char* V_MODE[3];                 // veille.h
 String requestModeV(int m, const char* who);  // veille.h: same, plus the sleep set-point rule
 
 // Switch the heating mode by simulating Mode → Cool × n → Mode.
@@ -278,7 +279,7 @@ String requestMode(int m, const char* who) {
   if (currentIndex < 0) return "mode unknown";
   if (currentIndex == m) return "no change";
   if (!sendBuffer.isEmpty()) return "busy";   // wait for the previous commands to finish
-  logAdd('W', String(who) + " : mode " + String(currentIndex) + " -> " + String(m));
+  logAdd('W', String(who) + " : mode demandé " + V_MODE[m] + " (actuel " + V_MODE[currentIndex] + ")");
   queueKey(COMMAND_CHANGE_MODE);
   setOption(currentIndex, m, 3, COMMAND_DOWN);
   queueKey(COMMAND_CHANGE_MODE);

@@ -135,14 +135,28 @@ static std::string haQ(const String& s) { return std::string("\"") + jsonEscape(
 static String haNum(double v, int d = 1) { return String(v, d); }
 static const char* haOn(bool b) { return b ? "\"ON\"" : "\"OFF\""; }
 
-void haResultat(const String& quoi, const String& r) {
+// Dernière commande, dans Home Assistant et au journal.
+void haIssue(const String& texte) {
+  haLast = texte;
+  haPresse = true;
+  logAdd('W', "Home Assistant : " + texte);
+}
+
+// Réponse à une commande. `accepte` : ce qui est obtenu, ou seulement demandé quand le spa doit encore le confirmer.
+// `ecrire` faux : une autre ligne du journal le dit déjà, ou dira le résultat lu sur le spa. Un refus est toujours écrit.
+void haResultat(const String& quoi, const String& r, const String& accepte, bool ecrire = true) {
   bool ok = r.length() == 0 || r == "ok" || r == "no change" || r == "started" || r == "cancelled" || r == "sleep";
   haReponses++;
   haAcceptee = ok;
   haCode = r;
-  haLast = quoi + (ok ? " : fait" : " : refusé (" + r + ")");
-  logAdd('W', "Home Assistant : " + haLast);
-  haPresse = true;
+  if (!ok) {
+    haIssue(quoi + " : refusé (" + r + ")");
+  } else if (ecrire) {
+    haIssue(accepte);
+  } else {
+    haLast = accepte;
+    haPresse = true;
+  }
 }
 
 void haDecouverte(size_t etape) {
@@ -364,6 +378,12 @@ static bool haAtteint(uint8_t d, uint8_t vise) {
   return d == FD_P1 ? pump1Lvl >= 2 : finRunning(d);   // petite vitesse : la filtration du spa, pas une demande
 }
 
+// Équipement tel que le spa le montre : « Pompe 1 allumée », « Éclairage éteint ».
+static String haEquipement(uint8_t d) {
+  if (d == FD_P1 && pump1Lvl == 1) return String(FIN_NAME[d]) + " en petite vitesse";
+  return String(FIN_NAME[d]) + (finRunning(d) ? " allumé" : " éteint") + (d <= FD_P3 ? "e" : "");
+}
+
 String haDemander(uint8_t d, bool marche) {
   String r = finPend ? String("busy") : cmdGuard();
   if (r.length()) return r;
@@ -381,9 +401,22 @@ void haViseTick() {
     if (!haVise[d]) continue;
     bool marche = haVise[d] == 2;
     // En marche : un seul appui (la pompe 1 peut passer par la petite vitesse). À l'arrêt : jusqu'à lire l'arrêt.
-    if (haAtteint(d, haVise[d]) || (marche && haEssais[d])) { haVise[d] = 0; continue; }
+    if (haAtteint(d, haVise[d])) {
+      haVise[d] = 0;
+      haIssue(haEquipement(d));
+      continue;
+    }
+    if (marche && haEssais[d]) {
+      if (millis() - haToucheMs < 2 * FIN_SETTLE_MS) continue;   // le spa peut répondre un peu plus tard
+      haVise[d] = 0;
+      haIssue(String(FIN_NAME[d]) + " : marche demandée, état lu : " + haEquipement(d));
+      continue;
+    }
     if (finPend || seqProc || kbProc || !panelDetected) {
-      if (finPend || millis() - haViseMs > FIN_GIVEUP_MS) haVise[d] = 0;   // « J'ai fini » arrête déjà tout
+      if (finPend || millis() - haViseMs > FIN_GIVEUP_MS) {   // « J'ai fini » arrête déjà tout
+        haVise[d] = 0;
+        haIssue(String(FIN_NAME[d]) + " : demande abandonnée, spa occupé");
+      }
       continue;
     }
     if (haEssais[d]++ >= FIN_TRIES) {
@@ -391,40 +424,92 @@ void haViseTick() {
       logAdd('E', String("Home Assistant : ") + FIN_NAME[d] + " toujours en marche après " + String(FIN_TRIES) + " appuis");
       continue;
     }
-    if (!queueKey(finKey(d))) { haVise[d] = 0; continue; }
+    if (!queueKey(finKey(d))) {
+      haVise[d] = 0;
+      haIssue(String(FIN_NAME[d]) + " : demande abandonnée, trop de commandes en attente");
+      continue;
+    }
     haToucheMs = millis() | 1;
     return;
   }
 }
 
+// Consigne, et mode réglé sans la règle de la veille : une seule suite d'appuis, relue ici quand elle est finie. Les
+// autres suites (veille.h, spaclock.h) vérifient et écrivent elles-mêmes leur résultat.
+float haConsigneVisee = 0;            // 0 : rien à vérifier
+int haModeVise = -1;                  // -1 : rien à vérifier
+unsigned long haAppuisMs = 0;         // dernier moment où des appuis étaient encore à envoyer
+
+void haVerifierTick() {
+  if (haConsigneVisee <= 0 && haModeVise < 0) return;
+  if (!sendBuffer.isEmpty() || seqProc || kbProc) { haAppuisMs = millis(); return; }
+  unsigned long calme = millis() - haAppuisMs;
+  if (haConsigneVisee > 0 && calme >= V_SETTLE_MS) {
+    bool ok = fabs(tubTargetTemp - haConsigneVisee) < 0.25;
+    haIssue("consigne " + String(haConsigneVisee, 1) + " °C " +
+            (ok ? String("(vérifié)") : "demandée, consigne lue : " + String(tubTargetTemp, 1) + " °C"));
+    haConsigneVisee = 0;
+  }
+  if (haModeVise >= 0 && calme >= V_SETTLE_MS && (faMenu == MENU_IDLE || calme >= V_MODE_WAIT_MS)) {
+    bool ok = modeIdx == haModeVise;
+    haIssue(String("mode ") + V_MODE[haModeVise] +
+            (ok ? String(" (vérifié)") : String(" demandé, mode lu : ") + (modeIdx >= 0 && modeIdx <= 2 ? V_MODE[modeIdx] : "inconnu")));
+    haModeVise = -1;
+  }
+}
+
 void haCmdJson(const std::string& msg);
+
+static void haAnnulerBain() {
+  String r = bathCancel("Home Assistant");
+  if (r == "sleep") haSuite = true;
+  haResultat("annuler le bain", r, r == "sleep" ? "bain annulé, remise en veille demandée" : "bain annulé");
+}
+
+// Suite d'appuis lancée ou refusée ; son résultat est écrit à la fin par spaclock.h.
+static void haSuiteLancee(const String& quoi, bool ok, const String& why) {
+  if (ok) haSuite = true;
+  haResultat(quoi, ok ? String("started") : why, quoi + " : en cours", false);
+}
 
 // Commandes reçues (dans la boucle)
 void haCommande(const std::string& obj, const std::string& v) {
   String o = obj.c_str(), s = v.c_str();
-  if (o == "spa/consigne") { haResultat("consigne", requestTarget(s.toFloat(), "Home Assistant")); return; }
+  if (o == "spa/consigne") {
+    float t = round(s.toFloat() * 2) / 2.0;
+    String r = requestTarget(t, "Home Assistant");
+    if (r == "ok") { haConsigneVisee = t; haAppuisMs = millis(); }
+    haResultat("consigne " + String(t, 1) + " °C", r, "consigne " + String(t, 1) + " °C demandée", false);
+    return;
+  }
   if (o == "spa/preset") {
     int m = s == "Standard" ? 0 : s == "Économie" ? 1 : s == "Veille" ? 2 : -1;
-    haResultat("mode " + s, m < 0 ? String("bad mode") : requestModeV(m, "Home Assistant"));
+    String r = m < 0 ? String("bad mode") : requestModeV(m, "Home Assistant");
+    haModeVise = -1;
+    if (r == "ok" && seqProc) { haSuite = true; haConsigneVisee = 0; }   // vérifié et écrit par veille.h
+    else if (r == "ok") { haModeVise = m; haAppuisMs = millis(); }
+    haResultat("mode " + s, r, "mode " + s + (r == "ok" ? " demandé" : " déjà réglé"), r != "ok");
     return;
   }
   if (o == "spa/mode") return;   // un seul mode (chauffe)
   if (o == "inverser") {
     String r = cmdGuard();
     if (!r.length()) r = COMMAND_INVERT.length() == 0 ? String("no code") : queueKey(COMMAND_INVERT) ? String("") : String("busy");
-    haResultat("inverser l'affichage", r);
+    haResultat("inverser l'affichage", r, "inversion de l'affichage demandée");
     return;
   }
   static const struct { const char* obj; uint8_t d; } EQUIP[] = {
       {"pompe1", FD_P1}, {"pompe2", FD_P2}, {"pompe3", FD_P3}, {"blower", FD_AUX}, {"eclairage", FD_LIGHT}};
   for (const auto& e : EQUIP)
     if (o == e.obj) {
-      haResultat(o, haDemander(e.d, s == "ON" || s == "Marche"));
+      bool marche = s == "ON" || s == "Marche";
+      String quoi = String(FIN_NAME[e.d]) + (marche ? " : marche" : " : arrêt");
+      haResultat(quoi, haDemander(e.d, marche), quoi + (marche ? " demandée" : " demandé"), false);
       return;
     }
   // une demande à l'ouverture de la carte puis toutes les 5 min : au plus une toutes les 30 s, rien au journal
   if (o == "actualiser") { haTempVite = millis() - haTempMs >= 30000UL; return; }
-  if (o == "couleur") { haResultat("changer de couleur", lcDemander(-1, "Home Assistant")); return; }
+  if (o == "couleur") { haResultat("changer de couleur", lcDemander(-1, "Home Assistant"), "changement de couleur demandé", false); return; }
   if (o == "bain_jour") { for (uint8_t i = 0; i < 7; i++) if (s == HA_JOURS[i]) haJour = i; haPresse = true; return; }
   if (o == "bain_retour") { for (uint8_t i = 0; i < 5; i++) if (s == HA_RETOURS[i]) haRetour = i; haPresse = true; return; }
   if (o == "bain_heure") { haHeure = s; haPresse = true; return; }
@@ -434,7 +519,7 @@ void haCommande(const std::string& obj, const std::string& v) {
     uint32_t now = nowEpoch();
     struct tm lt;
     if (!ckParseHM(haHeure.length() == 5 ? haHeure.substring(0, 4) + "0" : String(""), h, mi) || !now || !ckLocal(now, lt)) {
-      haResultat("bain", !now ? "time unknown" : "heure du bain invalide (HH:MM)");
+      haResultat("bain", !now ? "time unknown" : "heure du bain invalide (HH:MM)", "");
       return;
     }
     h = haHeure.substring(0, 2).toInt();
@@ -447,27 +532,36 @@ void haCommande(const std::string& obj, const std::string& v) {
     lt.tm_isdst = -1;
     uint32_t at = (uint32_t)mktime(&lt);
     float g = haBainT > 0 ? haBainT : 38.0;
-    haResultat("bain", bathPlan(0, at, at + HA_RETOURS_H[haRetour] * 3600UL, g, "Home Assistant"));
+    haResultat("bain", bathPlan(0, at, at + HA_RETOURS_H[haRetour] * 3600UL, g, "Home Assistant"), "bain programmé", false);
     return;
   }
   if (o == "bain_carte") { haCmdJson(v); return; }
-  if (o == "bain_annuler") { haResultat("annuler le bain", bathCancel("Home Assistant")); return; }
+  if (o == "bain_annuler") { haAnnulerBain(); return; }
   if (o == "fini") {
     String stop;
     bool hadBath = false;
-    haResultat("j'ai fini", finishStart("Home Assistant", stop, hadBath));
+    String r = finishStart("Home Assistant", stop, hadBath);
+    if (!r.length()) haSuite = true;
+    haResultat("J'ai fini", r, "J'ai fini : mise en veille en cours", false);
     return;
   }
   if (o == "veille" || o == "veille_clavier" || o == "veille_consigne" || o == "reveil_consigne") {
-    if (o == "veille") vOn = s == "ON";
-    else if (o == "veille_clavier") vFollow = s == "ON";
-    else {
+    String fait;
+    if (o == "veille") {
+      vOn = s == "ON";
+      fait = String("veille hors-gel ") + (vOn ? "activée" : "désactivée");
+    } else if (o == "veille_clavier") {
+      vFollow = s == "ON";
+      fait = String("suivi du clavier du spa ") + (vFollow ? "activé" : "désactivé");
+    } else {
       float t = round(s.toFloat() * 2) / 2.0;
-      if (t < 26 || t > 40) { haResultat(o, "out of range"); return; }
+      String quoi = o == "veille_consigne" ? "consigne en veille" : "consigne au réveil";
+      if (t < 26 || t > 40) { haResultat(quoi, "out of range", ""); return; }
       if (o == "veille_consigne") vSleepT = t; else vWakeT = t;
+      fait = quoi + " réglée à " + String(t, 1) + " °C";
     }
     veilleSave();
-    haResultat("veille hors-gel", "");
+    haResultat("", "", fait);
     return;
   }
   for (int i = 0; i < 4; i++) {
@@ -477,11 +571,11 @@ void haCommande(const std::string& obj, const std::string& v) {
   if (o == "filtration_appliquer") {
     int tv[8];
     for (int i = 0; i < 4; i++)
-      if (!ckParseHM(haF[i], tv[2 * i], tv[2 * i + 1])) { haResultat("filtration", "horaire invalide (HH:MM, minutes par 5)"); return; }
+      if (!ckParseHM(haF[i], tv[2 * i], tv[2 * i + 1])) { haResultat("filtration", "horaire invalide (HH:MM, minutes par 5)", ""); return; }
     String why;
     bool ok = ckStartFilterWrite(tv, why);
     if (ok) haFEdit = false;
-    haResultat("filtration", ok ? String("started") : why);
+    haSuiteLancee("réglage de la filtration", ok, why);
     return;
   }
   if (o == "filtration_relire") {
@@ -489,7 +583,7 @@ void haCommande(const std::string& obj, const std::string& v) {
     ck.verify = false;
     bool ok = ckStartFilterRead(why);
     if (ok) haFEdit = false;
-    haResultat("relire la filtration", ok ? String("started") : why);
+    haSuiteLancee("lecture de la filtration", ok, why);
     return;
   }
   if (o == "redemarrer") { socle::noyau().redemarrer("Home Assistant"); return; }
@@ -526,26 +620,28 @@ bool haRegleConso(const String& j) {
 
 void haCmdJson(const std::string& msg) {
   String j = msg.c_str();
-  if (j.indexOf("\"bath_cancel\"") >= 0) { haResultat("annuler le bain", bathCancel("Home Assistant")); return; }
+  if (j.indexOf("\"bath_cancel\"") >= 0) { haAnnulerBain(); return; }
   if (j.indexOf("\"bath\"") >= 0) {
     int p = j.indexOf("\"goal\"");
     float g = p < 0 ? 38.0 : j.substring(j.indexOf(':', p) + 1).toFloat();
-    haResultat("bain", bathPlan(haJsonNum(j, "start"), haJsonNum(j, "at"), haJsonNum(j, "back"), g, "Home Assistant"));
+    haResultat("bain", bathPlan(haJsonNum(j, "start"), haJsonNum(j, "at"), haJsonNum(j, "back"), g, "Home Assistant"), "bain programmé", false);
     return;
   }
   if (j.indexOf("\"clock_sync\"") >= 0) {
     String why;
     ck.attempt = 0;
-    haResultat("mettre le spa à l'heure", ckStartSync("depuis Home Assistant", why) ? String("started") : why);
+    bool ok = ckStartSync("depuis Home Assistant", why);
+    haSuiteLancee("mise à l'heure du spa", ok, why);
     return;
   }
   if (j.indexOf("\"clock_auto\"") >= 0) {
-    ckReglerAuto(haJsonNum(j, "on") == 1);
-    haResultat("mise à l'heure automatique", "");
+    bool oui = haJsonNum(j, "on") == 1;
+    ckReglerAuto(oui);
+    haResultat("", "", String("mise à l'heure automatique ") + (oui ? "activée" : "désactivée"), false);
     return;
   }
   if (j.indexOf("\"conso\"") >= 0) {
-    haResultat("consommation", haRegleConso(j) ? "" : "out of range");
+    haResultat("consommation", haRegleConso(j) ? "" : "out of range", "réglages de consommation enregistrés");
     haDiagMs = 0;                  // les réglages partent tout de suite
   }
 }
@@ -567,6 +663,7 @@ void haTick() {
     compteMs = now;
   }
   haViseTick();
+  haVerifierTick();
   if (!m.connecte()) return;
   if (haRelire) {
     haRelire = false;

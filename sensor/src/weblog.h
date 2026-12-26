@@ -9,6 +9,23 @@ uint32_t nowEpoch() { return socle::noyau().epoch(); }
 
 void logAdd(char type, const String& msg) { socle::noyau().journal(type, "%s", msg.c_str()); }
 
+// Fin réussie d'une suite d'appuis. Demandée par Home Assistant (haSuite), elle est écrite aussi en mode production, qui
+// ne garde que les lignes E et W.
+bool haSuite = false;
+void logSuite(const String& msg) {
+  logAdd(haSuite ? 'W' : 'S', msg);
+  haSuite = false;
+}
+
+// « 27/12 18:30 », pour le journal
+String logDate(uint32_t epoch) {
+  struct tm lt;
+  if (!socle::noyau().heureLocale(epoch, lt)) return "?";
+  char b[32];
+  strftime(b, sizeof(b), "%d/%m %H:%M", &lt);
+  return String(b);
+}
+
 void handleApiLog() {
   uint32_t since = webserver.hasArg("since") ? strtoul(webserver.arg("since").c_str(), NULL, 10) : 0;
   socle::Noyau& n = socle::noyau();
